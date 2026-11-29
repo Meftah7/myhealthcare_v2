@@ -185,8 +185,10 @@ class SickLeaveRepositoryImpl implements SickLeaveRepository {
       title: 'Your sick leave is ready',
       body:
           'Your sick leave from ${_day(row.fromDate)} to '
-          '${_day(row.toDate)} has been approved. You can find it in your '
-          'health records.',
+          '${_day(row.toDate)} has been approved. You can download it from '
+          'Documents.',
+      // The patient's Documents list (`AppRoutes.patientDocuments`).
+      deepLink: '/patient/timeline/documents',
     ),
   );
 

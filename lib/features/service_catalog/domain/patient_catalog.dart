@@ -200,7 +200,8 @@ abstract final class PatientCatalog {
     accent: PatientAccent.green,
     action: CatalogActionKind.route,
     route: AppRoutes.patientNutrition,
-    scope: CatalogScope.supplementary,
+    // Owner-approved: shown without the Future work label (2026-11-29).
+    scope: CatalogScope.core,
   );
   static final vitals = CatalogItem(
     id: 'vitals',
@@ -254,7 +255,8 @@ abstract final class PatientCatalog {
     icon: Icons.payments_outlined,
     action: CatalogActionKind.route,
     route: AppRoutes.patientBilling,
-    scope: CatalogScope.supplementary,
+    // Owner-approved: shown without the Future work label (2026-11-29).
+    scope: CatalogScope.core,
   );
   static final family = CatalogItem(
     id: 'family',
@@ -263,7 +265,8 @@ abstract final class PatientCatalog {
     accent: PatientAccent.green,
     action: CatalogActionKind.route,
     route: AppRoutes.patientProfileFamily,
-    scope: CatalogScope.supplementary,
+    // Owner-approved: shown without the Future work label (2026-11-29).
+    scope: CatalogScope.core,
   );
   static final feedback = CatalogItem(
     id: 'feedback',

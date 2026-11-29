@@ -219,7 +219,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
     if (reason == null || reason.trim().isEmpty || !mounted) return;
     await _run(
       () => ref
-          .read(sickLeaveRepositoryProvider)
+          .read(adminSickLeaveActionsProvider)
           .reject(widget.request.id, reason: reason.trim()),
       t.sickLeaveRejectedSnackbar,
     );
@@ -328,7 +328,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                       : () => unawaited(
                           _run(
                             () => ref
-                                .read(sickLeaveRepositoryProvider)
+                                .read(adminSickLeaveActionsProvider)
                                 .approve(r.id),
                             t.sickLeaveApprovedSnackbar,
                           ),

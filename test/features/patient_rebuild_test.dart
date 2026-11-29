@@ -160,13 +160,10 @@ void main() {
 
     test('everything outside the proposal is labelled Future work', () {
       for (final id in [
-        'nutrition',
         'vitals',
         'summary',
         'notifications',
         'home-visits',
-        'billing',
-        'family',
         'feedback',
         'converters',
         'emergency',
@@ -185,8 +182,15 @@ void main() {
           reason: id,
         );
       }
-      // Owner-approved scope (2026-10-13): Messages and the calculators.
-      for (final id in ['messages', 'calculators']) {
+      // Owner-approved scope (2026-10-13): Messages and the calculators;
+      // (2026-11-29): Nutrition, Family & linked accounts, Billing & payments.
+      for (final id in [
+        'messages',
+        'calculators',
+        'nutrition',
+        'family',
+        'billing',
+      ]) {
         expect(
           all.firstWhere((i) => i.id == id).isFutureWork,
           isFalse,

@@ -123,6 +123,43 @@ final reviewedSickLeaveRequestsProvider =
       ]..sort((a, b) => b.reviewedAt!.compareTo(a.reviewedAt!));
     });
 
+/// The administrator's decision on a requested sick leave. Approving makes
+/// it the patient's certificate; rejecting returns it to the doctor. Either
+/// way the person affected is told at once: the decision queues their
+/// notification and this delivers it, rather than leaving it until the app
+/// next starts.
+class AdminSickLeaveActions {
+  AdminSickLeaveActions(this._ref);
+
+  final Ref _ref;
+
+  Future<Result<SickLeaveCertificate>> approve(String id) =>
+      _after(_ref.read(sickLeaveRepositoryProvider).approve(id));
+
+  Future<Result<SickLeaveCertificate>> reject(
+    String id, {
+    required String reason,
+  }) =>
+      _after(_ref.read(sickLeaveRepositoryProvider).reject(id, reason: reason));
+
+  Future<Result<SickLeaveCertificate>> _after(
+    Future<Result<SickLeaveCertificate>> decision,
+  ) async {
+    final result = await decision;
+    if (result.isOk) {
+      await deliverPendingSideEffects(_ref);
+      _ref
+        ..invalidate(pendingSickLeaveRequestsProvider)
+        ..invalidate(reviewedSickLeaveRequestsProvider);
+    }
+    return result;
+  }
+}
+
+final adminSickLeaveActionsProvider = Provider<AdminSickLeaveActions>(
+  AdminSickLeaveActions.new,
+);
+
 /// Shared server: the administrator review queues, server-authorized.
 final sharedAdminReviewsProvider = Provider<SharedAdminReviewRepository>(
   (ref) => SharedAdminReviewRepository(ref.watch(sharedClientProvider)),

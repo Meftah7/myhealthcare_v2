@@ -89,9 +89,15 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await _settle(tester);
 
-    // The preference controls sit on Settings itself, like the patient app.
-    // Switch to dark mode — the controls sit above the account rows.
-    await reveal(find.text('Dark'), delta: -120);
+    // The preference controls are their own page, opened from the
+    // Preferences row at the top of Settings, like the patient app.
+    final prefsRow = find.widgetWithText(ListTile, 'Preferences');
+    await reveal(prefsRow, delta: -120);
+    await tester.tap(prefsRow);
+    await _settle(tester);
+
+    // Switch to dark mode.
+    await reveal(find.text('Dark'));
     await tester.tap(find.text('Dark'));
     await _settle(tester);
     expect(container.read(themeModeProvider), ThemeMode.dark);
@@ -101,6 +107,8 @@ void main() {
     await tester.tap(find.text('العربية'));
     await _settle(tester);
     expect(container.read(localeProvider), const Locale('ar'));
+    await tester.tap(find.byType(BackButton));
+    await _settle(tester);
     // Settings and its bottom-bar label localise and run right-to-left.
     expect(find.text('الإعدادات'), findsWidgets);
     expect(
