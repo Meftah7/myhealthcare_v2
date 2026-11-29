@@ -126,7 +126,11 @@ test('follow-ups: "take me there" opens what was just offered; the model sees th
   assert.equal(follow.actions[0].label, 'Open appointments');
   const sent = calls[0].messages;
   assert.equal(sent.at(-1).content, 'Can I cancel it later?');
-  assert.match(sent.find(m => m.role === 'assistant').content, /buttons offered: book_appointment/);
+  // The earlier reply goes back in the json shape a reply must have.
+  const earlier = JSON.parse(sent.find(m => m.role === 'assistant').content);
+  assert.deepEqual(earlier.actions, [{ type: 'navigate', target_id: 'book_appointment' }]);
+  assert.equal(earlier.status, 'success');
+  assert.doesNotMatch(JSON.stringify(sent), /buttons offered/);
   assert.match(sent[0].content, /appointment/i);
 
   const there = await ask(provider, {
@@ -276,6 +280,37 @@ test('real provider output shapes: prose around the JSON, an empty JSON-mode rep
 
   // The prompt asks for json in the words DeepSeek's JSON mode expects.
   assert.match(s.calls[0].messages[0].content, /one json object/);
+});
+
+test('a reply that only lists buttons becomes real buttons with a sentence', async () => {
+  // What the provider returned in the field: the history annotation alone.
+  let s = scripted('[buttons offered: open_messages, patient_emergency]');
+  let r = await ask(s.provider, {
+    message: 'talk to doctor',
+    history: [
+      { role: 'user', text: 'talk to a doctor' },
+      { role: 'assistant', text: '[buttons offered: open_messages]', targets: ['open_messages'] },
+    ],
+  });
+  assert.equal(r.source, 'deepseek');
+  assert.deepEqual(r.actions.map(a => a.target_id), ['open_messages', 'patient_emergency']);
+  assert.equal(r.message, 'You can open Message my doctor or Emergency services with the button below.');
+  assert.doesNotMatch(r.message, /buttons offered|_/);
+  // Old annotations in the history are cleaned before they go back.
+  assert.doesNotMatch(JSON.stringify(s.calls[0].messages), /buttons offered/);
+
+  // Target ids written into the text are swapped for their labels.
+  s = scripted({ message: 'Open patient_specialty_guide to compare departments.', actions: [], status: 'success' });
+  r = await ask(s.provider, { message: 'i want to see all the departments' });
+  assert.equal(r.message, 'Open Specialty guide to compare departments.');
+  assert.deepEqual(r.actions.map(a => a.target_id), ['patient_specialty_guide']);
+
+  // Every patient page in the knowledge base can be offered to a patient.
+  for (const t of index.targetsFor('patient', null)) {
+    s = scripted({ message: 'Here you go.', actions: [{ type: 'navigate', target_id: t.id }], status: 'success' });
+    r = await ask(s.provider, { message: `Is there a page for ${t.label.en}?` });
+    assert.deepEqual(r.actions.map(a => a.target_id), [t.id], t.id);
+  }
 });
 
 test('salam is answered in kind', async () => {
