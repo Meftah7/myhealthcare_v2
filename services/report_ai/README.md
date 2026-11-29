@@ -18,8 +18,47 @@ listed in `REPORT_AI_ORIGINS`.
 
 | Endpoint | Body | Reply |
 | --- | --- | --- |
-| `GET /v1/health` | — | `{ready, careGuide, provider}` plus legacy flags |
+| `GET /v1/health` | — | `{ready, careGuide, assistant, knowledgeRevision, provider}` plus legacy flags |
+| `POST /v1/assistant` | `{message, history?, role, staffRole?, lang?, context?}` | `{message, actions, status, source}` |
 | `POST /v1/care-guide` | `{topic, lang}` | `{answer, source}` |
+
+## MyHealth AI (`POST /v1/assistant`)
+
+Open conversation about MyHealth for every role (`guest`, `patient`,
+`staff` with `staffRole`, `admin`). The role comes from the app's signed-in
+session; nothing said in the chat changes it, and the app checks access
+again before it opens a page.
+
+- **Knowledge**: [`assets/ai/myhealth_ai_knowledge.json`](../../assets/ai/myhealth_ai_knowledge.json)
+  is the single source of app knowledge (roles, pages, buttons, services,
+  features and the navigation targets each role may be offered). The app
+  bundles the same file as its navigation registry. `knowledge.mjs`
+  validates it at start-up (no empty sections, no dangling references, no
+  credentials) and retrieves only the entries relevant to each question.
+  Edit the file when the app changes and bump `revision`.
+- **Before the provider** (`assistant_guard.mjs`, `medical_policy.mjs`):
+  identifiers (emails, phone, CPR and other long numbers, dates, links,
+  self-stated names) are redacted from the message and history; emergencies,
+  injection and jailbreak attempts (including encoded payloads), medical
+  questions, unrelated requests, greetings, thanks, "who are you", "yes / take
+  me there" and plain "open X" requests get fixed replies with no provider
+  call.
+- **Prompt**: rules, the role, the targets that role may be offered, the
+  relevant knowledge entries, a topic summary of older turns and the last 8
+  turns. Document text and patient records are never sent (the app answers
+  those on the device).
+- **Reply validation** (`in_app_assistant.mjs`): JSON with a known `status`
+  (`success`, `clarification_required`, `out_of_scope`, `access_denied`,
+  `security_rejection`, `information_unavailable`, `error`); a bounded message
+  with no links, routes, prompt text or secrets; no medical content the person
+  and the knowledge did not bring up; only `navigate` actions to targets the
+  role may open, labelled from the knowledge file. A target the role may not
+  open turns the reply into `access_denied`.
+- **Cost**: first-turn general answers are cached per knowledge revision,
+  role, staff role and language (never turns with history or redactions).
+  Limits: 20 requests a minute per person (client token + address) and 600
+  per client build. Behind a proxy set `REPORT_AI_TRUST_PROXY=true` so the
+  address is the caller's, not the proxy's.
 | `POST /v1/demo/sample-answer` | `{sampleId, intent, lang}` | `{answer, citations, source, sha256, …}` |
 
 The gateway rejects unknown topics, languages and request fields. It rate-limits

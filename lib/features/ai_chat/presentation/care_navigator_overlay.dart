@@ -12,7 +12,7 @@
 /// the screen to dock on the other side. The resting place is remembered per
 /// device, and docking or restoring never touches the conversation.
 ///
-/// Mounted as an `AppShell` overlay for signed-in patients, so it sits below
+/// Mounted as an `AppShell` overlay for every signed-in role, so it sits below
 /// the router's Navigator and hides during full-screen flows. Everything
 /// outside the button, its "×" and the head lets taps and scrolls through.
 library;
@@ -41,8 +41,10 @@ class CareNavigatorOverlay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Every signed-in role has MyHealth AI; what it offers is scoped to the
+    // role by the app's registry and by the gateway.
     final user = ref.watch(currentUserProvider);
-    if (hidden || user == null || !user.isPatient) {
+    if (hidden || user == null || !user.isActive) {
       return const SizedBox.shrink();
     }
 
@@ -384,7 +386,9 @@ class _FloatingButtonState extends ConsumerState<_FloatingButton>
       vsync: this,
       duration: const Duration(seconds: 2),
     );
-    unawaited(_pulse.repeat());
+    // A few pulses to say "I'm here", then rest (the ring is invisible at
+    // the end value) — an endless pulse distracts on work screens.
+    unawaited(_pulse.repeat(count: 3));
   }
 
   @override

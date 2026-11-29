@@ -974,6 +974,10 @@ StatefulShellRoute _staffShell() {
       return AppShell(
         navigationShell: navigationShell,
         contextHeader: const StaffPatientContextHeader(),
+        // MyHealth AI; not on Chat, where it would cover Send.
+        overlay: CareNavigatorOverlay(
+          hidden: state.uri.path.startsWith(AppRoutes.staffChat),
+        ),
         destinations: destinations,
         compactBarBuilder: (context, selected, onSelected) =>
             PatientBottomNavigation(
@@ -1244,6 +1248,7 @@ StatefulShellRoute _adminShell() {
       ];
       return AppShell(
         navigationShell: navigationShell,
+        overlay: const CareNavigatorOverlay(),
         destinations: destinations,
         compactBarBuilder: (_, selected, onSelected) => PatientBottomNavigation(
           destinations: destinations,

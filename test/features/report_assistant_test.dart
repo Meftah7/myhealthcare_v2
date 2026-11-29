@@ -83,7 +83,7 @@ void main() {
         c,
         'Can you help me with my JavaScript homework?',
       );
-      expect(message.text, contains('MyHealth features'));
+      expect(message.text, AssistantText.fallback(false));
       expect(fake.topics, isEmpty);
       expect(fake.chats, isEmpty);
     });
@@ -258,7 +258,7 @@ void main() {
       final fake = FakeReportAiClient();
       final c = await _patient(client: fake);
       final m = await _say(c, 'My friend feels weird after lunch, thoughts?');
-      expect(m.text, contains('MyHealth features'));
+      expect(m.text, AssistantText.fallback(false));
       expect(fake.topics, isEmpty);
       expect(fake.chats, isEmpty);
     });

@@ -255,7 +255,8 @@ test('gateway: readiness needs the client token and reports configuration only',
   assert.equal(missing.body.code, 'unauthorized');
   assert.equal((await g.call('/v1/health', null, { auth: 'x'.repeat(40) })).status, 401);
   const health = await g.call('/v1/health');
-  assert.deepEqual(health.body, { ready: true, careGuide: true, demoSample: true, chat: true, summarize: true, explain: true, provider: 'deepseek' });
+  assert.deepEqual(health.body, { ready: true, careGuide: true, assistant: true, knowledgeRevision: health.body.knowledgeRevision, demoSample: true, chat: true, summarize: true, explain: true, provider: 'deepseek' });
+  assert.match(health.body.knowledgeRevision, /^\d{4}-\d{2}-\d{2}\.\d+$/);
   assert.equal(health.headers.get('cache-control'), 'no-store');
   const none = await gateway(t, {});
   assert.equal((await none.call('/v1/health')).body.ready, false);

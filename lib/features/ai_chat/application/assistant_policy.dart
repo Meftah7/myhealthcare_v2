@@ -385,6 +385,35 @@ bool isSmallTalk(String text) => _smallTalk.hasMatch(text);
 /// Asks for a document summary or about "my report" with none attached.
 bool isSummaryRequest(String text) => _summaryRequest.hasMatch(text);
 
+/// A question about the patient's own data that the app answers on this
+/// device (never sent to the AI service).
+enum PersonalQuestion { nextAppointment, unreadMessages, notifications }
+
+final _nextAppointmentQuestion = _re(
+  r'\b(when|what time|what day)\b.{0,25}\b(my )?(next )?(appointment|visit)\b'
+  r'|\bnext (appointment|visit)\b'
+  r'|\bdo i have (an? |any )?(upcoming )?(appointments?|visits?)\b'
+  '|موعدي القادم|متى موعدي|هل (عندي|لدي|لديّ) موعد|مواعيدي القادمة',
+);
+final _unreadMessagesQuestion = _re(
+  r'\b(unread|new) messages?\b|\bany (new )?messages\b'
+  r'|\b(did|has) (my )?doctor (replied|reply|answered|answer|respond(ed)?)\b'
+  '|رسائل جديدة|رسائل غير مقروءة|هل رد الطبيب|هل ردّ الطبيب',
+);
+final _notificationsQuestion = _re(
+  r'\b(unread|new) notifications?\b|\bany notifications\b'
+  '|إشعارات جديدة|اشعارات جديدة|إشعارات غير مقروءة',
+);
+
+PersonalQuestion? personalQuestion(String text) =>
+    _nextAppointmentQuestion.hasMatch(text)
+    ? PersonalQuestion.nextAppointment
+    : _unreadMessagesQuestion.hasMatch(text)
+    ? PersonalQuestion.unreadMessages
+    : _notificationsQuestion.hasMatch(text)
+    ? PersonalQuestion.notifications
+    : null;
+
 /// The assistant's fixed messages.
 abstract final class AssistantText {
   static String emergency(bool ar) => ar
@@ -395,14 +424,65 @@ abstract final class AssistantText {
             'in Bahrain) or go to the nearest emergency department. This '
             'assistant cannot help in an emergency.';
 
-  /// The fixed reply to any medical question.
+  /// The fixed reply to any medical question (the same wording as the
+  /// gateway's, services/report_ai/in_app_assistant.mjs).
   static String medical(bool ar) => ar
-      ? 'يمكنني مساعدتك في استخدام التطبيق وتلخيص مستندك، لكن لا يمكنني '
-            'الإجابة عن الأسئلة الطبية. يرجى مراسلة طبيبك أو حجز موعد '
-            'لمناقشة سؤالك.'
-      : 'I can help you use the app and summarize your document, but I can’t '
-            'answer medical questions. Please message your doctor or book an '
-            'appointment to discuss this.';
+      ? 'يمكنني مساعدتك في فهم ما هو مكتوب في تقريرك الطبي، لكن لا يمكنني '
+            'تقديم نصيحة طبية. يرجى التواصل مع مختص رعاية صحية لمزيد من '
+            'المساعدة.'
+      : 'I can help you understand what is written in your medical report, '
+            'but I cannot provide medical advice. Please contact a healthcare '
+            'professional for further assistance.';
+
+  /// The guide's reply when nothing else matched and the AI service is not
+  /// available.
+  static String fallback(bool ar) => ar
+      ? 'يمكنني مساعدتك في حجز المواعيد وإدارتها، والعثور على سجلاتك '
+            'ومستنداتك، ومراسلة طبيبك، وتغيير الإعدادات، أو تلخيص مستند ترفقه. '
+            'ماذا تريد أن تفعل؟'
+      : 'I can help you book or manage appointments, find your records and '
+            'documents, message your doctor, change settings, or summarize a '
+            'document you attach. What would you like to do?';
+
+  /// Staff and administrators, when the AI service is not available.
+  static String workspaceOffline(bool ar, {required bool matched}) => matched
+      ? (ar ? 'هذه الصفحات قد تساعدك:' : 'These pages may help:')
+      : (ar
+            ? 'خدمة الذكاء الاصطناعي غير متاحة الآن. اذكر اسم الصفحة التي '
+                  'تبحث عنها، مثل الجدول أو المرضى أو الإعدادات.'
+            : "The AI service isn't available right now. Name the page you "
+                  'need, for example Schedule, Patients or Settings.');
+
+  /// Answers about the patient's own data, made on this device.
+  static String nextAppointment(bool ar, String? when) => when == null
+      ? (ar
+            ? 'ليس لديك مواعيد قادمة. يمكنك حجز موعد الآن.'
+            : "You don't have any upcoming appointments. You can book one "
+                  'now.')
+      : (ar ? 'موعدك القادم في $when.' : 'Your next appointment is on $when.');
+
+  static String unreadMessages(bool ar, int count) => count == 0
+      ? (ar
+            ? 'لا توجد رسائل غير مقروءة من أطبائك.'
+            : 'You have no unread messages from your doctors.')
+      : (ar
+            ? 'لديك $count رسائل غير مقروءة من أطبائك.'
+            : 'You have $count unread '
+                  '${count == 1 ? 'message' : 'messages'} from your doctors.');
+
+  static String unreadNotifications(bool ar, int count) => count == 0
+      ? (ar
+            ? 'لا توجد إشعارات غير مقروءة.'
+            : 'You have no unread notifications.')
+      : (ar
+            ? 'لديك $count إشعارات غير مقروءة.'
+            : 'You have $count unread '
+                  '${count == 1 ? 'notification' : 'notifications'}.');
+
+  static String personalUnavailable(bool ar) => ar
+      ? 'لم أتمكن من التحقق من ذلك الآن. يمكنك فتح الصفحة للتحقق بنفسك.'
+      : "I couldn't check that right now. You can open the page to check "
+            'yourself.';
 
   /// When the patient has no doctor they can message yet.
   static String messagingEligibility(bool ar) => ar

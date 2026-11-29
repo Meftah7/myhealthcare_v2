@@ -6,6 +6,11 @@
 // there is no fallback to another provider.
 //
 //   GET  /v1/health               readiness: authorized client + provider set
+//   POST /v1/assistant            MyHealth AI open conversation about the app:
+//                                 {message, history, role, staffRole, lang,
+//                                 context} -> {message, actions, status}
+//                                 (in_app_assistant.mjs, knowledge.mjs)
+//   POST /v1/care-guide           an approved topic + language (scoped)
 //   POST /v1/chat                 ordinary conversation (no document)
 //   POST /v1/documents/summarize  overview + main points of ONE document's
 //                                 text (the app reads the file; originals
@@ -35,12 +40,18 @@ import {
   deepseekProvider, explainReport, summarizeDocument,
 } from './assistant.mjs';
 import { answerSample, loadDemoSamples } from './demo_sample.mjs';
+import { answerAssistant, createAnswerCache } from './in_app_assistant.mjs';
+import { createKnowledgeIndex, loadKnowledge } from './knowledge.mjs';
 
 const MAX_BODY = 192 * 1024;
 /** Document text up to LIMITS.summaryTextChars, in UTF-8 (Arabic: 2 bytes). */
 const MAX_SUMMARY_BODY = 640 * 1024;
 const PER_MINUTE = 30;
 const SUMMARIES_PER_MINUTE = 6;
+/** In-app assistant: per person (client + address) and per client build. */
+const ASSISTANT_PER_MINUTE = 20;
+const ASSISTANT_CLIENT_PER_MINUTE = 600;
+const MAX_ASSISTANT_BODY = 64 * 1024;
 const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
 const IDEMPOTENCY_MAX = 200;
 const CARE_GUIDE_REVISION = 'myhealth-patient-v1';
@@ -92,13 +103,21 @@ function providerFailure(error) {
 
 export function createGateway({
   tokenHashes, origins = [], provider, now = () => Date.now(), allowLegacyText = false,
-  demoSamples = loadDemoSamples(), demoTimeoutMs,
+  demoSamples = loadDemoSamples(), demoTimeoutMs, knowledge = loadKnowledge(), trustProxy = false,
 }) {
   const hashes = (tokenHashes ?? []).map(h => Buffer.from(h, 'hex'));
   const buckets = new Map();
   const results = new Map(); // idempotency: key -> { at, promise }
   const careGuideCache = new Map();
   const demoCache = new Map();
+  const knowledgeIndex = createKnowledgeIndex(knowledge);
+  const assistantCache = createAnswerCache();
+
+  /** The caller's address, for per-person limits (first proxy hop when trusted). */
+  function address(req) {
+    const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
+    return (forwarded || req.socket?.remoteAddress || 'unknown').slice(0, 64);
+  }
 
   function authorize(req) {
     const raw = req.headers.authorization;
@@ -169,7 +188,18 @@ export function createGateway({
       // It is not proof that a provider call will succeed.
       const configured = typeof provider === 'function';
       const legacy = configured && allowLegacyText;
-      return { ready: configured, careGuide: configured, demoSample: configured && demoSamples.size > 0, chat: legacy, summarize: legacy, explain: legacy, provider: 'deepseek' };
+      return { ready: configured, careGuide: configured, assistant: configured, knowledgeRevision: knowledgeIndex.revision, demoSample: configured && demoSamples.size > 0, chat: legacy, summarize: legacy, explain: legacy, provider: 'deepseek' };
+    }
+    if (path === '/v1/assistant' && req.method === 'POST') {
+      // Open conversation about MyHealth (in_app_assistant.mjs): strict
+      // request schema, identifiers redacted, guards before the provider,
+      // and a validated {message, actions, status} reply.
+      const body = await readJson(req, MAX_ASSISTANT_BODY);
+      limit(client, 'assistant', ASSISTANT_CLIENT_PER_MINUTE);
+      limit(`${client}:${address(req)}`, 'assistant', ASSISTANT_PER_MINUTE);
+      const result = await run(() => answerAssistant(provider, body, { index: knowledgeIndex, cache: assistantCache, signal }));
+      if (result === null) requireProvider();
+      return result;
     }
     if (path === '/v1/care-guide' && req.method === 'POST') {
       const body = await readJson(req, 512);
@@ -324,6 +354,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     tokenHashes: hashTokens(tokens.join(',')),
     origins,
     provider: key ? deepseekProvider({ apiKey: key, model }) : undefined,
+    // Behind a proxy (Render, Caddy) the caller's address is its first hop.
+    trustProxy: process.env.REPORT_AI_TRUST_PROXY === 'true',
   });
   server.listen(port, host, () => {
     // Never the key: only whether one is set, and the model name.

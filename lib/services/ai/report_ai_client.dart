@@ -323,7 +323,76 @@ abstract interface class CareGuideClient {
   });
 }
 
-class GatewayReportAiClient implements ReportAiClient, CareGuideClient {
+/// How MyHealth AI classified its reply (`status` in the gateway contract).
+enum AssistantStatus {
+  success('success'),
+  clarificationRequired('clarification_required'),
+  outOfScope('out_of_scope'),
+  accessDenied('access_denied'),
+  securityRejection('security_rejection'),
+  informationUnavailable('information_unavailable'),
+  error('error');
+
+  const AssistantStatus(this.wire);
+  final String wire;
+
+  static AssistantStatus? fromWire(Object? value) {
+    for (final s in values) {
+      if (s.wire == value) return s;
+    }
+    return null;
+  }
+}
+
+/// Where a MyHealth AI reply came from.
+enum AssistantSource { deepseek, cache, local }
+
+/// One MyHealth AI reply. [targets] are navigation target ids only — the
+/// app resolves each against its own registry and checks access.
+class AssistantReply {
+  const AssistantReply({
+    required this.message,
+    required this.status,
+    required this.source,
+    this.targets = const [],
+    this.emergency = false,
+    this.medical = false,
+  });
+
+  final String message;
+  final AssistantStatus status;
+  final AssistantSource source;
+  final List<String> targets;
+  final bool emergency;
+  final bool medical;
+}
+
+/// One earlier turn sent for context: already free of identifiers and of
+/// anything taken from a document.
+typedef AssistantTurn = ({bool fromUser, String text, List<String> targets});
+
+/// MyHealth AI's open conversation about the app (`POST /v1/assistant`).
+abstract interface class InAppAssistantClient {
+  Future<AssistantReply> converse({
+    required String message,
+    required List<AssistantTurn> history,
+    required String role,
+    required bool arabic,
+    String? staffRole,
+    bool hasDocument = false,
+    CancelToken? cancelToken,
+  });
+}
+
+/// Bounds the app applies before sending (the gateway enforces them too).
+abstract final class AssistantLimits {
+  static const maxHistoryTurns = 20;
+  static const maxTurnChars = 2000;
+  static const maxTargets = 3;
+}
+
+class GatewayReportAiClient
+    implements ReportAiClient, CareGuideClient, InAppAssistantClient {
   GatewayReportAiClient({
     required String origin,
     required String token,
@@ -376,6 +445,75 @@ class GatewayReportAiClient implements ReportAiClient, CareGuideClient {
       throw const ReportAiException(ReportAiFailureKind.invalidResponse);
     }
     return (text: answer.trim(), cached: source == 'cache');
+  }
+
+  @override
+  Future<AssistantReply> converse({
+    required String message,
+    required List<AssistantTurn> history,
+    required String role,
+    required bool arabic,
+    String? staffRole,
+    bool hasDocument = false,
+    CancelToken? cancelToken,
+  }) async {
+    final turns = history
+        .where((t) => t.text.trim().isNotEmpty)
+        .toList()
+        .reversed
+        .take(AssistantLimits.maxHistoryTurns)
+        .toList()
+        .reversed;
+    final data = await _send(
+      'POST',
+      '/v1/assistant',
+      body: {
+        'message': _bounded(message, ReportAiLimits.maxQuestionChars),
+        'history': [
+          for (final t in turns)
+            {
+              'role': t.fromUser ? 'user' : 'assistant',
+              'text': _bounded(t.text.trim(), AssistantLimits.maxTurnChars),
+              if (!t.fromUser && t.targets.isNotEmpty)
+                'targets': t.targets.take(AssistantLimits.maxTargets).toList(),
+            },
+        ],
+        'role': role,
+        'staffRole': ?staffRole,
+        'lang': arabic ? 'ar' : 'en',
+        if (hasDocument) 'context': {'hasDocument': true},
+      },
+      cancelToken: cancelToken,
+    );
+    final text = data['message'];
+    final status = AssistantStatus.fromWire(data['status']);
+    final source = switch (data['source']) {
+      'deepseek' => AssistantSource.deepseek,
+      'cache' => AssistantSource.cache,
+      'local' => AssistantSource.local,
+      _ => null,
+    };
+    final actions = data['actions'];
+    if (text is! String ||
+        text.trim().isEmpty ||
+        status == null ||
+        source == null ||
+        (actions != null && actions is! List)) {
+      throw const ReportAiException(ReportAiFailureKind.invalidResponse);
+    }
+    return AssistantReply(
+      message: text.trim(),
+      status: status,
+      source: source,
+      // Only navigation exists; anything else is ignored.
+      targets: [
+        for (final a in (actions as List? ?? const []))
+          if (a is Map && a['type'] == 'navigate' && a['target_id'] is String)
+            a['target_id'] as String,
+      ],
+      emergency: data['emergency'] == true,
+      medical: data['medical'] == true,
+    );
   }
 
   static String _bounded(String text, int max) =>
@@ -485,7 +623,7 @@ class GatewayReportAiClient implements ReportAiClient, CareGuideClient {
       ).timeout(readinessTimeout);
       return (allowLegacyText
               ? data['chat'] == true
-              : data['careGuide'] == true)
+              : data['careGuide'] == true || data['assistant'] == true)
           ? GatewayReadiness.available
           : GatewayReadiness.providerUnavailable;
     } on ReportAiException catch (e) {

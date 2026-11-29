@@ -20,6 +20,7 @@ import '../../../services/documents/document_text.dart';
 import '../../auth/application/session.dart';
 import '../application/assistant_actions.dart';
 import '../application/assistant_connection.dart';
+import '../application/assistant_knowledge.dart';
 import '../application/care_navigator.dart';
 import '../../patient/presentation/document_download_button.dart';
 import '../application/document_attachment.dart';
@@ -206,6 +207,27 @@ class _Ui {
   };
 }
 
+/// The opening message for the signed-in role (patients keep the app's
+/// translated greeting, which mentions attaching a document).
+String _greetingFor(User? user, AppLocalizations t, {required bool arabic}) {
+  if (user == null || user.isPatient) return t.careNavigatorGreeting;
+  return user.isAdmin
+      ? (arabic
+            ? 'مرحبًا! أنا مساعد ماي هيلث الذكي. اسألني عن الطلبات أو المواعيد '
+                  'أو المدفوعات أو المستخدمين أو إعدادات العيادة، وسأوجهك إلى '
+                  'الصفحة المناسبة.'
+            : "Hi! I'm MyHealth AI. Ask me about requests, appointments, "
+                  "payments, users or clinic settings and I'll take you to "
+                  'the right page.')
+      : (arabic
+            ? 'مرحبًا! أنا مساعد ماي هيلث الذكي. اسألني عن جدولك أو المرضى أو '
+                  'المحادثات أو المهام أو الإعدادات، وسأوجهك إلى الصفحة '
+                  'المناسبة.'
+            : "Hi! I'm MyHealth AI. Ask me about your schedule, patients, "
+                  "chat, tasks or settings and I'll take you to the right "
+                  'page.');
+}
+
 class CareNavigatorPanel extends ConsumerStatefulWidget {
   const CareNavigatorPanel({super.key});
 
@@ -251,6 +273,21 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
       case null:
         await pickDocumentForAssistant(ref);
     }
+  }
+
+  /// MyHealth AI's buttons: the route comes from the app's own registry, and
+  /// access is checked again now, at the moment of the tap.
+  void _runTarget(AssistantTarget target) {
+    if (!canOfferAssistantTarget(
+      user: ref.read(currentUserProvider),
+      target: target,
+      permissions: ref.read(permissionsProvider),
+      staffRole: ref.read(assistantStaffRoleProvider),
+    )) {
+      return;
+    }
+    ref.read(careNavigatorViewProvider.notifier).state = CareNavView.fab;
+    ref.read(routerProvider).go(target.route);
   }
 
   void _openFaq() {
@@ -378,19 +415,20 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
                                 ),
                               ),
                             ),
-                          TextButton.icon(
-                            key: const ValueKey('assistant-faq'),
-                            onPressed: _openFaq,
-                            style: TextButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: Space.xs,
+                          if (user?.isPatient ?? false)
+                            TextButton.icon(
+                              key: const ValueKey('assistant-faq'),
+                              onPressed: _openFaq,
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: Space.xs,
+                                ),
+                                minimumSize: const Size(48, 36),
                               ),
-                              minimumSize: const Size(48, 36),
+                              icon: const Icon(Icons.help_outline, size: 16),
+                              label: Text(ui.faq),
                             ),
-                            icon: const Icon(Icons.help_outline, size: 16),
-                            label: Text(ui.faq),
-                          ),
                         ],
                       ),
                     ],
@@ -488,6 +526,7 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
                   user: user,
                   ui: ui,
                   onAction: (a) => unawaited(_runAction(a)),
+                  onTarget: _runTarget,
                   onRetry: chat.sending
                       ? null
                       : (q) => unawaited(
@@ -520,12 +559,16 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
             padding: const EdgeInsets.all(Space.sm),
             child: Row(
               children: [
-                IconButton(
-                  key: const ValueKey('assistant-attach'),
-                  tooltip: ui.attach,
-                  onPressed: () => unawaited(pickDocumentForAssistant(ref)),
-                  icon: const Icon(Icons.attach_file),
-                ),
+                // Attaching saves to the patient's Records: patients only.
+                if (user?.isPatient ?? false)
+                  IconButton(
+                    key: const ValueKey('assistant-attach'),
+                    tooltip: ui.attach,
+                    onPressed: () => unawaited(pickDocumentForAssistant(ref)),
+                    icon: const Icon(Icons.attach_file),
+                  )
+                else
+                  const SizedBox(width: Space.xs),
                 Expanded(
                   child: TextField(
                     key: const ValueKey('assistant-input'),
@@ -672,6 +715,7 @@ class _Bubble extends StatelessWidget {
     required this.user,
     required this.ui,
     this.onAction,
+    this.onTarget,
     this.onRetry,
     this.onEdit,
   });
@@ -679,6 +723,7 @@ class _Bubble extends StatelessWidget {
   final User? user;
   final _Ui ui;
   final ValueChanged<AssistantAction>? onAction;
+  final ValueChanged<AssistantTarget>? onTarget;
   final ValueChanged<String>? onRetry;
   final ValueChanged<String>? onEdit;
 
@@ -769,7 +814,9 @@ class _Bubble extends StatelessWidget {
               const SizedBox(height: Space.xxs),
             ],
             SelectableText(
-              message.isGreeting ? t.careNavigatorGreeting : message.text,
+              message.isGreeting
+                  ? _greetingFor(user, t, arabic: t.localeName == 'ar')
+                  : message.text,
               style: theme.textTheme.bodyMedium?.copyWith(color: fg),
             ),
             if (message.quotes.isNotEmpty) ...[
@@ -867,6 +914,24 @@ class _Bubble extends StatelessWidget {
                           Icons.account_circle_outlined,
                       }, size: 18),
                       label: Text(a.label(arabic: message.arabic)),
+                    ),
+                ],
+              ),
+            ],
+            if (message.targets.isNotEmpty) ...[
+              const SizedBox(height: Space.xs),
+              Wrap(
+                spacing: Space.xs,
+                runSpacing: Space.xs,
+                children: [
+                  for (final target in message.targets)
+                    FilledButton.tonalIcon(
+                      key: ValueKey('assistant-target-${target.id}'),
+                      onPressed: onTarget == null
+                          ? null
+                          : () => onTarget!(target),
+                      icon: Icon(target.iconData, size: 18),
+                      label: Text(target.label(arabic: message.arabic)),
                     ),
                 ],
               ),

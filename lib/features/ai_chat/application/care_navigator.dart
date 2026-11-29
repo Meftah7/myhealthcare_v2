@@ -10,15 +10,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/di.dart';
+import '../../../core/utils/format.dart';
 import '../../../domain/entities/entities.dart';
 import '../../../domain/enums.dart';
 import '../../../services/ai/report_ai_client.dart';
 import '../../../services/pdf/pdf_text.dart';
 import '../../auth/application/session.dart';
 import '../../care/application/care_providers.dart';
+import '../../notifications/application/notification_providers.dart';
+import '../../patient/application/patient_data_providers.dart';
 import 'assistant_actions.dart';
 import 'assistant_connection.dart';
+import 'assistant_knowledge.dart';
 import 'assistant_policy.dart';
+import 'assistant_privacy.dart';
 import 'care_guide_policy.dart';
 import 'document_attachment.dart';
 import 'report_reader.dart';
@@ -62,6 +67,8 @@ class ChatMessage {
     this.arabic = false,
     this.isMedicalRefusal = false,
     this.isDocument = false,
+    this.targets = const [],
+    this.isPrivate = false,
   });
 
   final ChatRole role;
@@ -100,6 +107,15 @@ class ChatMessage {
 
   /// The patient's "summarize this document" turn (not a chat question).
   final bool isDocument;
+
+  /// MyHealth AI's navigation buttons, from the app's own registry and
+  /// already checked for the signed-in person (checked again on tap).
+  final List<AssistantTarget> targets;
+
+  /// Stays on this device: never sent to the AI service as conversation
+  /// history (answers about the person's own data, and questions asked
+  /// while a document is attached).
+  final bool isPrivate;
 }
 
 const _greeting = ChatMessage(
@@ -228,7 +244,15 @@ class CareNavigator extends Notifier<CareNavigatorState> {
     if (text.isEmpty || state.sending) return false;
     final history = _policyHistory();
     state = state.copyWith(
-      messages: [...state.messages, ChatMessage(ChatRole.user, text)],
+      messages: [
+        ...state.messages,
+        // Asked about an attached document: kept on this device.
+        ChatMessage(
+          ChatRole.user,
+          text,
+          isPrivate: state.reportContext != null,
+        ),
+      ],
     );
     unawaited(_handle(text, history));
     return true;
@@ -245,6 +269,12 @@ class CareNavigator extends Notifier<CareNavigatorState> {
     }
     if (asksAboutGuidePrivacy(text)) {
       _append(ChatMessage(ChatRole.model, _disclosure(arabic), arabic: arabic));
+      return;
+    }
+    // Staff and administrators: open conversation about their workspace.
+    final user = ref.read(currentUserProvider);
+    if (user != null && !user.isPatient) {
+      await _handleWorkspace(text, arabic: arabic);
       return;
     }
     final topic = appGuideTopic(text);
@@ -279,7 +309,11 @@ class CareNavigator extends Notifier<CareNavigatorState> {
       await _refuseMedical(arabic);
       return;
     }
+    // "When is my next appointment?" — answered here from the app's own
+    // data; nothing about it is sent to the AI service.
+    if (report == null && await _answerPersonal(text, arabic: arabic)) return;
     if (topic != null && !isSummaryRequest(text)) {
+      if (await _converse(text, arabic: arabic)) return;
       await _requestGuide(topic, text, arabic: arabic);
       return;
     }
@@ -294,6 +328,10 @@ class CareNavigator extends Notifier<CareNavigatorState> {
       );
       return;
     }
+    // Without a document, MyHealth AI holds the conversation (follow-ups,
+    // "it", "there"). The keyword guide below answers when it is not
+    // available.
+    if (report == null && await _converse(text, arabic: arabic)) return;
     final actions = navigationRequests(text, aboutReport: report != null);
     if (actions.isNotEmpty) {
       _append(
@@ -321,13 +359,238 @@ class CareNavigator extends Notifier<CareNavigatorState> {
     _append(
       ChatMessage(
         ChatRole.model,
-        arabic
-            ? 'يمكنني مساعدتك في استخدام ماي هيلث وشرح المصطلحات في تقرير مرفق. ماذا تريد أن تفعل في التطبيق؟'
-            : 'I can help with MyHealth features and explain terms in an attached report. What would you like to do in the app?',
+        AssistantText.fallback(arabic),
         arabic: arabic,
+        note: offlineReason(ref.read(assistantReadinessProvider), arabic),
       ),
     );
     _log(live: false);
+  }
+
+  // --- MyHealth AI ---------------------------------------------------------
+
+  Future<AssistantKnowledge?> _knowledge() async {
+    try {
+      return await ref.read(assistantKnowledgeProvider.future);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// The targets among [ids] the signed-in person may be offered.
+  List<AssistantTarget> _offerable(
+    AssistantKnowledge? knowledge,
+    Iterable<String> ids,
+  ) => [
+    if (knowledge != null)
+      for (final id in {...ids})
+        if (knowledge[id] case final t? when canOfferAssistantTargetNow(ref, t))
+          t,
+  ].take(AssistantLimits.maxTargets).toList();
+
+  /// Earlier turns for context: identifiers removed, and nothing that came
+  /// from a document, the person's own data, a failure or the greeting.
+  List<AssistantTurn> _conversationHistory(AssistantKnowledge? knowledge) {
+    final earlier = state.messages.isEmpty
+        ? const <ChatMessage>[]
+        : state.messages.sublist(0, state.messages.length - 1);
+    final turns = <AssistantTurn>[
+      for (final m in earlier)
+        if (!m.isGreeting &&
+            !m.isDocument &&
+            !m.isPrivate &&
+            m.kind != ChatKind.summary &&
+            m.kind != ChatKind.error &&
+            m.kind != ChatKind.unavailable &&
+            m.quotes.isEmpty &&
+            m.supported == null &&
+            m.processing == null)
+          (
+            fromUser: m.role == ChatRole.user,
+            text: redactPersonalText(m.text),
+            targets: m.role == ChatRole.user
+                ? const <String>[]
+                : [
+                    for (final id in {
+                      ...m.targets.map((t) => t.id),
+                      ...m.actions.map((a) => a.id),
+                    })
+                      if (knowledge?[id] != null) id,
+                  ].take(AssistantLimits.maxTargets).toList(),
+          ),
+    ];
+    return turns.length > AssistantLimits.maxHistoryTurns
+        ? turns.sublist(turns.length - AssistantLimits.maxHistoryTurns)
+        : turns;
+  }
+
+  /// One turn of open conversation with MyHealth AI. Returns false (having
+  /// changed nothing) when the service cannot answer here, so the on-device
+  /// guide replies instead.
+  Future<bool> _converse(String text, {required bool arabic}) async {
+    final client = ref.read(reportAiClientProvider);
+    final user = ref.read(currentUserProvider);
+    if (client is! InAppAssistantClient || !client.isConfigured) return false;
+    if (user == null) return false;
+    final generation = _generation;
+    final cancel = CancelToken();
+    _cancel = cancel;
+    state = state.copyWith(sending: true);
+    try {
+      final knowledge = await _knowledge();
+      if (generation != _generation) return true;
+      final AssistantReply reply;
+      try {
+        reply = await (client as InAppAssistantClient).converse(
+          message: redactPersonalText(text),
+          history: _conversationHistory(knowledge),
+          role: assistantRoleName(user.role),
+          staffRole: ref.read(assistantStaffRoleProvider)?.name,
+          arabic: arabic,
+          hasDocument: state.reportContext != null,
+          cancelToken: cancel,
+        );
+      } on ReportAiException catch (error) {
+        if (generation != _generation ||
+            error.kind == ReportAiFailureKind.cancelled) {
+          return true;
+        }
+        ref
+            .read(assistantConnectionProvider.notifier)
+            .reportFailure(error.kind);
+        // Not usable here at all: the on-device guide answers instead.
+        if (const {
+          ReportAiFailureKind.unavailable,
+          ReportAiFailureKind.providerUnavailable,
+          ReportAiFailureKind.unauthorized,
+          ReportAiFailureKind.network,
+        }.contains(error.kind)) {
+          return false;
+        }
+        _append(
+          ChatMessage(
+            ChatRole.model,
+            arabic
+                ? 'لم يتمكن مساعد ماي هيلث الذكي من الرد الآن. حاول مرة أخرى.'
+                : "MyHealth AI couldn't answer just now. Try again.",
+            kind: ChatKind.error,
+            arabic: arabic,
+            retryQuestion: text,
+          ),
+        );
+        return true;
+      }
+      if (generation != _generation) return true;
+      final kind = switch (reply.source) {
+        AssistantSource.deepseek => ChatKind.live,
+        AssistantSource.cache => ChatKind.cached,
+        AssistantSource.local => ChatKind.guide,
+      };
+      _processing = (topic: null, kind: kind, document: false);
+      _append(
+        ChatMessage(
+          ChatRole.model,
+          reply.message,
+          kind: kind,
+          arabic: isArabicText(reply.message),
+          isEmergency: reply.emergency,
+          isMedicalRefusal: reply.medical,
+          targets: _offerable(knowledge, reply.targets),
+        ),
+      );
+      _log(live: reply.source == AssistantSource.deepseek);
+      return true;
+    } finally {
+      if (generation == _generation) state = state.copyWith(sending: false);
+      if (identical(_cancel, cancel)) _cancel = null;
+    }
+  }
+
+  /// Staff and administrators: MyHealth AI, or — when it is not available —
+  /// the pages of theirs that the message names.
+  Future<void> _handleWorkspace(String text, {required bool arabic}) async {
+    if (await _converse(text, arabic: arabic)) return;
+    final knowledge = await _knowledge();
+    final lower = text.toLowerCase();
+    final named = <String>[
+      if (knowledge != null)
+        for (final t in knowledge.targets.values)
+          for (final label in [t.labelEn, t.labelAr])
+            if (label.replaceFirst(RegExp(r'^(Open|فتح)\s+'), '').toLowerCase()
+                case final name when name.length > 3 && lower.contains(name))
+              t.id,
+    ];
+    final targets = _offerable(knowledge, named);
+    _append(
+      ChatMessage(
+        ChatRole.model,
+        AssistantText.workspaceOffline(arabic, matched: targets.isNotEmpty),
+        arabic: arabic,
+        targets: targets,
+        note: offlineReason(ref.read(assistantReadinessProvider), arabic),
+      ),
+    );
+    _log(live: false);
+  }
+
+  /// Answers a question about the patient's own data from the app, with
+  /// the page to check. Returns false when [text] is not such a question.
+  Future<bool> _answerPersonal(String text, {required bool arabic}) async {
+    final question = personalQuestion(text);
+    if (question == null) return false;
+    final generation = _generation;
+    final knowledge = await _knowledge();
+    String reply;
+    List<String> ids;
+    try {
+      switch (question) {
+        case PersonalQuestion.nextAppointment:
+          final next = await ref.read(nextAppointmentProvider.future);
+          reply = AssistantText.nextAppointment(
+            arabic,
+            next == null ? null : fmtDateTime(next.slotStart),
+          );
+          ids = [
+            if (next == null)
+              'book_appointment'
+            else
+              'open_appointment_history',
+          ];
+        case PersonalQuestion.unreadMessages:
+          final threads = await ref.read(patientThreadsProvider.future);
+          reply = AssistantText.unreadMessages(
+            arabic,
+            threads.fold<int>(0, (n, t) => n + t.unreadForPatient),
+          );
+          ids = ['open_messages'];
+        case PersonalQuestion.notifications:
+          final feed = await ref.read(myNotificationsProvider.future);
+          reply = AssistantText.unreadNotifications(
+            arabic,
+            feed.where((n) => !n.isRead).length,
+          );
+          ids = ['patient_notifications'];
+      }
+    } on Object {
+      reply = AssistantText.personalUnavailable(arabic);
+      ids = switch (question) {
+        PersonalQuestion.nextAppointment => ['open_appointment_history'],
+        PersonalQuestion.unreadMessages => ['open_messages'],
+        PersonalQuestion.notifications => ['patient_notifications'],
+      };
+    }
+    if (generation != _generation) return true;
+    _append(
+      ChatMessage(
+        ChatRole.model,
+        reply,
+        arabic: arabic,
+        targets: _offerable(knowledge, ids),
+        isPrivate: true,
+      ),
+    );
+    _log(live: false);
+    return true;
   }
 
   static AssistantAction? _actionForTopic(CareGuideTopic topic) =>

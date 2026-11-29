@@ -164,6 +164,9 @@ flutter:
 
   assets:
     - assets/models/no_show_model.json
+    # MyHealth AI knowledge base: the app's trusted navigation registry for
+    # assistant buttons. The report AI gateway reads the same file.
+    - assets/ai/myhealth_ai_knowledge.json
     # Also read directly by the PDF layer (P10-01), which embeds a font as-is
     # with no weight interpolation of its own.
     - assets/fonts/static/Inter-Regular.ttf

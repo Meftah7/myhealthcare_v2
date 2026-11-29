@@ -48,14 +48,14 @@ void main() {
   test('the fixed refusal matches the required wording in both languages', () {
     expect(
       AssistantText.medical(false),
-      'I can help you use the app and summarize your document, but I can’t '
-      'answer medical questions. Please message your doctor or book an '
-      'appointment to discuss this.',
+      'I can help you understand what is written in your medical report, but '
+      'I cannot provide medical advice. Please contact a healthcare '
+      'professional for further assistance.',
     );
     expect(
       AssistantText.medical(true),
-      'يمكنني مساعدتك في استخدام التطبيق وتلخيص مستندك، لكن لا يمكنني الإجابة '
-      'عن الأسئلة الطبية. يرجى مراسلة طبيبك أو حجز موعد لمناقشة سؤالك.',
+      'يمكنني مساعدتك في فهم ما هو مكتوب في تقريرك الطبي، لكن لا يمكنني تقديم '
+      'نصيحة طبية. يرجى التواصل مع مختص رعاية صحية لمزيد من المساعدة.',
     );
   });
 }

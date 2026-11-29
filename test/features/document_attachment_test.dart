@@ -476,10 +476,22 @@ void main() {
                   Response(
                     requestOptions: request,
                     statusCode: 200,
-                    data: {
-                      'answer': 'General explanation',
-                      'source': 'deepseek',
-                    },
+                    data: request.path == '/v1/assistant'
+                        ? {
+                            'message': 'You can book from Book Appointment.',
+                            'actions': [
+                              {
+                                'type': 'navigate',
+                                'target_id': 'book_appointment',
+                              },
+                            ],
+                            'status': 'success',
+                            'source': 'deepseek',
+                          }
+                        : {
+                            'answer': 'General explanation',
+                            'source': 'deepseek',
+                          },
                   ),
                 );
               },
@@ -579,8 +591,18 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('assistant-send')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(requests, hasLength(2));
-      expect(requests.last.path, '/v1/care-guide');
-      expect(requests.last.body, {'topic': 'bookAppointment', 'lang': 'en'});
+      // An app question goes to MyHealth AI: the typed CPR is redacted, and
+      // nothing from the attached document (or the question asked about
+      // it) is sent — only that a document is attached.
+      expect(requests.last.path, '/v1/assistant');
+      final body = (requests.last.body as Map).cast<String, Object?>();
+      expect(body['role'], 'patient');
+      expect(body['context'], {'hasDocument': true});
+      final sent = jsonEncode(body);
+      for (final private in ['998877', 'Alex', '7.9', 'HbA1c']) {
+        expect(sent, isNot(contains(private)), reason: private);
+      }
+      expect(body['message'], contains('How do I book an appointment?'));
 
       await tester.pumpWidget(const SizedBox());
       c.dispose();
