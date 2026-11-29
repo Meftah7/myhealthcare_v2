@@ -25,6 +25,7 @@ import 'package:myhealthcare/domain/enums.dart';
 import 'package:myhealthcare/domain/repositories/repositories.dart';
 import 'package:myhealthcare/features/auth/application/session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../support/sessions.dart';
 
@@ -317,7 +318,28 @@ void main() {
       final documents = c.read(documentServiceProvider);
       final own = await documents.watchForPatient(appt.patientId).first;
       expect(own.singleWhere((d) => d.id == report.id).appointmentId, appt.id);
-      expect((await documents.download(report.id)).isOk, isTrue);
+      final pdf = await documents.download(report.id);
+      expect(pdf.isOk, isTrue);
+      // The patient's copy is laid out like the sick-leave certificate:
+      // provenance, the visit's content, the clinician's signature block and
+      // the verification code.
+      final reportPdf = sf.PdfDocument(inputBytes: pdf.valueOrNull!);
+      try {
+        final text = sf.PdfTextExtractor(
+          reportPdf,
+        ).extractText().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+        for (final expected in [
+          'Issued by',
+          'Verify this document',
+          'Verification code',
+          'Viral URTI. Supportive care.',
+          'Paracetamol',
+        ]) {
+          expect(text, contains(expected.toLowerCase()), reason: expected);
+        }
+      } finally {
+        reportPdf.dispose();
+      }
 
       await signInAs(c, 'patient4@myhealth.demo');
       expect(

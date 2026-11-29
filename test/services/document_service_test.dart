@@ -13,7 +13,10 @@ import 'package:myhealthcare/domain/identity/identity.dart';
 import 'package:myhealthcare/domain/identity/permissions.dart';
 import 'package:myhealthcare/domain/repositories/document_service.dart';
 import 'package:myhealthcare/domain/repositories/export_repository.dart';
+import 'package:myhealthcare/domain/entities/entities.dart';
+import 'package:myhealthcare/services/pdf/clinic_pdf.dart';
 import 'package:myhealthcare/services/pdf/issued_sick_leave_pdf.dart';
+import 'package:myhealthcare/services/pdf/reports.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
 import '../support/sessions.dart';
@@ -40,6 +43,7 @@ class TestRenderer implements IssuedSickLeaveRenderer {
     String clinicName = 'myhealth',
     String? verificationUrl,
     bool brandLogo = false,
+    IssuedVisitLayout? visitLayout,
   }) async {
     calls++;
     this.brandLogo = brandLogo;
@@ -943,6 +947,79 @@ void main() {
       );
     },
   );
+
+  test('an issued visit report has the same clinic layout as the sick leave '
+      'certificate', () async {
+    String textOf(Uint8List bytes) {
+      final document = sf.PdfDocument(inputBytes: bytes);
+      try {
+        return sf.PdfTextExtractor(
+          document,
+        ).extractText().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+      } finally {
+        document.dispose();
+      }
+    }
+
+    final visit = textOf(
+      await const IssuedSickLeavePdf().render(
+        wording: 'Patient: Jane\nClinician: Sam\n\nunused',
+        language: 'en',
+        reference: 'ABC23-DEF45',
+        issuedAt: DateTime(2026, 10, 8, 11),
+        title: 'Visit report',
+        visitLayout: const IssuedVisitLayout(
+          patientName: 'Jane Synthetic',
+          patientId: 'patient_test',
+          issuerName: 'Dr Sam Synthetic',
+          issuerLicence: 'LIC-1',
+          sourceText:
+              'Appointment: 2026-10-08T10:00:00.000\n\n'
+              'Department: General Medicine\n\n'
+              'Clinical note\nViral URTI. Supportive care.\n\n'
+              'Prescription: Paracetamol · 500 mg',
+        ),
+      ),
+    );
+    final sickLeave = textOf(
+      await sickLeavePdf(
+        patient: const PdfIdentity(
+          name: 'Jane Synthetic',
+          patientId: 'patient_test',
+        ),
+        certificate: SickLeaveCertificate(
+          id: 'sick_test',
+          patientId: 'patient_test',
+          issuedByStaffId: 'staff_test',
+          diagnosis: 'Influenza',
+          fromDate: DateTime(2026, 10, 8),
+          toDate: DateTime(2026, 10, 10),
+          issuedAt: DateTime(2026, 10, 8),
+        ),
+        issuingClinician: 'Dr Sam Synthetic',
+        verificationCode: 'ABC23-DEF45',
+      ),
+    );
+    // The shared clinic blocks appear on both.
+    for (final block in [
+      'Jane Synthetic',
+      'Issued by',
+      'Verify this document',
+      'Verification code',
+      'ABC23-DEF45',
+      'Dr Sam Synthetic',
+    ]) {
+      // Section headings print in capitals: compare case-insensitively.
+      final lower = block.toLowerCase();
+      expect(visit, contains(lower), reason: 'visit report: $block');
+      expect(sickLeave, contains(lower), reason: 'sick leave: $block');
+    }
+    // The visit's own content, with dates printed like other documents.
+    expect(visit, contains('viral urti. supportive care.'));
+    expect(visit, contains('general medicine'));
+    expect(visit, contains('8 oct 2026, 10:00'));
+    expect(visit, isNot(contains('2026-10-08T10:00')));
+  });
 
   for (final language in ['en', 'ar']) {
     test('real $language renderer produces A4 draft and issued PDFs', () async {

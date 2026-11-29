@@ -437,6 +437,113 @@ Future<Uint8List> sickLeavePdf({
   );
 }
 
+/// The issued (official) visit report, laid out exactly like the sick-leave
+/// certificate: letterhead, patient strip, provenance, the visit's frozen
+/// sections, the clinician's signature block and the verification code.
+///
+/// [sourceText] is the report content frozen at completion — sections
+/// separated by a blank line; a section is either "Label: value" lines or a
+/// title line followed by its text.
+Future<Uint8List> issuedVisitReportPdf({
+  required String title,
+  required String patientName,
+  required String patientId,
+  required String issuerName,
+  required DateTime issuedAt,
+  required String sourceText,
+  required String verificationCode,
+  String? issuerLicence,
+  DateTime? visitDate,
+  String? verificationUrl,
+  bool arabic = false,
+}) {
+  final s = PdfStrings.of(arabic: arabic);
+  String day(DateTime d) => pdfShortDate(d, arabic: arabic);
+  // Frozen timestamps are ISO strings; print them like every other date.
+  String dates(String text) => text.replaceAllMapped(
+    RegExp(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?'),
+    (m) => switch (DateTime.tryParse(m[0]!)) {
+      final d? => pdfStamp(d.toLocal(), arabic: arabic),
+      null => m[0]!,
+    },
+  );
+
+  final details = <pw.Widget>[];
+  final sections = <pw.Widget>[];
+  for (final block in sourceText.split(RegExp(r'\n\s*\n'))) {
+    final lines = [
+      for (final l in block.split('\n'))
+        if (l.trim().isNotEmpty) dates(l.trim()),
+    ];
+    if (lines.isEmpty) continue;
+    final colon = lines.first.indexOf(': ');
+    if (lines.length == 1 && colon > 0) {
+      // "Department: Cardiology" — one detail of the visit.
+      details.add(
+        pdfKeyValue(
+          lines.first.substring(0, colon),
+          lines.first.substring(colon + 2),
+        ),
+      );
+    } else if (lines.length == 1) {
+      details.add(pw.Text(lines.first, style: _bodyStyle));
+    } else {
+      sections.add(
+        pdfSection(
+          lines.first,
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              for (final line in lines.skip(1))
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 3),
+                  child: pw.Text(line, style: _bodyStyle),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+  }
+
+  return ClinicPdf.build(
+    title: title,
+    subtitle: visitDate == null
+        ? s.issuedOn(day(issuedAt))
+        : pdfStamp(visitDate.toLocal(), arabic: arabic),
+    patient: PdfIdentity(name: patientName, patientId: patientId),
+    arabic: arabic,
+    provenance: DocumentProvenance(
+      issuer: '$issuerName · ${ClinicPdf.clinicName}',
+      source: s.sourceClinicRecord,
+      documentDate: issuedAt,
+      status: s.statusIssued,
+      reference: verificationCode,
+    ),
+    body: [
+      if (details.isNotEmpty)
+        pdfSection(
+          s.visit,
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: details,
+          ),
+        ),
+      ...sections,
+      if (details.isEmpty && sections.isEmpty)
+        pw.Text(s.nothingRecorded, style: _bodyStyle),
+      _signatureBlock(
+        s,
+        s.clinician,
+        issuerName,
+        day(issuedAt),
+        licenceNo: issuerLicence,
+      ),
+      _verificationBlock(s, verificationCode, qrData: verificationUrl),
+    ],
+  );
+}
+
 /// Clinic-issued referral letter — a patient carries this to the receiving
 /// hospital.
 Future<Uint8List> referralLetterPdf({
@@ -506,8 +613,9 @@ String referralUrgencyLabel(ReferralUrgency u, PdfStrings s) => switch (u) {
   ReferralUrgency.emergency => s.urgencyEmergency,
 };
 
-/// The document's verification code, as text and as a QR code.
-pw.Widget _verificationBlock(PdfStrings s, String code) {
+/// The document's verification code, as text and as a QR code ([qrData]
+/// when the document has its own verification link).
+pw.Widget _verificationBlock(PdfStrings s, String code, {String? qrData}) {
   return pdfSection(
     s.verificationHeading,
     pw.Row(
@@ -515,7 +623,7 @@ pw.Widget _verificationBlock(PdfStrings s, String code) {
       children: [
         pw.BarcodeWidget(
           barcode: pw.Barcode.qrCode(),
-          data: 'MHC-VERIFY:$code',
+          data: qrData ?? 'MHC-VERIFY:$code',
           width: 64,
           height: 64,
         ),

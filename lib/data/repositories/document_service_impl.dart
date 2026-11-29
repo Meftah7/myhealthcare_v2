@@ -1273,6 +1273,29 @@ class DocumentServiceImpl implements DocumentService {
         : null;
   }
 
+  /// A completed visit report is printed in the same clinic layout as the
+  /// sick-leave certificate, from the same frozen snapshots as its wording.
+  IssuedVisitLayout? _visitLayout(IssuedDocumentVersionRow v) {
+    if (v.documentType != ExportDocument.completedVisitReport.name) return null;
+    final patient = jsonDecode(v.patientSnapshotJson) as Map;
+    final issuer = jsonDecode(v.issuerSnapshotJson) as Map;
+    final content = jsonDecode(v.contentJson) as Map;
+    final source = content['sourceText'];
+    if (source is! String) return null;
+    return IssuedVisitLayout(
+      patientName: '${patient['name'] ?? ''}',
+      patientId: '${patient['id'] ?? v.patientId}',
+      issuerName: '${issuer['name'] ?? ''}',
+      issuerLicence: issuer['license'] is String
+          ? issuer['license'] as String
+          : null,
+      visitDate: content['visitDate'] is String
+          ? DateTime.tryParse(content['visitDate'] as String)
+          : null,
+      sourceText: source,
+    );
+  }
+
   String _wording(IssuedDocumentVersionRow v, String code) {
     final patient = jsonDecode(v.patientSnapshotJson) as Map;
     final issuer = jsonDecode(v.issuerSnapshotJson) as Map;
@@ -1334,6 +1357,7 @@ class DocumentServiceImpl implements DocumentService {
               (jsonDecode(v.templateSnapshotJson)
                   as Map<String, dynamic>)['brandMark'] ==
               BrandPdf.snapshotMark,
+          visitLayout: _visitLayout(v),
         );
         if (bytes.isEmpty) {
           throw const ValidationFailure('Renderer returned an empty document.');

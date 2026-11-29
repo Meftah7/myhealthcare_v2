@@ -7,6 +7,28 @@ import 'package:pdf/src/pdf/font/arabic.dart' as arabic;
 import 'package:pdf/widgets.dart' as pw;
 
 import 'brand_pdf.dart';
+import 'reports.dart';
+
+/// The frozen parts of an issued visit report, for the clinic layout the
+/// sick-leave certificate uses (letterhead, patient strip, provenance,
+/// sections, signature, verification).
+class IssuedVisitLayout {
+  const IssuedVisitLayout({
+    required this.patientName,
+    required this.patientId,
+    required this.issuerName,
+    required this.sourceText,
+    this.issuerLicence,
+    this.visitDate,
+  });
+
+  final String patientName;
+  final String patientId;
+  final String issuerName;
+  final String? issuerLicence;
+  final DateTime? visitDate;
+  final String sourceText;
+}
 
 /// Receives frozen text only; never reads a session, patient provider or clock.
 abstract interface class IssuedSickLeaveRenderer {
@@ -23,6 +45,10 @@ abstract interface class IssuedSickLeaveRenderer {
     /// Draw the myhealth logo beside the clinic name. Only versions whose
     /// frozen snapshot carries [BrandPdf.snapshotMark] (and drafts) set it.
     bool brandLogo = false,
+
+    /// An issued visit report: rendered in the clinic layout instead of
+    /// the plain wording page.
+    IssuedVisitLayout? visitLayout,
   });
 }
 
@@ -40,7 +66,23 @@ class IssuedSickLeavePdf implements IssuedSickLeaveRenderer {
     String clinicName = 'myhealth',
     String? verificationUrl,
     bool brandLogo = false,
+    IssuedVisitLayout? visitLayout,
   }) async {
+    if (visitLayout != null && !draft) {
+      return issuedVisitReportPdf(
+        title: title,
+        patientName: visitLayout.patientName,
+        patientId: visitLayout.patientId,
+        issuerName: visitLayout.issuerName,
+        issuerLicence: visitLayout.issuerLicence,
+        issuedAt: issuedAt,
+        visitDate: visitLayout.visitDate,
+        sourceText: visitLayout.sourceText,
+        verificationCode: reference,
+        verificationUrl: verificationUrl,
+        arabic: language == 'ar',
+      );
+    }
     final logo = brandLogo ? await BrandPdf.logo() : null;
     final latin = pw.Font.ttf(
       await rootBundle.load('assets/fonts/static/Inter-Regular.ttf'),
