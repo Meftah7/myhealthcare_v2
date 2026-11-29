@@ -748,7 +748,11 @@ class _Bubble extends StatelessWidget {
 
     final aboutDocument =
         message.quotes.isNotEmpty || message.supported != null;
-    final source = isUser || message.isEmergency || message.isGreeting
+    final source =
+        isUser ||
+            message.isEmergency ||
+            message.isGreeting ||
+            message.isFixedReply
         ? null
         : switch (message.kind) {
             ChatKind.guide =>

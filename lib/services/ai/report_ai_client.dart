@@ -357,6 +357,7 @@ class AssistantReply {
     this.targets = const [],
     this.emergency = false,
     this.medical = false,
+    this.fixed = false,
   });
 
   final String message;
@@ -365,6 +366,10 @@ class AssistantReply {
   final List<String> targets;
   final bool emergency;
   final bool medical;
+
+  /// A pre-written reply (out of scope, security, medical, greeting…): the
+  /// same text whichever path produced it.
+  final bool fixed;
 }
 
 /// One earlier turn sent for context: already free of identifiers and of
@@ -513,6 +518,7 @@ class GatewayReportAiClient
       ],
       emergency: data['emergency'] == true,
       medical: data['medical'] == true,
+      fixed: data['fixed'] == true,
     );
   }
 

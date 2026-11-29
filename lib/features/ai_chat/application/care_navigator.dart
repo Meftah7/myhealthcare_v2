@@ -69,6 +69,7 @@ class ChatMessage {
     this.isDocument = false,
     this.targets = const [],
     this.isPrivate = false,
+    this.isFixedReply = false,
   });
 
   final ChatRole role;
@@ -116,6 +117,11 @@ class ChatMessage {
   /// history (answers about the person's own data, and questions asked
   /// while a document is attached).
   final bool isPrivate;
+
+  /// A pre-written reply from MyHealth AI (out of scope, security, a
+  /// greeting…), shown without a source label: the same text comes from
+  /// the gateway's own checks or after the AI classified the request.
+  final bool isFixedReply;
 }
 
 const _greeting = ChatMessage(
@@ -505,6 +511,7 @@ class CareNavigator extends Notifier<CareNavigatorState> {
           arabic: isArabicText(reply.message),
           isEmergency: reply.emergency,
           isMedicalRefusal: reply.medical,
+          isFixedReply: reply.fixed,
           targets: _offerable(knowledge, reply.targets),
         ),
       );

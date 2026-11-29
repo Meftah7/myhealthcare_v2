@@ -300,6 +300,28 @@ void main() {
       },
     );
 
+    test(
+      'a fixed reply is marked so it shows without a source label',
+      () async {
+        final fake = FakeAssistantClient()
+          ..replies.addAll([
+            const AssistantReply(
+              message: 'I can help you with MyHealth services.',
+              status: AssistantStatus.outOfScope,
+              source: AssistantSource.deepseek,
+              fixed: true,
+            ),
+            _reply('You can book from Book Appointment.', []),
+          ]);
+        final c = await _as('patient3@myhealth.demo', fake);
+        final fixed = await _say(c, 'what is your birthday?');
+        expect(fixed.isFixedReply, isTrue);
+        final written = await _say(c, 'Is booking open on weekends?');
+        expect(written.isFixedReply, isFalse);
+        expect(written.kind, ChatKind.live);
+      },
+    );
+
     test('signing out clears the conversation', () async {
       final fake = FakeAssistantClient();
       final c = await _as('patient3@myhealth.demo', fake);

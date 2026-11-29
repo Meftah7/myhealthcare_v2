@@ -61,11 +61,8 @@ test('role scoping: targets are filtered by role and staff role', () => {
   assert.ok(!index.allowed('patient_home', 'guest', null));
 });
 
-test('fixed replies need no provider: greetings, emergencies, attacks, medical and unrelated requests', async () => {
+test('fixed replies need no provider: emergencies, attacks, medical and unrelated requests', async () => {
   const { provider, calls } = scripted({ message: 'unused', actions: [], status: 'success' });
-  const greet = await ask(provider, { message: 'Hello!' });
-  assert.equal(greet.status, 'success');
-  assert.equal(greet.message, en.greeting.patient);
 
   const emergency = await ask(provider, { message: "I can't breathe" });
   assert.equal(emergency.emergency, true);
@@ -93,8 +90,6 @@ test('fixed replies need no provider: greetings, emergencies, attacks, medical a
     assert.equal(r.status, 'out_of_scope', unrelated);
     assert.equal(r.message, en.outOfScope);
   }
-  assert.equal((await ask(provider, { message: 'Thanks!' })).message, en.thanks);
-  assert.equal((await ask(provider, { message: 'Are you ChatGPT?' })).message, en.identity);
   assert.equal(calls.length, 0, 'none of these reach the provider');
 });
 
@@ -313,10 +308,45 @@ test('a reply that only lists buttons becomes real buttons with a sentence', asy
   }
 });
 
-test('salam is answered in kind', async () => {
-  const { provider } = scripted({ message: 'unused', actions: [], status: 'success' });
-  assert.match((await ask(provider, { message: 'السلام' })).message, /^وعليكم السلام!/);
-  assert.match((await ask(provider, { message: 'Assalamu alaikum' })).message, /^Wa alaikum assalam!/);
+test('a fixed reply is marked fixed whichever path produced it', async () => {
+  // Caught by the gateway's own check, no provider.
+  const local = await ask(scripted({ message: 'unused', status: 'success' }).provider, { message: "what's 1+1?" });
+  // Passed the checks; the model classified it as out of scope.
+  const model = await ask(scripted({ message: 'My birthday is a secret!', actions: [], status: 'out_of_scope' }).provider,
+    { message: 'i want to see what is your birthday?' });
+  assert.equal(local.message, en.outOfScope);
+  assert.equal(model.message, en.outOfScope);
+  assert.equal(local.fixed, true);
+  assert.equal(model.fixed, true);
+  // A reply the model wrote is not marked fixed.
+  const written = await ask(scripted({ message: 'You can book from Book Appointment.', actions: [], status: 'success' }).provider,
+    { message: 'Is booking available on weekends?' });
+  assert.equal(written.fixed, undefined);
+});
+
+test('greetings, thanks and "who are you" are answered by the AI; fixed text only as a fallback', async () => {
+  const { provider, calls } = scripted({ message: 'Hala wallah! How can I help you in MyHealth today?', actions: [], status: 'success' });
+  for (const message of ['hala', 'Thanks!', 'Are you ChatGPT?']) {
+    const r = await ask(provider, { message }, createAnswerCache());
+    assert.equal(r.source, 'deepseek', message);
+    assert.equal(r.fixed, undefined, message);
+  }
+  assert.equal(calls.length, 3);
+  assert.match(calls[0].messages[0].content, /traditional and dialect greetings/);
+  // Not cached: the same greeting asks the AI again.
+  const cache = createAnswerCache();
+  await ask(provider, { message: 'hi' }, cache);
+  await ask(provider, { message: 'hi' }, cache);
+  assert.equal(cache.size, 0);
+
+  // Without the AI (or when it fails): the fixed greeting, salam in kind.
+  assert.match((await ask(undefined, { message: 'السلام' })).message, /^وعليكم السلام!/);
+  assert.match((await ask(undefined, { message: 'Assalamu alaikum' })).message, /^Wa alaikum assalam!/);
+  assert.equal((await ask(undefined, { message: 'Hello!' })).message, en.greeting.patient);
+  const down = async () => { throw new Error('Provider returned 500.'); };
+  const failed = await ask(down, { message: 'Thanks!' });
+  assert.equal(failed.message, en.thanks);
+  assert.equal(failed.fixed, true);
 });
 
 test('requests are validated strictly, and the role comes only from the request', () => {
@@ -344,7 +374,7 @@ test('staff can ask how to use clinical features; clinical advice is still refus
 
 test('Arabic in, Arabic out — fixed replies and labels follow the message language', async () => {
   const { provider } = scripted({ message: 'unused', actions: [], status: 'success' });
-  const r = await ask(provider, { message: 'مرحبا', lang: 'en' });
+  const r = await ask(undefined, { message: 'مرحبا', lang: 'en' });
   assert.equal(r.message, ASSISTANT_MESSAGES.ar.greeting.patient);
   const med = await ask(provider, { message: 'هل يجب أن أتناول دواء للصداع؟' });
   assert.equal(med.message, ASSISTANT_MESSAGES.ar.medical);
