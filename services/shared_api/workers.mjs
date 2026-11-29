@@ -1,7 +1,7 @@
 import { backup, DatabaseSync } from 'node:sqlite';
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, unlinkSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { ApiError, decrypt, digest, encrypt, id, requireThat } from './store.mjs';
+import { ApiError, SCHEMA_VERSION, decrypt, digest, encrypt, id, requireThat } from './store.mjs';
 
 export function deliverPending(store, { fail = false } = {}) {
   const items = store.all("SELECT deliveries.*,documents.render,documents.validity FROM deliveries JOIN documents ON documents.id=deliveries.document WHERE deliveries.state IN ('pending','failed') AND deliveries.next_at<=? AND deliveries.attempts<8", store.now());
@@ -91,7 +91,7 @@ export function restoreBackup({ archive, key, directory }) {
   const target = resolve(directory);
   requireThat(!existsSync(target), 409, 'Restore into a new directory, then validate and switch storage offline.');
   const payload = JSON.parse(decrypt(readFileSync(archive), Buffer.from(key, 'hex')).toString());
-  requireThat([1, 2, 3, 4].includes(payload.schema) && /^[a-f0-9]{64}$/.test(payload.fileKey) && Array.isArray(payload.files));
+  requireThat(Number.isInteger(payload.schema) && payload.schema >= 1 && payload.schema <= SCHEMA_VERSION && /^[a-f0-9]{64}$/.test(payload.fileKey) && Array.isArray(payload.files));
   mkdirSync(join(target, 'files'), { recursive: true, mode: 0o700 });
   const marker = join(target, '.restore-incomplete'); writeFileSync(marker, '', { mode: 0o600 });
   writeFileSync(join(target, 'clinic.sqlite'), Buffer.from(payload.database, 'base64'), { mode: 0o600 });

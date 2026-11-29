@@ -5,12 +5,14 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/router.dart';
+import '../../../app/shared_mode.dart';
 import '../../../core/data/contracts.dart';
 import '../../../core/di.dart';
 import '../../../core/failures.dart';
 import '../../../core/result.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/ids.dart';
+import '../../../data/remote/shared_admin_reviews.dart';
 import '../../../domain/entities/entities.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/repositories/appointment_repository.dart';
@@ -21,6 +23,8 @@ import '../../../domain/repositories/notification_repository.dart';
 import '../../../domain/repositories/record_repository.dart';
 import '../../../domain/repositories/system_repository.dart';
 import '../../auth/application/session.dart';
+import '../../workspace/workspace_repository.dart'
+    show clinicStart, workspaceChangesProvider;
 
 final usersByRoleProvider = FutureProvider.family<List<User>, UserRole>((
   ref,
@@ -82,7 +86,18 @@ final scheduleTemplateActionsProvider = Provider<ScheduleTemplateActions>(
 final pendingReferralRequestsProvider = FutureProvider<List<ReferralRequest>>((
   ref,
 ) async {
-  return _unwrap(await ref.watch(referralRequestRepositoryProvider).pending());
+  ref.watch(workspaceChangesProvider);
+  final queue = _unwrap(
+    await ref.watch(referralRequestRepositoryProvider).pending(),
+  );
+  return queue.where((r) => r.status == ReferralRequestStatus.pending).toList();
+});
+
+final reviewedReferralRequestsProvider = FutureProvider<List<ReferralRequest>>((
+  ref,
+) async {
+  ref.watch(workspaceChangesProvider);
+  return _unwrap(await ref.watch(referralRequestRepositoryProvider).reviewed());
 });
 
 final pendingReferralRequestCountProvider = Provider<int>((ref) {
@@ -93,6 +108,56 @@ final pendingReferralRequestCountProvider = Provider<int>((ref) {
 final pendingSickLeaveRequestsProvider =
     FutureProvider<List<SickLeaveCertificate>>((ref) async {
       return _unwrap(await ref.watch(sickLeaveRepositoryProvider).requests());
+    });
+
+final reviewedSickLeaveRequestsProvider =
+    FutureProvider<List<SickLeaveCertificate>>((ref) async {
+      final repository = ref.watch(sickLeaveRepositoryProvider);
+      final results = await Future.wait([
+        repository.requests(status: SickLeaveStatus.approved),
+        repository.requests(status: SickLeaveStatus.rejected),
+      ]);
+      return [
+        for (final result in results)
+          ..._unwrap(result).where((request) => request.reviewedAt != null),
+      ]..sort((a, b) => b.reviewedAt!.compareTo(a.reviewedAt!));
+    });
+
+/// Shared server: the administrator review queues, server-authorized.
+final sharedAdminReviewsProvider = Provider<SharedAdminReviewRepository>(
+  (ref) => SharedAdminReviewRepository(ref.watch(sharedClientProvider)),
+);
+
+/// Issued sick-leave certificates awaiting review (`false`) or already
+/// reviewed (`true`). The Home count and the Requests list both read the
+/// pending one, so they always agree.
+final sharedSickLeaveReviewsProvider =
+    FutureProvider.family<List<SharedSickLeaveReview>, bool>((
+      ref,
+      history,
+    ) async {
+      return _unwrap(
+        await ref
+            .watch(sharedAdminReviewsProvider)
+            .sickLeaveReviews(history: history),
+      );
+    });
+
+/// The unfiltered To check queue that backs the Home count.
+const pendingOnlinePayments = (history: false, query: '');
+
+/// Online payment submissions: unresolved (`history: false`) or decided,
+/// searched on the server by patient, invoice or payment reference.
+final sharedOnlinePaymentsProvider =
+    FutureProvider.family<
+      SharedOnlinePaymentQueue,
+      ({bool history, String query})
+    >((ref, args) async {
+      return _unwrap(
+        await ref
+            .watch(sharedAdminReviewsProvider)
+            .onlinePayments(history: args.history, query: args.query),
+      );
     });
 
 final pendingSickLeaveRequestCountProvider = Provider<int>((ref) {
@@ -215,6 +280,18 @@ final invoicePaymentsProvider =
       );
     });
 
+final adminInvoiceTransactionsProvider =
+    FutureProvider<List<PaymentTransaction>>((ref) async {
+      ref.watch(workspaceChangesProvider);
+      final payments = _unwrap(
+        await ref.watch(billingRepositoryProvider).transactions(),
+      );
+      return [
+        for (final payment in payments)
+          if (payment.invoiceId != null) payment,
+      ];
+    });
+
 /// User IDs with an unresolved password-reset request — backs the "reset
 /// requested" badge on their row in User management.
 final pendingPasswordResetUserIdsProvider = FutureProvider<Set<String>>((
@@ -235,6 +312,7 @@ final unpaidInvoiceCountProvider = FutureProvider<int>((ref) async {
 
 /// Every appointment in a ±1 year window — the admin all-appointments view.
 final allAppointmentsProvider = FutureProvider<List<Appointment>>((ref) async {
+  ref.watch(workspaceChangesProvider);
   final now = DateTime.now();
   return _unwrap(
     await ref
@@ -245,6 +323,35 @@ final allAppointmentsProvider = FutureProvider<List<Appointment>>((ref) async {
         ),
   );
 });
+
+final adminUpcomingAppointmentsProvider = FutureProvider<List<Appointment>>((
+  ref,
+) async {
+  ref.watch(workspaceChangesProvider);
+  final now = DateTime.now();
+  return _unwrap(
+    await ref
+        .watch(appointmentRepositoryProvider)
+        .inRange(now, now.add(const Duration(days: 60))),
+  );
+});
+
+final adminAppointmentsOnDayProvider =
+    FutureProvider.family<List<Appointment>, DateTime>((ref, day) async {
+      ref.watch(workspaceChangesProvider);
+      final start = clinicStart(day);
+      return _unwrap(
+        await ref
+            .watch(appointmentRepositoryProvider)
+            .inRange(start, start.add(const Duration(days: 1))),
+      );
+    });
+
+final adminAppointmentByIdProvider =
+    FutureProvider.family<List<Appointment>, String>((ref, id) async {
+      ref.watch(workspaceChangesProvider);
+      return [_unwrap(await ref.watch(appointmentRepositoryProvider).byId(id))];
+    });
 
 /// Patient id → full name, for the cross-patient admin lists.
 final adminPatientNamesProvider = FutureProvider<Map<String, String>>((
@@ -774,12 +881,17 @@ class AdminActions {
     return r;
   }
 
-  /// Ask the provider about every payment whose outcome is unknown.
-  Future<Result<int>> reconcilePayments() async {
+  /// Ask the provider about one payment or all unresolved payments.
+  Future<Result<int>> reconcilePayments({
+    String? transactionId,
+    String? invoiceId,
+  }) async {
     final denied = _denyUnlessAdmin<int>();
     if (denied != null) return denied;
-    final r = await _ref.read(billingRepositoryProvider).reconcile();
-    _refreshBilling();
+    final r = await _ref
+        .read(billingRepositoryProvider)
+        .reconcile(transactionId: transactionId);
+    _refreshBilling(invoiceId);
     return r;
   }
 

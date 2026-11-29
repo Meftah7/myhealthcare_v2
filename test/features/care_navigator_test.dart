@@ -168,7 +168,7 @@ void main() {
     test('navigation questions route to the right area', () async {
       expect(
         await ask('how do I book an appointment?'),
-        contains('Book Appointment'),
+        contains('Book an appointment'),
       );
       expect(await ask('where are my lab results?'), contains('Records'));
       expect(await ask('I want to pay my bill'), contains('Payments'));
@@ -232,7 +232,7 @@ void main() {
       final reply = container.read(careNavigatorProvider).messages.last.text;
       expect(
         reply,
-        AssistantText.navigation(AssistantAction.openAppointments, false),
+        AssistantText.navigation(AssistantAction.bookAppointment, false),
       );
     },
   );
@@ -294,7 +294,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.widgetWithIcon(IconButton, Icons.send));
       await _settle(tester);
-      expect(find.textContaining('Book Appointment'), findsWidgets);
+      expect(find.textContaining('Book an appointment'), findsWidgets);
       final messages = container.read(careNavigatorProvider).messages;
       expect(messages.length, greaterThan(1));
 

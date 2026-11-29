@@ -37,6 +37,23 @@ The older pilot workspace (`SharedWorkspaceApp`) remains in the code base.
 | `GET /api/pharmacy/queue`, `POST /api/pharmacy/dispense`, `GET/POST /api/pharmacy/stock` | pharmacist | never dispensed twice; stock decremented once; dispenses immutable |
 | `GET/POST /api/dental` | care clinicians read; dentist writes | FDI validation; entries immutable |
 
+### Schema v7: admin review queues (`review_ops.mjs`)
+
+| Endpoint | Who | Rules |
+| --- | --- | --- |
+| `GET /api/sick-leave-reviews?view=pending\|history` | admin | issued `sickLeaveCertificate` documents; pending = valid and not yet reviewed; patient, issuer, issue and leave dates from the immutable snapshot |
+| `GET /api/sick-leave-reviews/:id/pdf` | admin | valid documents only; the stored issued PDF, or rendered from the snapshot (503 no renderer, 502 render failure) |
+| `POST /api/sick-leave-reviews/:id/decision` | admin | `confirm` or `return` (reason required); `expectedVersion`, retry key; a second decision is a 409; the document and patient copy are unchanged; a return notifies the issuer, who corrects it with the replacement flow |
+| `POST /api/invoices/:id/online-payments` | the invoice's patient | provider reference + amount ≤ due; unique per provider reference; 503 when no provider is configured |
+| `GET /api/online-payments?view=pending\|history&query=` | admin | search by patient name, invoice id or reference; reports `verification: notConfigured\|simulated\|live` |
+| `POST /api/online-payments/:id/verify` | admin | asks the provider; only a settled outcome for the same amount, within the balance due, appends one `online` payment (unique `external_reference`); failed → rejected; unavailable/inconclusive/mismatch → stays pending; retries and concurrent reviewers never add a second payment |
+
+No real online payment provider is integrated. `MYHEALTH_PAYMENT_PROVIDER=simulated`
+enables a deterministic stand-in (`SIM-OK-<fils>…`, `SIM-FAIL…`, `SIM-DOWN…`) and
+the server refuses it unless the database is a synthetic demo. Health reports
+`onlinePayments`. `node tools/shared_review_fixture.mjs` serves a synthetic
+acceptance fixture for both queues.
+
 Health reports `payments: 'deskRecordOnly'`. Backups record the schema version;
 a v1 backup restored and opened by this server migrates to v2.
 The old Records layout and staff Profile navigation are preserved.

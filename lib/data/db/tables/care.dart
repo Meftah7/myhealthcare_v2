@@ -159,6 +159,16 @@ class ReferralRequests extends Table {
   TextColumn get priority =>
       textEnum<WorkPriority>().withDefault(const Constant('routine'))();
   TextColumn get handoverNote => text().nullable()();
+  TextColumn get receivingDepartmentId => text().nullable().references(
+    Departments,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+  TextColumn get linkedAppointmentId => text().nullable().references(
+    Appointments,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
 
   /// Optimistic-concurrency version (trigger-bumped, schema v19).
   IntColumn get version => integer().withDefault(const Constant(1))();

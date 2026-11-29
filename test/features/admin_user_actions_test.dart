@@ -221,6 +221,9 @@ void main() {
     await passMfa(tester);
     await _settle(tester);
 
+    await tester.tap(find.text('Settings').last);
+    await _settle(tester);
+    await tester.ensureVisible(find.text('Users').last);
     await tester.tap(find.text('Users').last);
     await _settle(tester);
 

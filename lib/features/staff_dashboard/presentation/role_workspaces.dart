@@ -47,6 +47,8 @@ import '../../../domain/identity/permissions.dart';
 import '../../../domain/repositories/document_service.dart';
 import '../../../domain/repositories/pharmacy_repository.dart';
 import '../../../domain/repositories/repositories.dart';
+import '../../admin/application/admin_providers.dart'
+    show allAppointmentsProvider, adminAppointmentsOnDayProvider, adminUpcomingAppointmentsProvider;
 import '../../auth/application/session.dart';
 import '../../booking/application/booking_providers.dart';
 import '../../tasks/presentation/task_detail_screen.dart' show workText;
@@ -84,10 +86,14 @@ class DeskBookingSheet extends ConsumerStatefulWidget {
   const DeskBookingSheet({
     required this.patient,
     this.identityConfirmed = false,
+    this.referral,
+    this.initialClinician,
     super.key,
   });
 
   final Patient patient;
+  final ReferralRequest? referral;
+  final Staff? initialClinician;
 
   /// Set when the book-for-a-patient flow already had staff confirm the
   /// patient against their CPR / ID.
@@ -101,8 +107,8 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
   // One key per sheet: a retry after a lost response books once.
   final _key = IdempotencyKey.generate();
   late bool _identityChecked = widget.identityConfirmed;
-  String? _departmentId;
-  Staff? _clinician;
+  late String? _departmentId = widget.referral?.receivingDepartmentId;
+  late Staff? _clinician = widget.initialClinician;
   DateTime _day = DateTime.now();
   OpenSlot? _slot;
   VisitType _visitType = VisitType.followUp;
@@ -110,6 +116,12 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
   bool _busy = false;
   String? _error;
   Appointment? _booked;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSlots();
+  }
 
   void _loadSlots() {
     final c = _clinician;
@@ -136,6 +148,8 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
             start: slot.start,
             end: slot.end,
             visitType: _visitType,
+            departmentId: widget.referral?.receivingDepartmentId,
+            referralRequestId: widget.referral?.id,
             idempotencyKey: _key,
           ),
         );
@@ -148,6 +162,9 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
           ref
             ..invalidate(deskArrivalsProvider)
             ..invalidate(deskDayAppointmentsProvider)
+            ..invalidate(allAppointmentsProvider)
+            ..invalidate(adminAppointmentsOnDayProvider)
+            ..invalidate(adminUpcomingAppointmentsProvider)
             ..invalidate(workforceDataProvider('home'));
         case Err(:final failure):
           // The patient and choices stay; a taken slot is refreshed so one
@@ -200,17 +217,27 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                   const SizedBox(height: Space.md),
                   PrimaryActionButton(
                     key: const ValueKey('desk-booking-view'),
-                    label: workText(
-                      context,
-                      'View in schedule',
-                      'عرض في الجدول',
-                    ),
+                    label:
+                        ref.watch(currentUserProvider)?.role == UserRole.admin
+                        ? workText(context, 'View appointment', 'عرض الموعد')
+                        : workText(
+                            context,
+                            'View in schedule',
+                            'عرض في الجدول',
+                          ),
                     onPressed: () {
+                      final router = GoRouter.of(context);
+                      final admin =
+                          ref.read(currentUserProvider)?.role == UserRole.admin;
                       ref.read(workspaceDayProvider.notifier).state = clinicDay(
                         booked.slotStart,
                       );
                       Navigator.of(context).pop();
-                      GoRouter.of(context).go(AppRoutes.staffSchedule);
+                      router.go(
+                        admin
+                            ? '${AppRoutes.adminAppointments}?appointment=${Uri.encodeQueryComponent(booked.id)}'
+                            : AppRoutes.staffSchedule,
+                      );
                     },
                   ),
                   TextButton(
@@ -248,7 +275,10 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                     loading: () => const LinearProgressIndicator(),
                     error: (e, _) => Text(staffFailureText(e)),
                     data: (list) => DropdownButtonFormField<String>(
-                      initialValue: _departmentId,
+                      initialValue:
+                          list.any((entry) => entry.id == _departmentId)
+                          ? _departmentId
+                          : null,
                       isExpanded: true,
                       decoration: InputDecoration(
                         labelText: workText(
@@ -261,11 +291,13 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                         for (final d in list)
                           DropdownMenuItem(value: d.id, child: Text(d.name)),
                       ],
-                      onChanged: (v) => setState(() {
-                        _departmentId = v;
-                        _clinician = null;
-                        _loadSlots();
-                      }),
+                      onChanged: widget.referral != null
+                          ? null
+                          : (v) => setState(() {
+                              _departmentId = v;
+                              _clinician = null;
+                              _loadSlots();
+                            }),
                     ),
                   ),
                   if (staff != null) ...[
@@ -279,7 +311,12 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                             if (s.takesAppointments && s.user.isActive) s,
                         ];
                         return DropdownButtonFormField<String>(
-                          initialValue: _clinician?.id,
+                          initialValue:
+                              bookable.any(
+                                (entry) => entry.id == _clinician?.id,
+                              )
+                              ? _clinician?.id
+                              : null,
                           isExpanded: true,
                           decoration: InputDecoration(
                             labelText: workText(context, 'Clinician', 'الطبيب'),
@@ -346,7 +383,9 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                             children: [
                               for (final s in value.take(24))
                                 ChoiceChip(
-                                  label: Text(fmtTime(s.start)),
+                                  label: Text(
+                                    '${fmtTime(s.start)}–${fmtTime(s.end)}',
+                                  ),
                                   selected: _slot?.start == s.start,
                                   onSelected: (_) => setState(() => _slot = s),
                                 ),

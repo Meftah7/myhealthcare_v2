@@ -45,6 +45,16 @@ Future<ProviderContainer> _container({AppMode mode = AppMode.demo}) async {
   return container;
 }
 
+/// Quick actions sit at the end of the lazily built staff Home list.
+Future<void> _scrollToQuickAction(WidgetTester tester, String label) async {
+  await tester.scrollUntilVisible(
+    find.text(label),
+    300,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await _settle(tester);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -162,6 +172,7 @@ void main() {
     await passMfa(tester);
     await _settle(tester);
 
+    await _scrollToQuickAction(tester, 'AI Scribe');
     await tester.tap(find.text('AI Scribe'));
     await _settle(tester);
     expect(find.textContaining('Scribe a visit note for'), findsOneWidget);

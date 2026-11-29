@@ -1,7 +1,4 @@
-/// The staff shell's five destinations — Home, Schedule, Patients, Chat,
-/// Settings — for every staff role, and the sidebar that hosts them on wide
-/// windows. Rendered by the same patient bar / rail / sidebar pattern as the
-/// patient app (see `AppShell`), so both apps read as one product.
+/// The five staff destinations and shared role labels.
 library;
 
 import 'package:flutter/material.dart';
@@ -77,74 +74,6 @@ String staffRoleLabel(BuildContext context, String? jobTitle) =>
     StaffRole.parse(jobTitle) == null
     ? (jobTitle ?? '')
     : wlabel(context, StaffRole.parse(jobTitle)!.name);
-
-/// The wide-window staff sidebar: the patient sidebar's surface and brand
-/// lockup, the five destinations, and who is signed in.
-class StaffSidebar extends ConsumerWidget {
-  const StaffSidebar({required this.entries, super.key});
-
-  final List<Widget> entries;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final palette = PatientPalette.of(context);
-    final user = ref.watch(currentUserProvider);
-    final line = ref.watch(staffRoleLineProvider);
-    return Material(
-      color: palette.card,
-      child: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: Space.lg),
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.all(Space.lg),
-                    child: AppBrandLockup(),
-                  ),
-                  ...entries,
-                ],
-              ),
-            ),
-            if (user != null) ...[
-              Divider(height: 1, color: palette.divider),
-              ListTile(
-                minTileHeight: 64,
-                leading: CircleAvatar(
-                  backgroundColor: palette.softAccent,
-                  foregroundColor: palette.onSoftAccent,
-                  child: Text(
-                    initialsOf(user.fullName),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                title: Text(
-                  user.fullName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall,
-                ),
-                subtitle: line == null
-                    ? null
-                    : Text(
-                        [
-                          staffRoleLabel(context, line.role),
-                          ?line.department,
-                        ].join(' · '),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: palette.textMuted,
-                        ),
-                      ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 String initialsOf(String name) => name
     .split(' ')

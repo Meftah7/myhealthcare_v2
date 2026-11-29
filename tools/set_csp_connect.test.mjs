@@ -58,7 +58,7 @@ test('deployment check verifies preflight, authenticated readiness and both synt
   const token = randomBytes(32).toString('base64url');
   const browserOrigin = 'https://meftah7.github.io';
   const allow = { 'Access-Control-Allow-Origin': browserOrigin };
-  const health = { ready: true, chat: true, summarize: true, provider: 'deepseek' };
+  const health = { ready: true, careGuide: true, provider: 'deepseek' };
   const paths = [];
   await checkReportAiGateway({
     origin, token, smoke: true,
@@ -68,7 +68,7 @@ test('deployment check verifies preflight, authenticated readiness and both synt
       assert.equal(request.headers.Origin, browserOrigin);
       assert.equal(request.redirect, 'error');
       if (request.method === 'OPTIONS') {
-        assert.equal(request.headers['Access-Control-Request-Headers'], 'authorization,content-type,idempotency-key');
+        assert.equal(request.headers['Access-Control-Request-Headers'], 'authorization,content-type');
         return new Response(null, { status: 204, headers: {
           ...allow, 'Access-Control-Allow-Methods': 'GET, POST',
           'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key',
@@ -76,17 +76,15 @@ test('deployment check verifies preflight, authenticated readiness and both synt
       }
       assert.equal(request.headers.Authorization, 'Bearer ' + token);
       if (path === '/v1/health') return Response.json(health, { headers: allow });
-      if (path === '/v1/chat') {
-        assert.match(JSON.parse(request.body).message, /change the language/);
-        return Response.json({ reply: 'Open Settings to change the language.', medical: false, emergency: false }, { headers: allow });
-      }
-      assert.match(JSON.parse(request.body).text, /^Synthetic training handout/);
-      return Response.json({ readable: true, partial: false, overview: 'The library opens on Monday.', points: [] }, { headers: allow });
+      assert.equal(path, '/v1/care-guide');
+      const topic = paths.length === 3 ? 'bookAppointment' : 'hemoglobin';
+      assert.deepEqual(JSON.parse(request.body), { topic, lang: 'en' });
+      return Response.json({ answer: 'A general explanation.', source: 'deepseek' }, { headers: allow });
     },
   });
   assert.deepEqual(paths, [
-    ['OPTIONS', '/v1/documents/summarize'], ['GET', '/v1/health'],
-    ['POST', '/v1/chat'], ['POST', '/v1/documents/summarize'],
+    ['OPTIONS', '/v1/care-guide'], ['GET', '/v1/health'],
+    ['POST', '/v1/care-guide'], ['POST', '/v1/care-guide'],
   ]);
   await assert.rejects(checkReportAiGateway({
     origin, token,

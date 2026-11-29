@@ -61,83 +61,64 @@ Future<ChatMessage> _say(ProviderContainer c, String text) async {
 }
 
 void main() {
-  group('ordinary conversation through the AI service', () {
-    test('an allowed message reaches the service without a document', () async {
+  group('scoped Care Navigator explanations', () {
+    test('app guidance sends the topic without typed identifiers', () async {
       final fake = FakeReportAiClient();
       final c = await _patient(client: fake);
-      final m = await _say(c, 'Hi! What can you help me with?');
-      expect(fake.chats.single.message, 'Hi! What can you help me with?');
-      expect(m.kind, ChatKind.live);
-      expect(m.text, 'Open Appointments to choose a time.');
-      expect(m.actions, [AssistantAction.openAppointments]);
+      await _say(c, 'My CPR is TEST-001');
+      final message = await _say(c, 'How do I book an appointment?');
+      expect(fake.topics, [
+        (topic: CareGuideTopic.bookAppointment, arabic: false),
+      ]);
+      expect(fake.chats, isEmpty);
+      expect(message.kind, ChatKind.live);
+      expect(message.actions, [AssistantAction.bookAppointment]);
       expect(c.read(careNavigatorProvider).reportContext, isNull);
     });
 
-    test(
-      'multi-turn history, roles mapped, the current message once',
-      () async {
-        final fake = FakeReportAiClient();
-        final c = await _patient(client: fake);
-        await _say(c, 'Hello there, I am new here');
-        fake.chatReply = const ChatReply(reply: 'Welcome!');
-        await _say(c, 'What can I do in the app?');
-        final second = fake.chats.last;
-        expect(second.message, 'What can I do in the app?');
-        expect(second.history.map((t) => (t.fromPatient, t.text)).toList(), [
-          (true, 'Hello there, I am new here'),
-          (false, 'Open Appointments to choose a time.'),
-        ]);
-        expect(
-          second.history.where((t) => t.text == 'What can I do in the app?'),
-          isEmpty,
-        );
-      },
-    );
+    test('unrelated questions stay in the local chat', () async {
+      final fake = FakeReportAiClient();
+      final c = await _patient(client: fake);
+      final message = await _say(
+        c,
+        'Can you help me with my JavaScript homework?',
+      );
+      expect(message.text, contains('MyHealth features'));
+      expect(fake.topics, isEmpty);
+      expect(fake.chats, isEmpty);
+    });
+
+    test('a request in flight keeps the next message in the draft', () async {
+      final fake = FakeReportAiClient()..hold = Completer();
+      final c = await _patient(client: fake);
+      final nav = c.read(careNavigatorProvider.notifier);
+      expect(nav.send('How do I book an appointment?'), isTrue);
+      await _settle();
+      expect(c.read(careNavigatorProvider).sending, isTrue);
+      expect(nav.send('Second message'), isFalse);
+      fake.hold!.complete();
+      await _settle();
+      expect(fake.topics, hasLength(1));
+      expect(c.read(careNavigatorProvider).sending, isFalse);
+    });
 
     test(
-      'a second message while one is on its way is refused, not lost',
-      () async {
-        final fake = FakeReportAiClient()..hold = Completer();
-        final c = await _patient(client: fake);
-        final nav = c.read(careNavigatorProvider.notifier);
-        expect(nav.send('Tell me about the app'), isTrue);
-        await _settle();
-        expect(c.read(careNavigatorProvider).sending, isTrue);
-        expect(nav.send('Second message'), isFalse);
-        fake.hold!.complete();
-        await _settle();
-        expect(fake.chats, hasLength(1));
-        expect(c.read(careNavigatorProvider).sending, isFalse);
-      },
-    );
-
-    test(
-      'errors are shown plainly; retry resends once; the draft is kept',
+      'an offline provider keeps the booking action and allows retry',
       () async {
         final fake = FakeReportAiClient()
           ..failNext = const ReportAiException(ReportAiFailureKind.network);
         final c = await _patient(client: fake);
-        final m = await _say(c, 'Where do I change things?');
-        expect(m.kind, ChatKind.error);
-        expect(m.text, reportAiFailureMessage(ReportAiFailureKind.network));
-        expect(m.retryQuestion, 'Where do I change things?');
-        // The service is now reported unreachable.
-        expect(
-          c.read(assistantReadinessProvider),
-          GatewayReadiness.unreachable,
-        );
-
+        final message = await _say(c, 'How do I book an appointment?');
+        expect(message.kind, ChatKind.error);
+        expect(message.text, contains('DeepSeek is unavailable'));
+        expect(message.actions, [AssistantAction.bookAppointment]);
         final count = c.read(careNavigatorProvider).messages.length;
-        await c.read(careNavigatorProvider.notifier).retry(m.retryQuestion!);
-        await _settle();
-        // The retry used the on-device guide (service unreachable), without a
-        // second copy of the question.
-        final messages = c.read(careNavigatorProvider).messages;
-        expect(messages.length, count);
-        expect(
-          messages.where((x) => x.text == 'Where do I change things?'),
-          hasLength(1),
-        );
+        await c
+            .read(careNavigatorProvider.notifier)
+            .retry(message.retryQuestion!, topic: message.retryTopic);
+        expect(c.read(careNavigatorProvider).messages, hasLength(count));
+        expect(fake.topics, hasLength(2));
+        expect(fake.chats, isEmpty);
       },
     );
 
@@ -158,7 +139,9 @@ void main() {
     test('a reply arriving after reset or sign-out is discarded', () async {
       final fake = FakeReportAiClient()..hold = Completer();
       final c = await _patient(client: fake);
-      c.read(careNavigatorProvider.notifier).send('Tell me about the app');
+      c
+          .read(careNavigatorProvider.notifier)
+          .send('How do I book an appointment?');
       await _settle();
       c.read(careNavigatorProvider.notifier).reset();
       fake.hold!.complete();
@@ -166,7 +149,9 @@ void main() {
       expect(c.read(careNavigatorProvider).messages, hasLength(1));
 
       fake.hold = Completer();
-      c.read(careNavigatorProvider.notifier).send('Tell me about the app');
+      c
+          .read(careNavigatorProvider.notifier)
+          .send('How do I book an appointment?');
       await _settle();
       await c.read(sessionProvider.notifier).logout();
       fake.hold!.complete();
@@ -184,9 +169,9 @@ void main() {
           await c.read(assistantConnectionProvider.future),
           GatewayReadiness.unconfigured,
         );
-        final m = await _say(c, 'Tell me about the app');
+        final m = await _say(c, 'Open appointments');
         expect(m.kind, ChatKind.guide);
-        expect(m.note, contains('not set up'));
+        expect(m.actions, [AssistantAction.openAppointmentHistory]);
       },
     );
 
@@ -205,7 +190,7 @@ void main() {
           r == GatewayReadiness.available,
         );
         await _say(c, 'Tell me about the app');
-        expect(fake.chats.length, r == GatewayReadiness.available ? 1 : 0);
+        expect(fake.chats, isEmpty);
       });
     }
 
@@ -269,20 +254,14 @@ void main() {
       },
     );
 
-    test(
-      'the service flagging a message as medical gives the fixed refusal',
-      () async {
-        final fake = FakeReportAiClient()
-          ..chatReply = const ChatReply(
-            reply: 'It is probably a cold.',
-            medical: true,
-          );
-        final c = await _patient(client: fake);
-        final m = await _say(c, 'My friend feels weird after lunch, thoughts?');
-        expect(m.text, AssistantText.medical(false));
-        expect(m.text, isNot(contains('cold')));
-      },
-    );
+    test('unsupported typed text never reaches the provider', () async {
+      final fake = FakeReportAiClient();
+      final c = await _patient(client: fake);
+      final m = await _say(c, 'My friend feels weird after lunch, thoughts?');
+      expect(m.text, contains('MyHealth features'));
+      expect(fake.topics, isEmpty);
+      expect(fake.chats, isEmpty);
+    });
 
     test(
       'an explicit emergency gets the emergency message, no booking',
@@ -298,7 +277,7 @@ void main() {
     test('app-support questions still work', () async {
       final c = await _patient();
       var m = await _say(c, 'How do I book an appointment?');
-      expect(m.actions, [AssistantAction.openAppointments]);
+      expect(m.actions, [AssistantAction.bookAppointment]);
       m = await _say(c, 'Where are my medications?');
       expect(m.actions, [AssistantAction.openMedications]);
       m = await _say(c, 'How do I message my doctor?');
@@ -490,14 +469,14 @@ void main() {
     }
     await tester.enterText(
       find.byKey(const ValueKey('assistant-input')),
-      'Tell me about the app',
+      'How do I book an appointment?',
     );
     await tester.tap(find.byKey(const ValueKey('assistant-send')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 80));
     }
     expect(
-      find.text(reportAiFailureMessage(ReportAiFailureKind.timeout)),
+      find.text('DeepSeek is unavailable for this answer. Try again.'),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('chat-retry')), findsOneWidget);
@@ -506,7 +485,7 @@ void main() {
     final input = tester.widget<TextField>(
       find.byKey(const ValueKey('assistant-input')),
     );
-    expect(input.controller!.text, 'Tell me about the app');
+    expect(input.controller!.text, 'How do I book an appointment?');
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

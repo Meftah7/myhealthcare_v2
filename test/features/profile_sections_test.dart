@@ -10,6 +10,7 @@ import 'package:myhealthcare/core/di.dart';
 import 'package:myhealthcare/core/presentation/app_card.dart';
 import 'package:myhealthcare/data/seed/seeder.dart';
 import 'package:myhealthcare/domain/enums.dart';
+import 'package:myhealthcare/features/patient/application/profile_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/mfa.dart';
@@ -21,6 +22,11 @@ Future<void> _settle(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 80));
   }
 }
+
+/// The wide layout's sidebar repeats the account rows, so look inside the
+/// Profile page itself.
+Finder _inProfile(String label) =>
+    find.descendant(of: find.byType(ProfileScreen), matching: find.text(label));
 
 void main() {
   testWidgets('profile section rows open pages and back returns to Profile', (
@@ -77,14 +83,14 @@ void main() {
       'Preferences',
       'Family network',
     ]) {
-      expect(find.text(label), findsOneWidget);
+      expect(_inProfile(label), findsOneWidget);
     }
     expect(find.widgetWithText(TextField, 'First name'), findsNothing);
 
     // Open Preferences → its own page with the theme picker, a text-size
     // slider, alert channel availability and a back button.
-    await tester.ensureVisible(find.text('Preferences'));
-    await tester.tap(find.text('Preferences'));
+    await tester.ensureVisible(_inProfile('Preferences'));
+    await tester.tap(_inProfile('Preferences'));
     await _settle(tester);
     expect(find.widgetWithText(AppBar, 'Preferences'), findsOneWidget);
     expect(find.byType(PillSegmented<ThemeMode>), findsOneWidget);
@@ -103,7 +109,7 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
 
     // Health details page is an editable form.
-    await tester.tap(find.text('Health details'));
+    await tester.tap(_inProfile('Health details'));
     await _settle(tester);
     expect(find.widgetWithText(AppBar, 'Health details'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Allergies'), findsOneWidget);
@@ -112,7 +118,7 @@ void main() {
     await _settle(tester);
 
     // Personal info page.
-    await tester.tap(find.text('Personal info'));
+    await tester.tap(_inProfile('Personal info'));
     await _settle(tester);
     expect(find.widgetWithText(AppBar, 'Personal info'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'First name'), findsOneWidget);
@@ -177,8 +183,8 @@ void main() {
     await _settle(tester);
 
     await openDrawerItem(tester, 'profile');
-    await tester.ensureVisible(find.text('Preferences'));
-    await tester.tap(find.text('Preferences'));
+    await tester.ensureVisible(_inProfile('Preferences'));
+    await tester.tap(_inProfile('Preferences'));
     await _settle(tester);
 
     expect(container.read(textScaleProvider), TextScaleLevel.small);

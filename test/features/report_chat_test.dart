@@ -69,174 +69,195 @@ Future<ChatMessage> _say(ProviderContainer c, String text) async {
 }
 
 void main() {
-  group('without the AI service', () {
-    test('the summary is made on the device and labelled', () async {
-      final c = await _signedIn();
-      expect(await c.read(careNavigatorLiveProvider.future), isFalse);
-      final record = await _ownRecord('patient3@myhealth.demo');
-      await c.read(careNavigatorProvider.notifier).explainDocument(record);
-      final state = c.read(careNavigatorProvider);
-      expect(state.report?.id, record.id);
-      expect(state.messages.last.kind, ChatKind.summary);
-      expect(state.messages.last.text, startsWith(basicSummaryLabel));
-      // Why it was made on the device is said.
-      expect(state.messages.last.note, contains('not set up'));
-    });
-
-    test('factual follow-ups are answered from the document, quoted', () async {
-      final c = await _signedIn();
-      await c
-          .read(careNavigatorProvider.notifier)
-          .explainDocument(await _ownRecord('patient3@myhealth.demo'));
-      final m = await _say(c, 'Which results are labelled high?');
-      expect(m.kind, ChatKind.summary);
-      expect(m.quotes, contains('HbA1c 7.9 % H (4.0–5.6)'));
-      final missing = await _say(c, 'What is my vitamin D value?');
-      expect(missing.text, AssistantText.notFound(false));
-    });
-  });
-
-  group('with the AI service (mocked contract)', () {
+  group('Care Navigator report privacy', () {
     test(
-      'the summary comes from the service and covers the document',
+      'local summary, quotes and scoped explanations remain separate',
       () async {
         final fake = FakeReportAiClient();
         final c = await _signedIn(client: fake);
-        await _settle();
-        expect(await c.read(careNavigatorLiveProvider.future), isTrue);
-        await c
-            .read(careNavigatorProvider.notifier)
-            .explainDocument(await _ownRecord('patient3@myhealth.demo'));
-        final last = _last(c);
-        expect(last.kind, ChatKind.live);
+        final nav = c.read(careNavigatorProvider.notifier);
+        final record = await _ownRecord('patient3@myhealth.demo');
+        await nav.explainDocument(record);
+
+        final state = c.read(careNavigatorProvider);
+        expect(state.report?.id, record.id);
         expect(
-          last.text,
-          contains('• The document labels HbA1c 7.9 % as High.'),
+          state.messages.where((m) => m.kind == ChatKind.summary),
+          hasLength(1),
         );
-        expect(fake.explained.single, _report);
+        expect(state.messages.last.kind, ChatKind.live);
+        expect(fake.topics.single.topic, CareGuideTopic.hba1c);
+        final result = await _say(
+          c,
+          'What value does the document list for HbA1c?',
+        );
+        expect(result.kind, ChatKind.summary);
+        expect(result.quotes, contains('HbA1c 7.9 % H (4.0–5.6)'));
+        expect(fake.asked, isEmpty);
+        expect(fake.explained, isEmpty);
+        expect(fake.chats, isEmpty);
+        expect(fake.summaries, isEmpty);
       },
     );
 
-    test('factual lookups carry verified quotes and bounded history', () async {
-      final fake = FakeReportAiClient();
-      final c = await _signedIn(client: fake);
-      await c
-          .read(careNavigatorProvider.notifier)
-          .explainDocument(await _ownRecord('patient3@myhealth.demo'));
-      var last = await _say(c, 'What value does the document list for HbA1c?');
-      expect(last.kind, ChatKind.live);
-      expect(last.supported, isTrue);
-      expect(last.quotes, ['HbA1c 7.9 % H (4.0–5.6)']);
-      // The current question is not repeated in the history.
-      expect(
-        fake.asked.single.history.where(
-          (t) => t.text == 'What value does the document list for HbA1c?',
-        ),
-        isEmpty,
-      );
-
-      fake.answer = const ReportAnswer(
-        answer: 'Probably fine, vitamin D is usually 30.',
-        supported: false,
-        quotes: [],
-        coverage: ReportCoverage(
-          explainedChars: 60,
-          totalChars: 60,
-          complete: true,
-        ),
-      );
-      last = await _say(c, 'What is my vitamin D value?');
-      // Never the model's own words for an unsupported answer.
-      expect(last.text, AssistantText.notFound(false));
-      expect(last.quotes, isEmpty);
-      expect(fake.asked.last.history.any((t) => t.fromPatient), isTrue);
-    });
-
     test(
-      'medical follow-ups are refused, with doctor and booking buttons',
+      'privacy distinguishes a live explanation from a cached one',
       () async {
         final fake = FakeReportAiClient();
         final c = await _signedIn(client: fake);
-        await c
-            .read(careNavigatorProvider.notifier)
-            .explainDocument(await _ownRecord('patient3@myhealth.demo'));
-        for (final q in [
-          'What does this glucose value mean?',
-          'Is this result normal?',
-          'Should I stop my medication?',
-          'هل هذه النتيجة طبيعية؟',
-        ]) {
-          final m = await _say(c, q);
-          expect(m.isMedicalRefusal, isTrue, reason: q);
-          expect(m.text, AssistantText.medical(isArabicText(q)));
-          expect(m.actions, contains(AssistantAction.bookAppointment));
-        }
-        expect(fake.asked, isEmpty, reason: 'never sent to the service');
+        final nav = c.read(careNavigatorProvider.notifier);
+        await nav.showLocalAttachment(
+          id: 'first',
+          title: 'Synthetic hash 1',
+          text: 'Hemoglobin 10.4 g/dL Low',
+          partial: false,
+        );
+        expect(
+          (await _say(
+            c,
+            'Does DeepSeek read the scanned PDF I just uploaded?',
+          )).text,
+          contains('only a general question about hemoglobin'),
+        );
+
+        fake.guide = (text: 'General hemoglobin explanation', cached: true);
+        await nav.showLocalAttachment(
+          id: 'second',
+          title: 'Synthetic hash 2',
+          text: 'Hemoglobin 13.2 g/dL',
+          partial: false,
+        );
+        expect(_last(c).kind, ChatKind.cached);
+        final replies = c.read(careNavigatorProvider).messages;
+        expect(
+          replies.where((m) => m.kind == ChatKind.summary).single.text,
+          contains('13.2'),
+        );
+        expect(replies.any((m) => m.text.contains('10.4')), isFalse);
+        expect(
+          (await _say(c, 'DeepSeek?')).text,
+          contains('did not contact DeepSeek'),
+        );
+        expect(
+          fake.topics.map((r) => r.topic),
+          everyElement(CareGuideTopic.hemoglobin),
+        );
       },
     );
 
-    test('a gateway refusal is shown as the fixed refusal', () async {
-      final fake = FakeReportAiClient()
-        ..answer = const ReportAnswer(
-          answer: 'You should take levothyroxine.',
-          supported: false,
-          quotes: [],
-          refusal: true,
-          coverage: ReportCoverage(
-            explainedChars: 1,
-            totalChars: 1,
-            complete: true,
-          ),
-        );
-      final c = await _signedIn(client: fake);
-      await c
-          .read(careNavigatorProvider.notifier)
-          .explainDocument(await _ownRecord('patient3@myhealth.demo'));
-      final m = await _say(c, 'What does the document say I should do?');
-      expect(m.text, AssistantText.medical(false));
-      expect(m.text, isNot(contains('levothyroxine')));
-    });
-
-    test('failures are shown plainly and can be retried', () async {
+    test('the exact DeepSeek questions describe what actually happened, '
+        'after a live and after a cached explanation', () async {
       final fake = FakeReportAiClient();
       final c = await _signedIn(client: fake);
       final nav = c.read(careNavigatorProvider.notifier);
-      await nav.explainDocument(await _ownRecord('patient3@myhealth.demo'));
-      fake.failNext = const ReportAiException(ReportAiFailureKind.timeout);
-      var last = await _say(c, 'Which results are labelled high?');
-      expect(last.kind, ChatKind.error);
-      expect(last.text, reportAiFailureMessage(ReportAiFailureKind.timeout));
-      expect(last.retryQuestion, 'Which results are labelled high?');
-      expect(c.read(careNavigatorProvider).sending, isFalse);
+      await nav.showLocalAttachment(
+        id: 'live',
+        title: 'Synthetic live report',
+        text: 'Hemoglobin 10.4 g/dL Low',
+        partial: false,
+      );
+      final live = (await _say(
+        c,
+        'Does DeepSeek read my document to give me a summary?',
+      )).text;
+      expect(live, contains('only a general question about hemoglobin'));
+      expect(live, isNot(contains('10.4')));
+      expect((await _say(c, 'DeepSeek?')).text, isNot(contains('10.4')));
 
-      final before = c.read(careNavigatorProvider).messages.length;
-      await nav.retry(last.retryQuestion!);
-      await _settle();
-      last = _last(c);
-      expect(last.kind, ChatKind.live);
-      // Retried without adding the question again.
-      expect(c.read(careNavigatorProvider).messages.length, before);
+      fake.guide = (text: 'General hemoglobin explanation', cached: true);
+      await nav.showLocalAttachment(
+        id: 'cached',
+        title: 'Synthetic cached report',
+        text: 'Hemoglobin 13.2 g/dL',
+        partial: false,
+      );
+      expect(_last(c).kind, ChatKind.cached);
+      for (final question in [
+        'Does DeepSeek read my document to give me a summary?',
+        'DeepSeek?',
+      ]) {
+        final reply = (await _say(c, question)).text;
+        expect(reply, contains('did not contact DeepSeek'), reason: question);
+        expect(reply, isNot(contains('13.2')), reason: question);
+      }
+      expect(
+        fake.topics.map((r) => r.topic),
+        everyElement(CareGuideTopic.hemoglobin),
+      );
     });
 
-    test("another patient's record is never sent", () async {
+    test('medical advice is declined locally', () async {
+      final fake = FakeReportAiClient();
+      final c = await _signedIn(client: fake);
+      await c
+          .read(careNavigatorProvider.notifier)
+          .explainDocument(await _ownRecord('patient3@myhealth.demo'));
+      for (final question in [
+        'Is this result normal?',
+        'Should I stop my medication?',
+        'هل هذه النتيجة طبيعية؟',
+      ]) {
+        final message = await _say(c, question);
+        expect(message.isMedicalRefusal, isTrue, reason: question);
+        expect(message.text, AssistantText.medical(isArabicText(question)));
+        expect(message.actions, contains(AssistantAction.bookAppointment));
+      }
+      expect(fake.topics, hasLength(1));
+      expect(fake.asked, isEmpty);
+    });
+
+    test(
+      'an outage retains the local report summary and retries only the topic',
+      () async {
+        final fake = FakeReportAiClient()
+          ..failNext = const ReportAiException(ReportAiFailureKind.timeout);
+        final c = await _signedIn(client: fake);
+        final nav = c.read(careNavigatorProvider.notifier);
+        await nav.showLocalAttachment(
+          id: 'scan',
+          title: 'Synthetic scan',
+          text: '',
+          partial: false,
+          ocrAvailable: true,
+          scannedText: {2: 'Hemoglobin 1O.4 g/dL'},
+        );
+        final messages = c.read(careNavigatorProvider).messages;
+        final summary = messages.firstWhere((m) => m.kind == ChatKind.summary);
+        expect(summary.text, contains('page 2'));
+        expect(summary.text, isNot(contains('1O.4')));
+        final failed = messages.last;
+        expect(failed.kind, ChatKind.error);
+        expect(failed.text, contains('DeepSeek is unavailable'));
+        await nav.retry(
+          failed.retryQuestion!,
+          topic: failed.retryTopic,
+          document: true,
+        );
+        expect(_last(c).kind, ChatKind.live);
+        expect(
+          fake.topics.map((r) => r.topic),
+          everyElement(CareGuideTopic.hemoglobin),
+        );
+      },
+    );
+
+    test('another patient’s record is never sent', () async {
       final fake = FakeReportAiClient();
       final c = await _signedIn(client: fake);
       final foreign = await _ownRecord('patient1@myhealth.demo');
       await c.read(careNavigatorProvider.notifier).explainDocument(foreign);
       expect(c.read(careNavigatorProvider).report, isNull);
-      expect(fake.explained, isEmpty);
+      expect(fake.topics, isEmpty);
     });
 
     test('leaving, resetting and logging out clear the context', () async {
-      final fake = FakeReportAiClient();
-      final c = await _signedIn(client: fake);
+      final c = await _signedIn(client: FakeReportAiClient());
       final nav = c.read(careNavigatorProvider.notifier);
       final record = await _ownRecord('patient3@myhealth.demo');
       await nav.explainDocument(record);
       nav.leaveReport();
       expect(c.read(careNavigatorProvider).reportContext, isNull);
       expect(c.read(careNavigatorProvider).messages, hasLength(1));
-
       await nav.explainDocument(record);
       await c.read(sessionProvider.notifier).logout();
       final state = c.read(careNavigatorProvider);

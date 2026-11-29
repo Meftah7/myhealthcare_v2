@@ -21,6 +21,16 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// Quick actions sit at the end of the lazily built staff Home list.
+Future<void> _scrollToQuickAction(WidgetTester tester, String label) async {
+  await tester.scrollUntilVisible(
+    find.text(label),
+    300,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await _settle(tester);
+}
+
 void main() {
   testWidgets('staff dashboard: sign in, quick actions, scan panel, tasks', (
     tester,
@@ -72,6 +82,7 @@ void main() {
     expect(find.text('On duty'), findsNothing);
     expect(find.text('Visits today'), findsOneWidget);
     expect(find.byKey(const ValueKey('staff-today-schedule')), findsOneWidget);
+    await _scrollToQuickAction(tester, 'Quick actions');
     expect(find.text('Quick actions'), findsOneWidget);
 
     // Run a panel scan from the Quick actions grid.

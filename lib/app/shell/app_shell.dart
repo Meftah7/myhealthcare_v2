@@ -1,10 +1,6 @@
 /// Adaptive navigation shell (DESIGN.md §6).
 ///
-/// One widget tree, re-flowed by window size class: `NavigationBar` at the
-/// bottom on compact, an icon `NavigationRail` on medium, and an **extended**
-/// rail from expanded up for admin. Patient and staff shells use width-based
-/// bottom tabs (the patient bar), a rail, and an expanded sidebar — the
-/// patient's with account access, the staff's with the same five tabs.
+/// Shared rail and sidebar for every role, with role-specific compact bars.
 library;
 
 import 'package:flutter/material.dart';
@@ -49,7 +45,7 @@ class AppShell extends StatefulWidget {
     this.resetBranchesOnSelect = const {},
     this.compactBarBuilder,
     this.drawer,
-    this.expandedAccountBuilder,
+    this.sidebarExtras,
     super.key,
   });
 
@@ -59,10 +55,8 @@ class AppShell extends StatefulWidget {
   /// account / settings). Pages open it through [ShellDrawerScope].
   final Widget? drawer;
 
-  /// Opts the shell into the patient app's adaptive layout — patient bar
-  /// below 600, rail to 1024, sidebar from 1024 — and builds that sidebar
-  /// around the destination entries. Used by the patient and staff shells.
-  final Widget Function(List<Widget> primaryEntries)? expandedAccountBuilder;
+  /// Supplementary account actions to show after the primary sidebar rows.
+  final Widget? sidebarExtras;
 
   /// Maps the active branch to the highlighted destination. Lets a shell keep
   /// extra branches (routes retained for deep links) that have no tab of
@@ -174,18 +168,22 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  Widget _layout(Widget body, [Widget? navigation]) => Row(
+    children: [
+      SizedBox(width: _sideNavWidth, child: navigation),
+      Expanded(child: body),
+    ],
+  );
+
   Widget _content(BuildContext context) {
     final size = WindowSize.of(context);
     final branch = widget.navigationShell.currentIndex;
     final current = widget.selectedDestinationFor?.call(branch) ?? branch;
-    final hairline = Theme.of(context).colorScheme.outlineVariant;
-    final patientAdaptive = widget.expandedAccountBuilder != null;
-    final width = MediaQuery.sizeOf(context).width;
-    final patientRailWidth =
-        (128 * MediaQuery.textScalerOf(context).scale(13) / 13).clamp(
-          128.0,
-          248.0,
-        );
+    final extended =
+        size.isExpanded ||
+        size.isLarge ||
+        (size.isMedium &&
+            MediaQuery.textScalerOf(context).scale(13) / 13 > 1.3);
 
     Widget body = ScrollToTopSignal(
       notifier: _scrollToTop,
@@ -194,7 +192,7 @@ class _AppShellState extends State<AppShell> {
     if (widget.drawer != null) {
       body = ShellDrawerScope(
         open: () => _scaffoldKey.currentState?.openDrawer(),
-        showMenu: !patientAdaptive || width < 600,
+        showMenu: size.isCompact,
         child: body,
       );
     }
@@ -207,116 +205,12 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
-    if (patientAdaptive) {
-      final compact = width < 600;
-      final expanded = width >= 1024;
-      final t = AppLocalizations.of(context)!;
-      // Rail or sidebar, plus the sidebar's 1px hairline.
-      _sideNavWidth = compact
-          ? 0
-          : expanded
-          ? 273
-          : patientRailWidth;
-      final entries = <Widget>[
-        for (final (i, destination) in widget.destinations.indexed)
-          ListTile(
-            key: ValueKey('patient-destination-$i'),
-            minTileHeight: 56,
-            selected: current == i,
-            leading: Icon(
-              current == i ? destination.selectedIcon : destination.icon,
-            ),
-            title: ReadableLabel(destination.label),
-            subtitle: destination.badge == null
-                ? null
-                : Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: NavScopeBadge(destination.badge!),
-                  ),
-            onTap: () => _go(i),
-          ),
-      ];
-      return Scaffold(
-        key: _scaffoldKey,
-        drawer: expanded ? null : widget.drawer,
-        onDrawerChanged: _drawerChanged,
-        // The patient bar stays full width: its five labels and centre tile
-        // need the whole row, so it does not sit in the inset clay dock.
-        bottomNavigationBar: compact
-            ? _bottomBar(widget.compactBarBuilder!(context, current, _go))
-            : null,
-        body: Row(
-          children: [
-            SizedBox(
-              width: compact
-                  ? 0
-                  : expanded
-                  ? 272
-                  : patientRailWidth,
-              child: compact
-                  ? null
-                  : expanded
-                  ? widget.expandedAccountBuilder!(entries)
-                  : _ClayDock.rail(
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: _Rail(
-                              destinations: widget.destinations,
-                              currentIndex: current,
-                              onSelected: _go,
-                              extended: false,
-                              // 24 for rail padding + 16 for the clay dock inset.
-                              labelWidth: patientRailWidth - 40,
-                            ),
-                          ),
-                          if (widget.drawer != null)
-                            SafeArea(
-                              top: false,
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: Tooltip(
-                                  message: t.paDrawerAccount,
-                                  child: TextButton(
-                                    key: const ValueKey('patient-rail-account'),
-                                    onPressed: () =>
-                                        _scaffoldKey.currentState?.openDrawer(),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.manage_accounts_outlined,
-                                        ),
-                                        Text(
-                                          t.paDrawerAccount,
-                                          textAlign: TextAlign.center,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-            ),
-            SizedBox(
-              width: compact || !expanded ? 0 : 1,
-              child: VerticalDivider(width: 1, color: hairline),
-            ),
-            Expanded(child: body),
-          ],
-        ),
-      );
-    }
-
     if (size.isCompact && widget.compactBarBuilder != null) {
       return Scaffold(
         key: _scaffoldKey,
         drawer: widget.drawer,
         onDrawerChanged: _drawerChanged,
-        body: body,
+        body: _layout(body),
         bottomNavigationBar: _bottomBar(
           widget.compactBarBuilder!(context, current, _go),
         ),
@@ -366,7 +260,8 @@ class _AppShellState extends State<AppShell> {
       }
 
       return Scaffold(
-        body: body,
+        key: _scaffoldKey,
+        body: _layout(body),
         // The floating clay dock is the redesign's signature element.
         bottomNavigationBar: _bottomBar(
           _ClayDock(
@@ -383,29 +278,29 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
-    // Extended from `expanded` up (DESIGN.md §6.4) — at 840dp there is room for
-    // a 256dp labelled rail and a full content column beside it.
-    final extended =
-        size.isExpanded ||
-        size.isLarge ||
-        MediaQuery.textScalerOf(context).scale(13) / 13 > 1.3;
-
+    _sideNavWidth = extended ? 248 + Space.sm * 2 : 112;
+    final drawer = extended && widget.sidebarExtras != null
+        ? null
+        : widget.drawer;
+    if (drawer == null) _drawerOpen = false;
     return Scaffold(
-      key: widget.drawer == null ? null : _scaffoldKey,
-      drawer: widget.drawer,
-      onDrawerChanged: widget.drawer == null ? null : _drawerChanged,
-      body: Row(
-        children: [
-          _ClayDock.rail(
-            child: _Rail(
-              destinations: widget.destinations,
-              currentIndex: current,
-              onSelected: _go,
-              extended: extended,
-            ),
+      key: _scaffoldKey,
+      drawer: drawer,
+      onDrawerChanged: drawer == null ? null : _drawerChanged,
+      body: _layout(
+        body,
+        _ClayDock.rail(
+          child: _Rail(
+            destinations: widget.destinations,
+            currentIndex: current,
+            onSelected: _go,
+            extended: extended,
+            sidebarExtras: widget.sidebarExtras,
+            onOpenAccount: drawer == null
+                ? null
+                : () => _scaffoldKey.currentState?.openDrawer(),
           ),
-          Expanded(child: body),
-        ],
+        ),
       ),
     );
   }
@@ -458,14 +353,16 @@ class _Rail extends StatelessWidget {
     required this.currentIndex,
     required this.onSelected,
     required this.extended,
-    this.labelWidth,
+    this.sidebarExtras,
+    this.onOpenAccount,
   });
 
   final List<AppDestination> destinations;
   final int currentIndex;
   final ValueChanged<int> onSelected;
   final bool extended;
-  final double? labelWidth;
+  final Widget? sidebarExtras;
+  final VoidCallback? onOpenAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -473,8 +370,9 @@ class _Rail extends StatelessWidget {
       final theme = Theme.of(context);
       final scheme = theme.colorScheme;
       return SizedBox(
+        key: const ValueKey('app-sidebar'),
         width: 248,
-        child: ColoredBox(
+        child: Material(
           color: scheme.surfaceContainerLowest,
           child: SafeArea(
             child: ListView(
@@ -523,6 +421,7 @@ class _Rail extends StatelessWidget {
                   ),
                   const SizedBox(height: Space.xs),
                 ],
+                ?sidebarExtras,
               ],
             ),
           ),
@@ -537,13 +436,7 @@ class _Rail extends StatelessWidget {
             child: NavigationRail(
               selectedIndex: currentIndex,
               onDestinationSelected: onSelected,
-              extended: extended,
-              // An extended rail draws its own inline labels, so the label
-              // type must be `none` there; the icon rail stacks them
-              // underneath.
-              labelType: extended
-                  ? NavigationRailLabelType.none
-                  : NavigationRailLabelType.all,
+              labelType: NavigationRailLabelType.all,
               leading: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   Space.sm,
@@ -551,42 +444,39 @@ class _Rail extends StatelessWidget {
                   Space.sm,
                   Space.lg,
                 ),
-                child: extended
-                    ? const SizedBox(
-                        width: 200,
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: AppBrandLockup(),
-                        ),
-                      )
-                    : const AppLogo(height: 28),
+                child: const AppLogo(height: 28),
               ),
+              trailing: onOpenAccount == null
+                  ? null
+                  : TextButton(
+                      key: const ValueKey('patient-rail-account'),
+                      onPressed: onOpenAccount,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.manage_accounts_outlined),
+                          Text(
+                            AppLocalizations.of(context)!.paDrawerAccount,
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
               destinations: [
                 for (final d in destinations)
                   NavigationRailDestination(
                     icon: Icon(d.icon),
                     selectedIcon: Icon(d.selectedIcon),
-                    label: labelWidth != null
-                        ? SizedBox(
-                            width: labelWidth,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(d.label, textAlign: TextAlign.center),
-                                if (d.badge != null) NavScopeBadge(d.badge!),
-                              ],
-                            ),
-                          )
-                        : d.badge == null
-                        ? Text(d.label)
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(d.label),
-                              const SizedBox(height: 2),
-                              NavScopeBadge(d.badge!),
-                            ],
-                          ),
+                    label: SizedBox(
+                      width: 72,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(d.label, textAlign: TextAlign.center),
+                          if (d.badge != null) NavScopeBadge(d.badge!),
+                        ],
+                      ),
+                    ),
                   ),
               ],
             ),

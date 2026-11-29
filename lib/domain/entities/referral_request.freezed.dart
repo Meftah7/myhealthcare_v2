@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ReferralRequest {
 
- String get id; String get patientId; String get requestedByStaffId; String get reason; ReferralRequestStatus get status; DateTime get createdAt; String? get appointmentId; String? get decidedByAdminId; String? get decisionNote; DateTime? get decidedAt; String? get ownerStaffId; String? get coverageStaffId; DateTime? get dueAt; WorkPriority get priority; String? get handoverNote; int get version;
+ String get id; String get patientId; String get requestedByStaffId; String get reason; ReferralRequestStatus get status; DateTime get createdAt; String? get appointmentId; String? get decidedByAdminId; String? get decisionNote; DateTime? get decidedAt; String? get ownerStaffId; String? get coverageStaffId; DateTime? get dueAt; WorkPriority get priority; String? get handoverNote; String? get receivingDepartmentId; String? get linkedAppointmentId; int get version;
 /// Create a copy of ReferralRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $ReferralRequestCopyWith<ReferralRequest> get copyWith => _$ReferralRequestCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReferralRequest&&(identical(other.id, id) || other.id == id)&&(identical(other.patientId, patientId) || other.patientId == patientId)&&(identical(other.requestedByStaffId, requestedByStaffId) || other.requestedByStaffId == requestedByStaffId)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.appointmentId, appointmentId) || other.appointmentId == appointmentId)&&(identical(other.decidedByAdminId, decidedByAdminId) || other.decidedByAdminId == decidedByAdminId)&&(identical(other.decisionNote, decisionNote) || other.decisionNote == decisionNote)&&(identical(other.decidedAt, decidedAt) || other.decidedAt == decidedAt)&&(identical(other.ownerStaffId, ownerStaffId) || other.ownerStaffId == ownerStaffId)&&(identical(other.coverageStaffId, coverageStaffId) || other.coverageStaffId == coverageStaffId)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.handoverNote, handoverNote) || other.handoverNote == handoverNote)&&(identical(other.version, version) || other.version == version));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ReferralRequest&&(identical(other.id, id) || other.id == id)&&(identical(other.patientId, patientId) || other.patientId == patientId)&&(identical(other.requestedByStaffId, requestedByStaffId) || other.requestedByStaffId == requestedByStaffId)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.appointmentId, appointmentId) || other.appointmentId == appointmentId)&&(identical(other.decidedByAdminId, decidedByAdminId) || other.decidedByAdminId == decidedByAdminId)&&(identical(other.decisionNote, decisionNote) || other.decisionNote == decisionNote)&&(identical(other.decidedAt, decidedAt) || other.decidedAt == decidedAt)&&(identical(other.ownerStaffId, ownerStaffId) || other.ownerStaffId == ownerStaffId)&&(identical(other.coverageStaffId, coverageStaffId) || other.coverageStaffId == coverageStaffId)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.handoverNote, handoverNote) || other.handoverNote == handoverNote)&&(identical(other.receivingDepartmentId, receivingDepartmentId) || other.receivingDepartmentId == receivingDepartmentId)&&(identical(other.linkedAppointmentId, linkedAppointmentId) || other.linkedAppointmentId == linkedAppointmentId)&&(identical(other.version, version) || other.version == version));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,patientId,requestedByStaffId,reason,status,createdAt,appointmentId,decidedByAdminId,decisionNote,decidedAt,ownerStaffId,coverageStaffId,dueAt,priority,handoverNote,version);
+int get hashCode => Object.hash(runtimeType,id,patientId,requestedByStaffId,reason,status,createdAt,appointmentId,decidedByAdminId,decisionNote,decidedAt,ownerStaffId,coverageStaffId,dueAt,priority,handoverNote,receivingDepartmentId,linkedAppointmentId,version);
 
 @override
 String toString() {
-  return 'ReferralRequest(id: $id, patientId: $patientId, requestedByStaffId: $requestedByStaffId, reason: $reason, status: $status, createdAt: $createdAt, appointmentId: $appointmentId, decidedByAdminId: $decidedByAdminId, decisionNote: $decisionNote, decidedAt: $decidedAt, ownerStaffId: $ownerStaffId, coverageStaffId: $coverageStaffId, dueAt: $dueAt, priority: $priority, handoverNote: $handoverNote, version: $version)';
+  return 'ReferralRequest(id: $id, patientId: $patientId, requestedByStaffId: $requestedByStaffId, reason: $reason, status: $status, createdAt: $createdAt, appointmentId: $appointmentId, decidedByAdminId: $decidedByAdminId, decisionNote: $decisionNote, decidedAt: $decidedAt, ownerStaffId: $ownerStaffId, coverageStaffId: $coverageStaffId, dueAt: $dueAt, priority: $priority, handoverNote: $handoverNote, receivingDepartmentId: $receivingDepartmentId, linkedAppointmentId: $linkedAppointmentId, version: $version)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $ReferralRequestCopyWith<$Res>  {
   factory $ReferralRequestCopyWith(ReferralRequest value, $Res Function(ReferralRequest) _then) = _$ReferralRequestCopyWithImpl;
 @useResult
 $Res call({
- String id, String patientId, String requestedByStaffId, String reason, ReferralRequestStatus status, DateTime createdAt, String? appointmentId, String? decidedByAdminId, String? decisionNote, DateTime? decidedAt, String? ownerStaffId, String? coverageStaffId, DateTime? dueAt, WorkPriority priority, String? handoverNote, int version
+ String id, String patientId, String requestedByStaffId, String reason, ReferralRequestStatus status, DateTime createdAt, String? appointmentId, String? decidedByAdminId, String? decisionNote, DateTime? decidedAt, String? ownerStaffId, String? coverageStaffId, DateTime? dueAt, WorkPriority priority, String? handoverNote, String? receivingDepartmentId, String? linkedAppointmentId, int version
 });
 
 
@@ -62,7 +62,7 @@ class _$ReferralRequestCopyWithImpl<$Res>
 
 /// Create a copy of ReferralRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? patientId = null,Object? requestedByStaffId = null,Object? reason = null,Object? status = null,Object? createdAt = null,Object? appointmentId = freezed,Object? decidedByAdminId = freezed,Object? decisionNote = freezed,Object? decidedAt = freezed,Object? ownerStaffId = freezed,Object? coverageStaffId = freezed,Object? dueAt = freezed,Object? priority = null,Object? handoverNote = freezed,Object? version = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? patientId = null,Object? requestedByStaffId = null,Object? reason = null,Object? status = null,Object? createdAt = null,Object? appointmentId = freezed,Object? decidedByAdminId = freezed,Object? decisionNote = freezed,Object? decidedAt = freezed,Object? ownerStaffId = freezed,Object? coverageStaffId = freezed,Object? dueAt = freezed,Object? priority = null,Object? handoverNote = freezed,Object? receivingDepartmentId = freezed,Object? linkedAppointmentId = freezed,Object? version = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,patientId: null == patientId ? _self.patientId : patientId // ignore: cast_nullable_to_non_nullable
@@ -79,6 +79,8 @@ as String?,coverageStaffId: freezed == coverageStaffId ? _self.coverageStaffId :
 as String?,dueAt: freezed == dueAt ? _self.dueAt : dueAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
 as WorkPriority,handoverNote: freezed == handoverNote ? _self.handoverNote : handoverNote // ignore: cast_nullable_to_non_nullable
+as String?,receivingDepartmentId: freezed == receivingDepartmentId ? _self.receivingDepartmentId : receivingDepartmentId // ignore: cast_nullable_to_non_nullable
+as String?,linkedAppointmentId: freezed == linkedAppointmentId ? _self.linkedAppointmentId : linkedAppointmentId // ignore: cast_nullable_to_non_nullable
 as String?,version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as int,
   ));
@@ -165,10 +167,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String patientId,  String requestedByStaffId,  String reason,  ReferralRequestStatus status,  DateTime createdAt,  String? appointmentId,  String? decidedByAdminId,  String? decisionNote,  DateTime? decidedAt,  String? ownerStaffId,  String? coverageStaffId,  DateTime? dueAt,  WorkPriority priority,  String? handoverNote,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String patientId,  String requestedByStaffId,  String reason,  ReferralRequestStatus status,  DateTime createdAt,  String? appointmentId,  String? decidedByAdminId,  String? decisionNote,  DateTime? decidedAt,  String? ownerStaffId,  String? coverageStaffId,  DateTime? dueAt,  WorkPriority priority,  String? handoverNote,  String? receivingDepartmentId,  String? linkedAppointmentId,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ReferralRequest() when $default != null:
-return $default(_that.id,_that.patientId,_that.requestedByStaffId,_that.reason,_that.status,_that.createdAt,_that.appointmentId,_that.decidedByAdminId,_that.decisionNote,_that.decidedAt,_that.ownerStaffId,_that.coverageStaffId,_that.dueAt,_that.priority,_that.handoverNote,_that.version);case _:
+return $default(_that.id,_that.patientId,_that.requestedByStaffId,_that.reason,_that.status,_that.createdAt,_that.appointmentId,_that.decidedByAdminId,_that.decisionNote,_that.decidedAt,_that.ownerStaffId,_that.coverageStaffId,_that.dueAt,_that.priority,_that.handoverNote,_that.receivingDepartmentId,_that.linkedAppointmentId,_that.version);case _:
   return orElse();
 
 }
@@ -186,10 +188,10 @@ return $default(_that.id,_that.patientId,_that.requestedByStaffId,_that.reason,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String patientId,  String requestedByStaffId,  String reason,  ReferralRequestStatus status,  DateTime createdAt,  String? appointmentId,  String? decidedByAdminId,  String? decisionNote,  DateTime? decidedAt,  String? ownerStaffId,  String? coverageStaffId,  DateTime? dueAt,  WorkPriority priority,  String? handoverNote,  int version)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String patientId,  String requestedByStaffId,  String reason,  ReferralRequestStatus status,  DateTime createdAt,  String? appointmentId,  String? decidedByAdminId,  String? decisionNote,  DateTime? decidedAt,  String? ownerStaffId,  String? coverageStaffId,  DateTime? dueAt,  WorkPriority priority,  String? handoverNote,  String? receivingDepartmentId,  String? linkedAppointmentId,  int version)  $default,) {final _that = this;
 switch (_that) {
 case _ReferralRequest():
-return $default(_that.id,_that.patientId,_that.requestedByStaffId,_that.reason,_that.status,_that.createdAt,_that.appointmentId,_that.decidedByAdminId,_that.decisionNote,_that.decidedAt,_that.ownerStaffId,_that.coverageStaffId,_that.dueAt,_that.priority,_that.handoverNote,_that.version);case _:
+return $default(_that.id,_that.patientId,_that.requestedByStaffId,_that.reason,_that.status,_that.createdAt,_that.appointmentId,_that.decidedByAdminId,_that.decisionNote,_that.decidedAt,_that.ownerStaffId,_that.coverageStaffId,_that.dueAt,_that.priority,_that.handoverNote,_that.receivingDepartmentId,_that.linkedAppointmentId,_that.version);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -206,10 +208,10 @@ return $default(_that.id,_that.patientId,_that.requestedByStaffId,_that.reason,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String patientId,  String requestedByStaffId,  String reason,  ReferralRequestStatus status,  DateTime createdAt,  String? appointmentId,  String? decidedByAdminId,  String? decisionNote,  DateTime? decidedAt,  String? ownerStaffId,  String? coverageStaffId,  DateTime? dueAt,  WorkPriority priority,  String? handoverNote,  int version)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String patientId,  String requestedByStaffId,  String reason,  ReferralRequestStatus status,  DateTime createdAt,  String? appointmentId,  String? decidedByAdminId,  String? decisionNote,  DateTime? decidedAt,  String? ownerStaffId,  String? coverageStaffId,  DateTime? dueAt,  WorkPriority priority,  String? handoverNote,  String? receivingDepartmentId,  String? linkedAppointmentId,  int version)?  $default,) {final _that = this;
 switch (_that) {
 case _ReferralRequest() when $default != null:
-return $default(_that.id,_that.patientId,_that.requestedByStaffId,_that.reason,_that.status,_that.createdAt,_that.appointmentId,_that.decidedByAdminId,_that.decisionNote,_that.decidedAt,_that.ownerStaffId,_that.coverageStaffId,_that.dueAt,_that.priority,_that.handoverNote,_that.version);case _:
+return $default(_that.id,_that.patientId,_that.requestedByStaffId,_that.reason,_that.status,_that.createdAt,_that.appointmentId,_that.decidedByAdminId,_that.decisionNote,_that.decidedAt,_that.ownerStaffId,_that.coverageStaffId,_that.dueAt,_that.priority,_that.handoverNote,_that.receivingDepartmentId,_that.linkedAppointmentId,_that.version);case _:
   return null;
 
 }
@@ -221,7 +223,7 @@ return $default(_that.id,_that.patientId,_that.requestedByStaffId,_that.reason,_
 
 
 class _ReferralRequest extends ReferralRequest {
-  const _ReferralRequest({required this.id, required this.patientId, required this.requestedByStaffId, required this.reason, required this.status, required this.createdAt, this.appointmentId, this.decidedByAdminId, this.decisionNote, this.decidedAt, this.ownerStaffId, this.coverageStaffId, this.dueAt, this.priority = WorkPriority.routine, this.handoverNote, this.version = 1}): super._();
+  const _ReferralRequest({required this.id, required this.patientId, required this.requestedByStaffId, required this.reason, required this.status, required this.createdAt, this.appointmentId, this.decidedByAdminId, this.decisionNote, this.decidedAt, this.ownerStaffId, this.coverageStaffId, this.dueAt, this.priority = WorkPriority.routine, this.handoverNote, this.receivingDepartmentId, this.linkedAppointmentId, this.version = 1}): super._();
   
 
 @override final  String id;
@@ -239,6 +241,8 @@ class _ReferralRequest extends ReferralRequest {
 @override final  DateTime? dueAt;
 @override@JsonKey() final  WorkPriority priority;
 @override final  String? handoverNote;
+@override final  String? receivingDepartmentId;
+@override final  String? linkedAppointmentId;
 @override@JsonKey() final  int version;
 
 /// Create a copy of ReferralRequest
@@ -251,16 +255,16 @@ _$ReferralRequestCopyWith<_ReferralRequest> get copyWith => __$ReferralRequestCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReferralRequest&&(identical(other.id, id) || other.id == id)&&(identical(other.patientId, patientId) || other.patientId == patientId)&&(identical(other.requestedByStaffId, requestedByStaffId) || other.requestedByStaffId == requestedByStaffId)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.appointmentId, appointmentId) || other.appointmentId == appointmentId)&&(identical(other.decidedByAdminId, decidedByAdminId) || other.decidedByAdminId == decidedByAdminId)&&(identical(other.decisionNote, decisionNote) || other.decisionNote == decisionNote)&&(identical(other.decidedAt, decidedAt) || other.decidedAt == decidedAt)&&(identical(other.ownerStaffId, ownerStaffId) || other.ownerStaffId == ownerStaffId)&&(identical(other.coverageStaffId, coverageStaffId) || other.coverageStaffId == coverageStaffId)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.handoverNote, handoverNote) || other.handoverNote == handoverNote)&&(identical(other.version, version) || other.version == version));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ReferralRequest&&(identical(other.id, id) || other.id == id)&&(identical(other.patientId, patientId) || other.patientId == patientId)&&(identical(other.requestedByStaffId, requestedByStaffId) || other.requestedByStaffId == requestedByStaffId)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.appointmentId, appointmentId) || other.appointmentId == appointmentId)&&(identical(other.decidedByAdminId, decidedByAdminId) || other.decidedByAdminId == decidedByAdminId)&&(identical(other.decisionNote, decisionNote) || other.decisionNote == decisionNote)&&(identical(other.decidedAt, decidedAt) || other.decidedAt == decidedAt)&&(identical(other.ownerStaffId, ownerStaffId) || other.ownerStaffId == ownerStaffId)&&(identical(other.coverageStaffId, coverageStaffId) || other.coverageStaffId == coverageStaffId)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.handoverNote, handoverNote) || other.handoverNote == handoverNote)&&(identical(other.receivingDepartmentId, receivingDepartmentId) || other.receivingDepartmentId == receivingDepartmentId)&&(identical(other.linkedAppointmentId, linkedAppointmentId) || other.linkedAppointmentId == linkedAppointmentId)&&(identical(other.version, version) || other.version == version));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,patientId,requestedByStaffId,reason,status,createdAt,appointmentId,decidedByAdminId,decisionNote,decidedAt,ownerStaffId,coverageStaffId,dueAt,priority,handoverNote,version);
+int get hashCode => Object.hash(runtimeType,id,patientId,requestedByStaffId,reason,status,createdAt,appointmentId,decidedByAdminId,decisionNote,decidedAt,ownerStaffId,coverageStaffId,dueAt,priority,handoverNote,receivingDepartmentId,linkedAppointmentId,version);
 
 @override
 String toString() {
-  return 'ReferralRequest(id: $id, patientId: $patientId, requestedByStaffId: $requestedByStaffId, reason: $reason, status: $status, createdAt: $createdAt, appointmentId: $appointmentId, decidedByAdminId: $decidedByAdminId, decisionNote: $decisionNote, decidedAt: $decidedAt, ownerStaffId: $ownerStaffId, coverageStaffId: $coverageStaffId, dueAt: $dueAt, priority: $priority, handoverNote: $handoverNote, version: $version)';
+  return 'ReferralRequest(id: $id, patientId: $patientId, requestedByStaffId: $requestedByStaffId, reason: $reason, status: $status, createdAt: $createdAt, appointmentId: $appointmentId, decidedByAdminId: $decidedByAdminId, decisionNote: $decisionNote, decidedAt: $decidedAt, ownerStaffId: $ownerStaffId, coverageStaffId: $coverageStaffId, dueAt: $dueAt, priority: $priority, handoverNote: $handoverNote, receivingDepartmentId: $receivingDepartmentId, linkedAppointmentId: $linkedAppointmentId, version: $version)';
 }
 
 
@@ -271,7 +275,7 @@ abstract mixin class _$ReferralRequestCopyWith<$Res> implements $ReferralRequest
   factory _$ReferralRequestCopyWith(_ReferralRequest value, $Res Function(_ReferralRequest) _then) = __$ReferralRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String patientId, String requestedByStaffId, String reason, ReferralRequestStatus status, DateTime createdAt, String? appointmentId, String? decidedByAdminId, String? decisionNote, DateTime? decidedAt, String? ownerStaffId, String? coverageStaffId, DateTime? dueAt, WorkPriority priority, String? handoverNote, int version
+ String id, String patientId, String requestedByStaffId, String reason, ReferralRequestStatus status, DateTime createdAt, String? appointmentId, String? decidedByAdminId, String? decisionNote, DateTime? decidedAt, String? ownerStaffId, String? coverageStaffId, DateTime? dueAt, WorkPriority priority, String? handoverNote, String? receivingDepartmentId, String? linkedAppointmentId, int version
 });
 
 
@@ -288,7 +292,7 @@ class __$ReferralRequestCopyWithImpl<$Res>
 
 /// Create a copy of ReferralRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? patientId = null,Object? requestedByStaffId = null,Object? reason = null,Object? status = null,Object? createdAt = null,Object? appointmentId = freezed,Object? decidedByAdminId = freezed,Object? decisionNote = freezed,Object? decidedAt = freezed,Object? ownerStaffId = freezed,Object? coverageStaffId = freezed,Object? dueAt = freezed,Object? priority = null,Object? handoverNote = freezed,Object? version = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? patientId = null,Object? requestedByStaffId = null,Object? reason = null,Object? status = null,Object? createdAt = null,Object? appointmentId = freezed,Object? decidedByAdminId = freezed,Object? decisionNote = freezed,Object? decidedAt = freezed,Object? ownerStaffId = freezed,Object? coverageStaffId = freezed,Object? dueAt = freezed,Object? priority = null,Object? handoverNote = freezed,Object? receivingDepartmentId = freezed,Object? linkedAppointmentId = freezed,Object? version = null,}) {
   return _then(_ReferralRequest(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,patientId: null == patientId ? _self.patientId : patientId // ignore: cast_nullable_to_non_nullable
@@ -305,6 +309,8 @@ as String?,coverageStaffId: freezed == coverageStaffId ? _self.coverageStaffId :
 as String?,dueAt: freezed == dueAt ? _self.dueAt : dueAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
 as WorkPriority,handoverNote: freezed == handoverNote ? _self.handoverNote : handoverNote // ignore: cast_nullable_to_non_nullable
+as String?,receivingDepartmentId: freezed == receivingDepartmentId ? _self.receivingDepartmentId : receivingDepartmentId // ignore: cast_nullable_to_non_nullable
+as String?,linkedAppointmentId: freezed == linkedAppointmentId ? _self.linkedAppointmentId : linkedAppointmentId // ignore: cast_nullable_to_non_nullable
 as String?,version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as int,
   ));

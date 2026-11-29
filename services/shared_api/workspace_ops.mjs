@@ -80,6 +80,31 @@ export function workspaceOps({store,now,path,method,url,body,actor}) {
     return result;
   }
   admin();
+  const referralDecision = /^referrals\/([^/]+)\/(accept|return)$/.exec(resource);
+  if (referralDecision && method === 'POST') {
+    const [, referralId, action] = referralDecision;
+    const accepting = action === 'accept';
+    fields(body, accepting ? ['departmentId', 'specialistId', 'expectedVersion'] : ['note', 'expectedVersion']);
+    return store.transaction(() => {
+      const request = store.get('SELECT * FROM referral_requests WHERE id=?', referralId);
+      requireThat(request, 404, 'Referral unavailable.');
+      requireThat(request.version === body.expectedVersion, 409, 'The referral changed. Reload it and try again.');
+      requireThat(request.status === 'pending' || (accepting && request.status === 'clarificationRequested'), 409, 'This referral has already been reviewed.');
+      if (accepting) {
+        const department = text(body.departmentId, 128);
+        const specialist = body.specialistId == null ? null : text(body.specialistId, 128);
+        requireThat(store.get('SELECT 1 FROM departments WHERE id=?', department), 400, 'Choose a receiving department.');
+        requireThat(!specialist || store.get("SELECT 1 FROM users WHERE id=? AND department=? AND role='staff' AND job IN ('doctor','dentist') AND active=1", specialist, department), 400, 'Choose an active clinician in that department.');
+        store.run("UPDATE referral_requests SET status='accepted',receiving_department=?,owner_staff=?,decided_by=?,decided_at=?,version=version+1 WHERE id=?", department, specialist, actor.id, now(), referralId);
+      } else {
+        const note = text(body.note, 2000);
+        requireThat(note.trim().length > 0, 400, 'Enter a reason.');
+        store.run("UPDATE referral_requests SET status='clarificationRequested',decision_note=?,decided_by=?,decided_at=?,version=version+1 WHERE id=?", note, actor.id, now(), referralId);
+      }
+      store.audit(actor.id, accepting ? 'referral.accepted' : 'referral.returned', referralId);
+      return store.get('SELECT * FROM referral_requests WHERE id=?', referralId);
+    });
+  }
   if(resource==='refunds'&&method==='POST'){
     fields(body,['paymentId','amountFils','reason','idempotencyKey']);requireThat(now()-actor.session.reauthed<=15*60000,403,'Confirm your password first.');requireThat(Number.isSafeInteger(body.amountFils)&&body.amountFils>0,400,'Enter a positive amount in fils.');const reason=text(body.reason,2000);
     return store.transaction(()=>store.retry(actor.id,body.idempotencyKey,{path,body},()=>{const p=store.get('SELECT * FROM payments WHERE id=?',text(body.paymentId,128));requireThat(p,404,'Payment unavailable.');const used=count("SELECT COALESCE(SUM(amount_fils),0) FROM payment_refunds WHERE payment=? AND status IN ('pending','settled')",p.id);requireThat(used+body.amountFils<=p.amount_fils,409,'Refund exceeds the unrefunded settled payment.');const refundId=id();store.run("INSERT INTO payment_refunds(id,payment,amount_fils,status,settled_at,recorded_by,reason) VALUES(?,?,?,'settled',?,?,?)",refundId,p.id,body.amountFils,now(),actor.id,reason);store.audit(actor.id,'desk.refund.recorded',refundId);return {id:refundId,status:'settled'};}));

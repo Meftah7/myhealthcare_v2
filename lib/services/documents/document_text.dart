@@ -113,6 +113,7 @@ class ExtractedDocument {
     required this.format,
     required this.text,
     required this.complete,
+    this.unreadablePages = const [],
   });
 
   final DocumentFormat format;
@@ -122,6 +123,7 @@ class ExtractedDocument {
 
   /// False when the text was cut at [maxDocumentChars].
   final bool complete;
+  final List<int> unreadablePages;
 }
 
 /// Validates and reads [bytes] on a background isolate with a time limit.
@@ -129,6 +131,7 @@ Future<ExtractedDocument> readDocument({
   required String fileName,
   required Uint8List bytes,
   Duration timeout = const Duration(seconds: 25),
+  bool allowImageOnly = false,
 }) async {
   // Cheap checks first, on this isolate, so the file is not copied for a
   // file that is refused anyway.
@@ -137,6 +140,7 @@ Future<ExtractedDocument> readDocument({
     return await compute(_extractEntry, (
       format: format,
       bytes: bytes,
+      allowImageOnly: allowImageOnly,
     )).timeout(timeout);
   } on DocumentReadException {
     rethrow;
@@ -146,8 +150,12 @@ Future<ExtractedDocument> readDocument({
 }
 
 ExtractedDocument _extractEntry(
-  ({DocumentFormat format, Uint8List bytes}) input,
-) => extractDocument(input.format, input.bytes);
+  ({DocumentFormat format, Uint8List bytes, bool allowImageOnly}) input,
+) => extractDocument(
+  input.format,
+  input.bytes,
+  allowImageOnly: input.allowImageOnly,
+);
 
 bool _startsWith(Uint8List b, List<int> magic) {
   if (b.length < magic.length) return false;
@@ -205,15 +213,19 @@ DocumentFormat checkDocument({
 
 /// Reads the text of an already checked document. Throws
 /// [DocumentReadException].
-ExtractedDocument extractDocument(DocumentFormat format, Uint8List bytes) {
-  final (raw, sourceComplete) = switch (format) {
+ExtractedDocument extractDocument(
+  DocumentFormat format,
+  Uint8List bytes, {
+  bool allowImageOnly = false,
+}) {
+  final (raw, sourceComplete, unreadablePages) = switch (format) {
     DocumentFormat.pdf => _pdfText(bytes),
-    DocumentFormat.docx => (_docxText(bytes), true),
-    DocumentFormat.doc => (_docText(bytes), true),
-    DocumentFormat.txt => (_txtText(bytes), true),
+    DocumentFormat.docx => (_docxText(bytes), true, const <int>[]),
+    DocumentFormat.doc => (_docText(bytes), true, const <int>[]),
+    DocumentFormat.txt => (_txtText(bytes), true, const <int>[]),
   };
   final text = _normalise(raw);
-  if (text.trim().isEmpty) {
+  if (text.isEmpty && !(allowImageOnly && unreadablePages.isNotEmpty)) {
     throw const DocumentReadException(DocumentProblem.noText);
   }
   final fits = text.length <= maxDocumentChars;
@@ -221,6 +233,7 @@ ExtractedDocument extractDocument(DocumentFormat format, Uint8List bytes) {
     format: format,
     text: fits ? text : text.substring(0, maxDocumentChars),
     complete: sourceComplete && fits,
+    unreadablePages: unreadablePages,
   );
 }
 
@@ -245,10 +258,10 @@ bool _containsAscii(Uint8List b, String token) {
   return false;
 }
 
-(String, bool) _pdfText(Uint8List bytes) {
+(String, bool, List<int>) _pdfText(Uint8List bytes) {
   try {
-    final result = extractPdfTextWithCoverage(bytes);
-    return (result.text, result.complete);
+    final result = extractPdfTextWithCoverage(bytes, detectImagePages: true);
+    return (result.text, result.complete, result.unreadablePages);
   } on FormatException {
     throw const DocumentReadException(DocumentProblem.malformed);
   } on Object {

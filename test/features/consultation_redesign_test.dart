@@ -15,6 +15,7 @@ import 'package:myhealthcare/core/di.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
 import 'package:myhealthcare/data/seed/seeder.dart';
 import 'package:myhealthcare/domain/enums.dart';
+import 'package:myhealthcare/features/patient/presentation/document_download_button.dart';
 import 'package:myhealthcare/features/auth/application/session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -159,12 +160,42 @@ void main() {
 
     // An administrator approves it.
     await _login(c, 'admin@myhealth.demo');
-    c.read(routerProvider).go(AppRoutes.adminSickLeaveRequests);
+    c.read(routerProvider).go(AppRoutes.adminDashboard);
+    await _settle(tester);
+    final queue = find.widgetWithText(ListTile, 'Sick leaves to review');
+    expect(
+      find.descendant(of: queue, matching: find.text('1')),
+      findsOneWidget,
+    );
+    await tester.tap(queue);
     await _settle(tester);
     expect(find.text('Acute viral illness'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Preview PDF'));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await _settle(tester);
+    final preview = tester.widget<DocumentPreviewScreen>(
+      find.byType(DocumentPreviewScreen),
+    );
+    expect(preview.bytes.take(5), '%PDF-'.codeUnits);
+    Navigator.of(tester.element(find.byType(DocumentPreviewScreen))).pop();
+    await _settle(tester);
     await tester.tap(find.byKey(ValueKey('approve-sick-${request.id}')));
     await _settle(tester);
-    expect(find.text('No sick leave requests are waiting.'), findsOneWidget);
+    expect(
+      find.text('All sick-leave documents have been reviewed.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('History'));
+    await _settle(tester);
+    expect(find.text('Acute viral illness'), findsOneWidget);
+    c.read(routerProvider).go(AppRoutes.adminDashboard);
+    await _settle(tester);
+    expect(
+      find.descendant(of: queue, matching: find.text('0')),
+      findsOneWidget,
+    );
 
     // Now it is the patient's certificate.
     await _login(c, 'patient1@myhealth.demo');

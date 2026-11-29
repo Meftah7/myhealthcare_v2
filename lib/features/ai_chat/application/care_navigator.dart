@@ -1,26 +1,9 @@
-/// The Care Navigator — the MyHealth assistant. It:
-///  1. helps the patient use the app — ordinary conversation through the
-///     MyHealth AI service when it is available, else a labelled on-device
-///     guide — and offers real buttons to screens ([AssistantAction]);
-///  2. summarizes a document the patient attaches (see
-///     [documentAttachmentProvider]) and looks up what it states.
-/// It answers no medical questions.
-///
-/// Every message is handled in this order: an explicit emergency gets the
-/// fixed emergency message; a medical question (including asking what a
-/// document's value means) gets the fixed refusal with "Message my doctor"
-/// and "Book an appointment"; "where do I…?" gets the screen's button; with
-/// a document attached the question is a factual lookup; anything else is
-/// ordinary conversation. The gateway enforces the medical rule again on
-/// its side.
-///
-/// No AI provider is called from the device and no provider key lives here.
-/// Requests carry a generation number and a cancel token, so a reset,
-/// sign-out or account switch discards late replies. Documents, questions
-/// and replies are never logged.
+/// MyHealth navigation and report summaries. The assistant sends only an
+/// allowlisted generic topic and a language to the gateway.
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +19,7 @@ import '../../care/application/care_providers.dart';
 import 'assistant_actions.dart';
 import 'assistant_connection.dart';
 import 'assistant_policy.dart';
+import 'care_guide_policy.dart';
 import 'document_attachment.dart';
 import 'report_reader.dart';
 
@@ -51,6 +35,7 @@ enum ChatKind {
 
   /// A reply from the MyHealth AI service.
   live,
+  cached,
 
   /// The capability is not connected in this build.
   unavailable,
@@ -68,7 +53,10 @@ class ChatMessage {
     this.quotes = const [],
     this.supported,
     this.note,
+    this.processing,
     this.retryQuestion,
+    this.retryTopic,
+    this.retryDocument = false,
     this.isGreeting = false,
     this.actions = const [],
     this.arabic = false,
@@ -89,10 +77,13 @@ class ChatMessage {
 
   /// Coverage / mode disclosure shown under the message.
   final String? note;
+  final String? processing;
 
   /// For [ChatKind.error]: the message to send again (also offered back to
   /// the input so the draft is never lost).
   final String? retryQuestion;
+  final CareGuideTopic? retryTopic;
+  final bool retryDocument;
 
   /// The opening welcome, shown from the app's translations.
   final bool isGreeting;
@@ -133,6 +124,11 @@ class ReportContext {
     required this.title,
     required this.text,
     required this.extractionPartial,
+    this.stored = false,
+    this.originalPdf,
+    this.unreadablePages = const [],
+    this.scannedText = const {},
+    this.ocrAvailable = false,
   });
 
   final String id;
@@ -141,6 +137,13 @@ class ReportContext {
 
   /// The on-device extraction hit its cap, so the text itself is incomplete.
   final bool extractionPartial;
+  final bool stored;
+  final Uint8List? originalPdf;
+  final List<int> unreadablePages;
+  final Map<int, String> scannedText;
+  final bool ocrAvailable;
+
+  String get conceptText => [text, ...scannedText.values].join('\n');
 }
 
 class CareNavigatorState {
@@ -179,6 +182,7 @@ final careNavigatorLiveProvider = FutureProvider<bool>(
 class CareNavigator extends Notifier<CareNavigatorState> {
   int _generation = 0;
   CancelToken? _cancel;
+  ({CareGuideTopic? topic, ChatKind kind, bool document})? _processing;
 
   @override
   CareNavigatorState build() {
@@ -192,6 +196,7 @@ class CareNavigator extends Notifier<CareNavigatorState> {
 
   void _invalidate() {
     _generation++;
+    _processing = null;
     _cancel?.cancel();
     _cancel = null;
   }
@@ -230,24 +235,55 @@ class CareNavigator extends Notifier<CareNavigatorState> {
   }
 
   Future<void> _handle(String text, List<PolicyTurn> history) async {
-    final arabic = isArabicText(text);
-    final aboutReport = state.reportContext != null;
-
+    final report = state.reportContext;
+    final arabic =
+        isArabicText(text) ||
+        (_appInArabic() && !RegExp(r'[a-zA-Z]{4}').hasMatch(text));
     if (isEmergencyStatement(text)) {
       _append(_emergencyReply(arabic));
       return;
     }
-
-    // Medical questions — including asking what a document's value means —
-    // get the fixed refusal and the ways to a clinician. Navigation in the
-    // same message ("…and book an appointment") is covered by those buttons.
-    if (isMedicalQuestion(text, history: history, hasDocument: aboutReport)) {
+    if (asksAboutGuidePrivacy(text)) {
+      _append(ChatMessage(ChatRole.model, _disclosure(arabic), arabic: arabic));
+      return;
+    }
+    final topic = appGuideTopic(text);
+    if (topic != null && isDirectGuideAction(text)) {
+      final action = _actionForTopic(topic)!;
+      _append(
+        ChatMessage(
+          ChatRole.model,
+          AssistantText.navigation(action, arabic),
+          arabic: arabic,
+          actions: [action],
+        ),
+      );
+      return;
+    }
+    final concept = reportGuideTopic(text);
+    if (report != null &&
+        concept != null &&
+        asksForTestDefinition(text) &&
+        reportGuideTopicFor(text: report.conceptText, topic: concept)) {
+      if (report.stored && !await _stillAuthorized(report.id)) return;
+      if (!identical(state.reportContext, report)) return;
+      await _requestGuide(concept, text, arabic: arabic, document: true);
+      return;
+    }
+    if (isMedicalQuestion(
+          text,
+          history: history,
+          hasDocument: report != null,
+        ) &&
+        !isSummaryRequest(text)) {
       await _refuseMedical(arabic);
       return;
     }
-
-    // A summary asked for with no document attached: attach one first.
-    if (!aboutReport && isSummaryRequest(text)) {
+    if (topic != null && !isSummaryRequest(text)) {
+      await _requestGuide(topic, text, arabic: arabic);
+      return;
+    }
+    if (report == null && isSummaryRequest(text)) {
       _append(
         ChatMessage(
           ChatRole.model,
@@ -256,41 +292,99 @@ class CareNavigator extends Notifier<CareNavigatorState> {
           actions: const [AssistantAction.uploadReport],
         ),
       );
-      _log(live: false);
       return;
     }
-
-    // "Where do I…?" — the screen's button; no document needed.
-    final places = navigationRequests(text, aboutReport: aboutReport);
-    if (places.isNotEmpty) {
+    final actions = navigationRequests(text, aboutReport: report != null);
+    if (actions.isNotEmpty) {
       _append(
         ChatMessage(
           ChatRole.model,
-          places.map((a) => AssistantText.navigation(a, arabic)).join('\n'),
+          actions.map((a) => AssistantText.navigation(a, arabic)).join('\n'),
           arabic: arabic,
-          actions: places,
+          actions: actions,
         ),
       );
       _log(live: false);
       return;
     }
-
-    if (aboutReport) {
-      if (isSmallTalk(text)) {
-        _append(
-          ChatMessage(
-            ChatRole.model,
-            AssistantText.reportHint(arabic),
-            arabic: arabic,
-          ),
-        );
-        return;
+    if (report != null && !isSmallTalk(text)) {
+      if (report.stored && !await _stillAuthorized(report.id)) return;
+      if (!identical(state.reportContext, report)) return;
+      if (isSummaryRequest(text)) {
+        await _summarize(report, text, arabic: arabic);
+      } else {
+        _processing = (topic: null, kind: ChatKind.summary, document: true);
+        _append(_answerOnDevice(report, text));
       }
-      await _askAboutReport(text);
       return;
     }
+    _append(
+      ChatMessage(
+        ChatRole.model,
+        arabic
+            ? 'يمكنني مساعدتك في استخدام ماي هيلث وشرح المصطلحات في تقرير مرفق. ماذا تريد أن تفعل في التطبيق؟'
+            : 'I can help with MyHealth features and explain terms in an attached report. What would you like to do in the app?',
+        arabic: arabic,
+      ),
+    );
+    _log(live: false);
+  }
 
-    await _converse(text);
+  static AssistantAction? _actionForTopic(CareGuideTopic topic) =>
+      switch (topic) {
+        CareGuideTopic.bookAppointment => AssistantAction.bookAppointment,
+        CareGuideTopic.manageAppointment =>
+          AssistantAction.openAppointmentHistory,
+        CareGuideTopic.viewRecords => AssistantAction.openRecords,
+        CareGuideTopic.messageCareTeam => AssistantAction.openMessages,
+        CareGuideTopic.viewPayments => AssistantAction.openPayments,
+        CareGuideTopic.viewDocuments => AssistantAction.openSickLeave,
+        _ => null,
+      };
+
+  String _disclosure(bool arabic) {
+    final record = _processing;
+    final topic = record?.topic;
+    final label = topic == null ? null : guideTopicLabel(topic, arabic);
+    final report = state.reportContext;
+    final foundText =
+        report != null &&
+        (report.text.isNotEmpty || report.scannedText.isNotEmpty);
+    final opening = record?.document == true
+        ? (foundText
+              ? (arabic
+                    ? 'قرأ ماي هيلث النص المتاح على جهازك. '
+                    : 'MyHealth read the available text on your device. ')
+              : (arabic
+                    ? 'حاول ماي هيلث قراءة المستند على جهازك. '
+                    : 'MyHealth tried to read the document on your device. '))
+        : '';
+    final detail = switch (record?.kind) {
+      ChatKind.live =>
+        arabic
+            ? 'تلقى DeepSeek سؤالًا عامًا عن $label فقط.'
+            : 'DeepSeek received only a general question about $label.',
+      ChatKind.cached =>
+        arabic
+            ? 'استخدم ماي هيلث شرحًا عامًا محفوظًا عن $label. لم يتصل بـ DeepSeek لهذه الإجابة.'
+            : 'MyHealth reused a saved general explanation about $label. It did not contact DeepSeek for this answer.',
+      ChatKind.error =>
+        arabic
+            ? 'حاول ماي هيلث طلب شرح عام عن $label، ولم يتلقَّ إجابة.'
+            : 'MyHealth tried to request a general explanation about $label and did not receive an answer.',
+      _ =>
+        arabic
+            ? 'تتم قراءة المستندات محليًا. لا تُرسل الملفات أو النتائج إلى DeepSeek.'
+            : 'MyHealth reads documents locally. It does not send files or results to DeepSeek.',
+    };
+    final privacy =
+        record?.document == true &&
+            (record?.kind == ChatKind.live || record?.kind == ChatKind.cached)
+        ? (arabic
+              ? ' بقي ملفك ونتائجك على جهازك.'
+              : ' Your file and results stayed on your device.')
+        : '';
+    return '$opening$detail$privacy';
   }
 
   /// The fixed reply to a medical question, with "Message my doctor" when
@@ -323,74 +417,74 @@ class CareNavigator extends Notifier<CareNavigatorState> {
     _log(live: false);
   }
 
-  /// Ordinary conversation: the live service when it answered its
-  /// readiness check, else the labelled on-device guide.
-  Future<void> _converse(String text) async {
+  Future<void> _requestGuide(
+    CareGuideTopic topic,
+    String retryQuestion, {
+    required bool arabic,
+    bool document = false,
+  }) async {
     final generation = _generation;
-    final readiness = await ref
-        .read(assistantConnectionProvider.notifier)
-        .current();
-    if (generation != _generation) return;
-    if (readiness != GatewayReadiness.available) {
-      _append(_offlineReply(text, isArabicText(text)));
-      _log(live: false);
-      return;
-    }
-    // Earlier ordinary-conversation turns; the current message is sent once,
-    // as the message itself.
-    final turns = <ReportTurn>[
-      for (final m in state.messages)
-        if (m.role == ChatRole.user && !m.isDocument)
-          ReportTurn(fromPatient: true, text: m.text)
-        else if (m.role == ChatRole.model &&
-            m.kind == ChatKind.live &&
-            m.quotes.isEmpty)
-          ReportTurn(fromPatient: false, text: m.text),
-    ];
-    if (turns.isNotEmpty && turns.last.fromPatient && turns.last.text == text) {
-      turns.removeLast();
-    }
     final cancel = CancelToken();
     _cancel = cancel;
     state = state.copyWith(sending: true);
+    final action = _actionForTopic(topic);
     try {
-      final reply = await ref
-          .read(reportAiClientProvider)
-          .chat(message: text, history: turns, cancelToken: cancel);
-      if (generation != _generation) return;
-      final arabic = isArabicText(text);
-      if (reply.emergency) {
-        _append(_emergencyReply(arabic));
-      } else if (reply.medical) {
-        state = state.copyWith(sending: false);
-        await _refuseMedical(arabic);
-        return;
-      } else {
+      final client = ref.read(reportAiClientProvider);
+      if (!client.isConfigured && action != null) {
         _append(
           ChatMessage(
             ChatRole.model,
-            reply.reply,
-            kind: ChatKind.live,
+            AssistantText.navigation(action, arabic),
             arabic: arabic,
-            actions: [
-              for (final id in reply.actions) ?AssistantAction.fromId(id),
-            ],
+            actions: [action],
           ),
         );
-      }
-      _log(live: true);
-    } on ReportAiException catch (e) {
-      if (generation != _generation ||
-          e.kind == ReportAiFailureKind.cancelled) {
+        _log(live: false);
         return;
       }
-      ref.read(assistantConnectionProvider.notifier).reportFailure(e.kind);
+      if (client is! CareGuideClient) {
+        throw const ReportAiException(ReportAiFailureKind.unavailable);
+      }
+      final answer = await (client as CareGuideClient).explainTopic(
+        topic,
+        arabic: arabic,
+        cancelToken: cancel,
+      );
+      if (generation != _generation) return;
+      final kind = answer.cached ? ChatKind.cached : ChatKind.live;
+      _processing = (topic: topic, kind: kind, document: document);
       _append(
         ChatMessage(
           ChatRole.model,
-          reportAiFailureMessage(e.kind),
-          kind: ChatKind.error,
-          retryQuestion: text,
+          answer.text,
+          kind: kind,
+          arabic: arabic,
+          actions: [?action],
+          processing: document ? _disclosure(arabic) : null,
+        ),
+      );
+      _log(live: !answer.cached);
+    } on ReportAiException catch (error) {
+      if (generation != _generation ||
+          error.kind == ReportAiFailureKind.cancelled)
+        return;
+      final kind = error.kind == ReportAiFailureKind.unavailable
+          ? ChatKind.unavailable
+          : ChatKind.error;
+      _processing = (topic: topic, kind: kind, document: document);
+      _append(
+        ChatMessage(
+          ChatRole.model,
+          arabic
+              ? 'DeepSeek غير متاح الآن. حاول مرة أخرى.'
+              : 'DeepSeek is unavailable for this answer. Try again.',
+          kind: kind,
+          arabic: arabic,
+          actions: [?action],
+          retryQuestion: retryQuestion,
+          retryTopic: topic,
+          retryDocument: document,
+          processing: document ? _disclosure(arabic) : null,
         ),
       );
     } finally {
@@ -401,20 +495,42 @@ class CareNavigator extends Notifier<CareNavigatorState> {
 
   /// Sends a failed message again, without adding it to the conversation a
   /// second time.
-  Future<void> retry(String question) async {
+  Future<void> retry(
+    String question, {
+    CareGuideTopic? topic,
+    bool document = false,
+    bool? arabic,
+  }) async {
     if (state.sending) return;
     final messages = [...state.messages];
     if (messages.isNotEmpty &&
-        messages.last.kind == ChatKind.error &&
+        (messages.last.kind == ChatKind.error ||
+            messages.last.kind == ChatKind.unavailable) &&
         messages.last.retryQuestion == question) {
       messages.removeLast();
       state = state.copyWith(messages: messages);
     }
-    await _handle(question, _policyHistory());
+    if (topic != null) {
+      await _requestGuide(
+        topic,
+        question,
+        arabic: arabic ?? (isArabicText(question) || _appInArabic()),
+        document: document,
+      );
+    } else {
+      await _handle(question, _policyHistory());
+    }
   }
 
   /// Leaves the document conversation.
   void leaveReport() => reset();
+
+  void cancelAttachmentExplanation(String attachmentId) {
+    if (state.sending && state.reportContext?.id == attachmentId) {
+      _invalidate();
+      state = const CareNavigatorState(messages: [_greeting]);
+    }
+  }
 
   /// Starts over: cancels anything in flight, the attachment included.
   void reset() {
@@ -423,116 +539,26 @@ class CareNavigator extends Notifier<CareNavigatorState> {
     state = const CareNavigatorState(messages: [_greeting]);
   }
 
-  /// A factual question about the attached document.
-  Future<void> _askAboutReport(String question) async {
-    final context = state.reportContext!;
-    final generation = _generation;
-    final readiness = await ref
-        .read(assistantConnectionProvider.notifier)
-        .current();
-    if (generation != _generation || !_sameReport(context)) return;
-    if (readiness != GatewayReadiness.available) {
-      _append(_answerOnDevice(context, question));
-      _log(live: false);
-      return;
-    }
-    if (question.length > ReportAiLimits.maxQuestionChars) {
-      _append(
-        const ChatMessage(
-          ChatRole.model,
-          'Please ask a shorter question (up to 1,000 characters).',
-          kind: ChatKind.error,
-        ),
-      );
-      return;
-    }
-    // Authorization before anything leaves the device: the record must still
-    // be readable by whoever is signed in now.
-    if (!await _stillAuthorized(context.id)) {
-      if (generation == _generation) reset();
-      return;
-    }
-    final history = <ReportTurn>[
-      for (final m in state.messages)
-        if (m.role == ChatRole.user && !m.isDocument)
-          ReportTurn(fromPatient: true, text: m.text)
-        else if (m.role == ChatRole.model && m.kind == ChatKind.live)
-          ReportTurn(fromPatient: false, text: m.text),
-    ];
-    if (history.isNotEmpty && history.last.fromPatient) history.removeLast();
-
-    final cancel = CancelToken();
-    _cancel = cancel;
-    state = state.copyWith(sending: true);
-    try {
-      final answer = await ref
-          .read(reportAiClientProvider)
-          .ask(
-            reportText: context.text,
-            question: question,
-            history: history,
-            cancelToken: cancel,
-          );
-      if (generation != _generation || !_sameReport(context)) return;
-      final arabic = isArabicText(question);
-      if (answer.refusal) {
-        state = state.copyWith(sending: false);
-        await _refuseMedical(arabic);
-        return;
-      }
-      final actions = [
-        for (final id in {...answer.actions, ?answer.action})
-          ?AssistantAction.fromId(id),
-      ];
-      _append(
-        ChatMessage(
-          ChatRole.model,
-          // An unsupported answer is never shown in the model's words.
-          answer.supported || actions.isNotEmpty
-              ? answer.answer
-              : AssistantText.notFound(arabic),
-          kind: ChatKind.live,
-          quotes: answer.supported ? answer.quotes : const [],
-          supported: answer.supported,
-          note: _coverageNote(
-            answer.coverage,
-            context.extractionPartial,
-            arabic: arabic,
-          ),
-          arabic: arabic,
-          actions: actions,
-        ),
-      );
-      _log(live: true);
-    } on ReportAiException catch (e) {
-      if (generation != _generation ||
-          !_sameReport(context) ||
-          e.kind == ReportAiFailureKind.cancelled) {
-        return;
-      }
-      ref.read(assistantConnectionProvider.notifier).reportFailure(e.kind);
-      _append(
-        ChatMessage(
-          ChatRole.model,
-          reportAiFailureMessage(e.kind),
-          kind: ChatKind.error,
-          retryQuestion:
-              e.kind == ReportAiFailureKind.unavailable ||
-                  e.kind == ReportAiFailureKind.rejected
-              ? null
-              : question,
-        ),
-      );
-    } finally {
-      if (generation == _generation) state = state.copyWith(sending: false);
-      if (identical(_cancel, cancel)) _cancel = null;
-    }
-  }
-
   /// A factual question answered on this device from the document's own
   /// lines, labelled as not AI.
   ChatMessage _answerOnDevice(ReportContext context, String question) {
     final arabic = isArabicText(question);
+    final pageMatch = RegExp(
+      r'(?:\bpage\s+|الصفحة\s+)([0-9]+)',
+      caseSensitive: false,
+    ).firstMatch(question);
+    if (pageMatch != null) {
+      final number = int.parse(pageMatch[1]!);
+      if (context.scannedText[number] case final scan?) {
+        return ChatMessage(
+          ChatRole.model,
+          _scanNote(number, scan, arabic),
+          kind: ChatKind.summary,
+          arabic: arabic,
+          processing: _disclosure(arabic),
+        );
+      }
+    }
     final asksSummary = RegExp(
       r'\b(summari[sz]e|summary|overview)\b|لخص|لخّص|ملخص',
       caseSensitive: false,
@@ -557,144 +583,134 @@ class CareNavigator extends Notifier<CareNavigatorState> {
       quotes: found?.quotes ?? const [],
       supported: found != null,
       note: context.extractionPartial ? AssistantText.partial(arabic) : null,
+      processing: _disclosure(arabic),
       arabic: arabic,
     );
   }
 
-  bool _sameReport(ReportContext context) =>
-      identical(state.reportContext, context);
-
   Future<bool> _stillAuthorized(String recordId) async =>
       (await ref.read(recordRepositoryProvider).byId(recordId)).isOk;
 
-  /// Shows an attachment's summary (from the attachment flow) and makes the
-  /// document the subject of follow-up questions. [reason] is why it was
-  /// made on the device, when it was.
-  void showDocumentSummary({
-    required MedicalRecord record,
-    required String fileName,
-    required String overview,
-    required List<String> points,
-    required bool live,
+  /// Creates the local document context before asking for any generic definition.
+  Future<void> showLocalAttachment({
+    required String id,
+    required String title,
+    required String text,
     required bool partial,
-    List<String> quotes = const [],
-    GatewayReadiness? reason,
-  }) {
+    bool stored = false,
+    Uint8List? originalPdf,
+    List<int> unreadablePages = const [],
+    Map<int, String> scannedText = const {},
+    bool ocrAvailable = false,
+  }) async {
     _invalidate();
+    _processing = null;
+    final report = ReportContext(
+      id: id,
+      title: title,
+      text: text,
+      extractionPartial: partial,
+      stored: stored,
+      originalPdf: originalPdf,
+      unreadablePages: unreadablePages,
+      scannedText: scannedText,
+      ocrAvailable: ocrAvailable,
+    );
+    state = CareNavigatorState(
+      reportContext: report,
+      messages: [
+        if (state.reportContext == null) ...state.messages else _greeting,
+        ChatMessage(ChatRole.user, '📎 $title', isDocument: true),
+      ],
+    );
     final arabic = _appInArabic();
+    await _summarize(
+      report,
+      arabic ? 'لخص المستند' : 'Summarize this PDF',
+      arabic: arabic,
+    );
+  }
+
+  Future<void> _summarize(
+    ReportContext report,
+    String retryQuestion, {
+    required bool arabic,
+  }) async {
+    final summary = summarizeDocumentOnDevice(report.text, title: report.title);
+    final points = conservativeReportFindings(report.text, arabic: arabic);
+    final excerpts = points.isEmpty
+        ? readableReportExcerpts(report.text)
+        : const <String>[];
+    _processing = (topic: null, kind: ChatKind.summary, document: true);
+    _append(
+      ChatMessage(
+        ChatRole.model,
+        [
+          if (points.isEmpty)
+            arabic
+                ? 'لم أتمكن من مطابقة نتائج واضحة مع فحوصات مدعومة. راجع النص في المستند الأصلي.'
+                : 'I could not reliably match any values to a supported test. Review the text in the original document.',
+          if (points.isEmpty && report.text.isNotEmpty) summary.overview,
+          for (final excerpt in excerpts)
+            '${arabic ? 'يذكر المستند' : 'The document states'} “$excerpt”',
+          for (final p in points) '• $p',
+          for (final page in report.scannedText.entries)
+            _scanNote(page.key, page.value, arabic),
+        ].join('\n'),
+        kind: ChatKind.summary,
+        arabic: arabic,
+        note: report.unreadablePages.isNotEmpty
+            ? (arabic
+                  ? 'تعذرت قراءة الصفحات ${report.unreadablePages.join('، ')}. ${report.ocrAvailable ? 'جرّب نسخة أوضح.' : 'قراءة الصور المحلية غير متاحة الآن.'}'
+                  : 'Could not read pages ${report.unreadablePages.join(', ')}. ${report.ocrAvailable ? 'Try a clearer scan.' : 'On-device scan reading is unavailable right now.'}')
+            : report.extractionPartial
+            ? AssistantText.partial(arabic)
+            : null,
+        processing: _disclosure(arabic),
+        actions: [
+          if (report.unreadablePages.isNotEmpty) AssistantAction.uploadReport,
+        ],
+      ),
+    );
+    if (reportGuideTopic(report.conceptText) case final concept?) {
+      await _requestGuide(
+        concept,
+        retryQuestion,
+        arabic: arabic,
+        document: true,
+      );
+    }
+  }
+
+  String _scanNote(int page, String text, bool arabic) {
+    final topic = reportGuideTopic(text);
+    final name = topic == null ? null : guideTopicLabel(topic, arabic);
+    if (arabic) {
+      return name == null
+          ? 'تمت قراءة جزء من الصفحة $page. راجع النص والقيم في المستند الأصلي.'
+          : 'ظهر $name في الصفحة $page. راجع المستند الأصلي للتحقق من الأرقام.';
+    }
+    return name == null
+        ? 'Some text was readable on page $page. Check the original for the wording and values.'
+        : 'I could read $name on page $page. Check the original for the result and decimal point.';
+  }
+
+  Future<void> explainDocument(MedicalRecord record) async {
+    if (state.sending) return;
+    final generation = _generation;
+    if (!await _stillAuthorized(record.id) || generation != _generation) return;
     final text = (record.extractedText ?? '').trim();
-    final context = ReportContext(
+    if (text.isEmpty) {
+      _append(_unreadableReply(_appInArabic()));
+      return;
+    }
+    await showLocalAttachment(
       id: record.id,
       title: record.title,
       text: text,
-      extractionPartial: text.length >= maxExtractedChars,
+      partial: text.length >= maxExtractedChars,
+      stored: true,
     );
-    // Another document starts a clean conversation, so answers about one
-    // document are never mixed with another's.
-    final previous =
-        state.reportContext != null && state.reportContext!.id != record.id
-        ? const [_greeting]
-        : state.messages;
-    final body = [overview, for (final p in points) '• $p'].join('\n');
-    state = CareNavigatorState(
-      reportContext: context,
-      messages: [
-        ...previous,
-        ChatMessage(ChatRole.user, '📎 $fileName', isDocument: true),
-        ChatMessage(
-          ChatRole.model,
-          live ? body : '$basicSummaryLabel\n\n$body',
-          kind: live ? ChatKind.live : ChatKind.summary,
-          quotes: quotes,
-          arabic: arabic,
-          note: [
-            if (partial) AssistantText.partial(arabic),
-            if (!live && reason != null) offlineReason(reason, arabic),
-          ].whereType<String>().join('\n').let((n) => n.isEmpty ? null : n),
-        ),
-      ],
-    );
-    _log(live: live);
-  }
-
-  /// Summarizes a record already in Records (the earlier "explain" flow):
-  /// the live service when available, else this device.
-  Future<void> explainDocument(MedicalRecord record) async {
-    if (state.sending) return;
-    if (!await _stillAuthorized(record.id)) return;
-    final text = (record.extractedText ?? '').trim();
-    final arabic = _appInArabic();
-    if (text.isEmpty) {
-      _append(_unreadableReply(arabic));
-      return;
-    }
-    final generation = _generation;
-    final readiness = await ref
-        .read(assistantConnectionProvider.notifier)
-        .current();
-    if (generation != _generation) return;
-    if (readiness != GatewayReadiness.available) {
-      final s = summarizeDocumentOnDevice(text, title: record.title);
-      showDocumentSummary(
-        record: record,
-        fileName: record.title,
-        overview: s.overview,
-        points: s.points,
-        live: false,
-        partial: text.length >= maxExtractedChars,
-        reason: readiness,
-      );
-      return;
-    }
-    state = state.copyWith(sending: true);
-    try {
-      final explanation = await ref
-          .read(reportAiClientProvider)
-          .explain(text, arabic: arabic);
-      if (generation != _generation) return;
-      state = state.copyWith(sending: false);
-      if (!explanation.readable) {
-        _append(_unreadableReply(arabic));
-        return;
-      }
-      final lines = explanation.answer.split('\n');
-      showDocumentSummary(
-        record: record,
-        fileName: record.title,
-        overview: lines.first,
-        points: [
-          for (final l in lines.skip(1))
-            if (l.trim().isNotEmpty) l.replaceFirst(RegExp(r'^•\s*'), ''),
-        ],
-        quotes: explanation.quotes,
-        live: true,
-        partial:
-            !explanation.coverage.complete || text.length >= maxExtractedChars,
-      );
-    } on ReportAiException catch (e) {
-      if (generation != _generation) return;
-      state = state.copyWith(sending: false);
-      ref.read(assistantConnectionProvider.notifier).reportFailure(e.kind);
-      final s = summarizeDocumentOnDevice(text, title: record.title);
-      showDocumentSummary(
-        record: record,
-        fileName: record.title,
-        overview: '${reportAiFailureMessage(e.kind)}\n\n${s.overview}',
-        points: s.points,
-        live: false,
-        partial: text.length >= maxExtractedChars,
-      );
-    }
-  }
-
-  static String? _coverageNote(
-    ReportCoverage coverage,
-    bool extractionPartial, {
-    required bool arabic,
-  }) {
-    if (!coverage.complete) return clippedReportNote(coverage.totalChars);
-    if (extractionPartial) return AssistantText.partial(arabic);
-    return null;
   }
 
   static ChatMessage _unreadableReply(bool arabic) => ChatMessage(
@@ -706,66 +722,6 @@ class CareNavigator extends Notifier<CareNavigatorState> {
 
   /// The app's language (a summary has no patient wording to follow).
   bool _appInArabic() => Intl.getCurrentLocale().startsWith('ar');
-
-  /// The on-device guide, clearly labelled — used when the live service is
-  /// not available. Never presented as an AI reply.
-  ChatMessage _offlineReply(String text, bool arabic) {
-    final readiness = ref.read(assistantReadinessProvider);
-    final note = offlineReason(readiness, arabic);
-    if (arabic) {
-      return ChatMessage(
-        ChatRole.model,
-        AssistantText.fallbackArabic,
-        arabic: true,
-        note: note,
-        actions: const [
-          AssistantAction.openAppointments,
-          AssistantAction.openRecords,
-          AssistantAction.openMessages,
-          AssistantAction.uploadReport,
-        ],
-      );
-    }
-    final t = text.toLowerCase();
-    bool has(List<String> ws) => ws.any(t.contains);
-    ChatMessage say(String reply) =>
-        ChatMessage(ChatRole.model, reply, note: note);
-
-    if (has(['bill', 'invoice', 'pay', 'payment', 'wallet', 'owe'])) {
-      return say(
-        'Billing & Payments is marked as future work in this version of '
-        'myhealth, so bills and payments are not available here yet.',
-      );
-    }
-    if (has(['nutrition', 'calorie', 'macro', 'meal'])) {
-      return say(
-        'Nutrition is marked as future work in this version of myhealth. '
-        'You can find it under Services.',
-      );
-    }
-    if (has(['notification', 'alert', 'reminder', 'unread'])) {
-      return say(
-        'Tap the bell at the top of Home to open your Notifications — '
-        'appointment reminders and results land there.',
-      );
-    }
-    return ChatMessage(
-      ChatRole.model,
-      'I can take you to Appointments, Records, Messages or your Medications, '
-      'or summarize a document you attach. Which would you like?',
-      note: note,
-      actions: const [
-        AssistantAction.openAppointments,
-        AssistantAction.openRecords,
-        AssistantAction.openMessages,
-        AssistantAction.uploadReport,
-      ],
-    );
-  }
-}
-
-extension _Let<T> on T {
-  R let<R>(R Function(T) f) => f(this);
 }
 
 /// Why a reply was made on this device instead of by the AI service.

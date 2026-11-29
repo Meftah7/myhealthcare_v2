@@ -86,6 +86,7 @@ class StaffConversationMembers extends Table {
   TextColumn get conversationId => text().references(StaffConversations, #id)();
   TextColumn get userId => text().references(Users, #id)();
   DateTimeColumn get lastReadAt => dateTime().nullable()();
+  TextColumn get lastReadMessageId => text().nullable()();
   @override
   Set<Column<Object>> get primaryKey => {conversationId, userId};
 }

@@ -715,14 +715,16 @@ class BillingRepositoryImpl implements BillingRepository {
   // --- reconciliation ------------------------------------------------------
 
   @override
-  Future<Result<int>> reconcile({String? patientId}) {
+  Future<Result<int>> reconcile({String? patientId, String? transactionId}) {
     return Result.guardAsync(() async {
       if (patientId != null) {
         await _readPayments(patientId);
       } else {
         await _access.require(Permission.manageBilling, entityType: 'billing');
       }
-      return reconcilePending(patientId: patientId);
+      return _reconcileRows(
+        await _liveCharges(patientId: patientId, transactionId: transactionId),
+      );
     });
   }
 
@@ -786,12 +788,14 @@ class BillingRepositoryImpl implements BillingRepository {
   Future<List<PaymentTransactionRow>> _liveCharges({
     String? invoiceId,
     String? patientId,
+    String? transactionId,
   }) {
     final q = _db.select(_db.paymentTransactions)
       ..where((t) => t.status.isInValues(_inFlight))
       ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]);
     if (invoiceId != null) q.where((t) => t.invoiceId.equals(invoiceId));
     if (patientId != null) q.where((t) => t.patientId.equals(patientId));
+    if (transactionId != null) q.where((t) => t.id.equals(transactionId));
     return q.get();
   }
 

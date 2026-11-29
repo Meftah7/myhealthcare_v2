@@ -5,22 +5,18 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
-import '../../../core/presentation/app_scaffold.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
-import '../../../app/theme/theme.dart';
 import '../../../core/presentation/app_card.dart';
-import '../../../core/presentation/states.dart';
 import '../../../core/presentation/feedback.dart';
 import '../../../core/result.dart';
-import '../../../core/utils/format.dart';
 import '../../../domain/entities/entities.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../auth/application/session.dart';
 import '../application/care_providers.dart';
+import 'conversation_view.dart';
 
 class MessageThreadScreen extends ConsumerStatefulWidget {
   const MessageThreadScreen({
@@ -43,7 +39,6 @@ class MessageThreadScreen extends ConsumerStatefulWidget {
 
 class _MessageThreadScreenState extends ConsumerState<MessageThreadScreen> {
   final _input = TextEditingController();
-  final _scroll = ScrollController();
   bool _sending = false;
 
   @override
@@ -55,7 +50,6 @@ class _MessageThreadScreenState extends ConsumerState<MessageThreadScreen> {
   @override
   void dispose() {
     _input.dispose();
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -113,26 +107,11 @@ class _MessageThreadScreenState extends ConsumerState<MessageThreadScreen> {
     setState(() => _sending = false);
     if (result.isOk) {
       _input.clear();
-      _scrollToLatest();
     } else {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(result.failureOrNull!.message)));
     }
-  }
-
-  void _scrollToLatest() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        unawaited(
-          _scroll.animateTo(
-            _scroll.position.maxScrollExtent,
-            duration: Motion.fast,
-            curve: Motion.standard,
-          ),
-        );
-      }
-    });
   }
 
   /// A message from the other side that arrives while this conversation is
@@ -145,7 +124,6 @@ class _MessageThreadScreenState extends ConsumerState<MessageThreadScreen> {
     final before = previous?.valueOrNull?.length ?? 0;
     final list = next.valueOrNull;
     if (list == null || list.length <= before) return;
-    _scrollToLatest();
     final unread = list.any(
       (m) => m.fromStaff != widget.viewerIsStaff && m.readAt == null,
     );
@@ -158,7 +136,7 @@ class _MessageThreadScreenState extends ConsumerState<MessageThreadScreen> {
     ref.listen(_threadProvider, _onThreadChanged);
     final messages = ref.watch(_threadProvider);
 
-    return AppScaffold(
+    return ConversationView(
       title: widget.title,
       actions: [
         if (widget.viewerIsStaff)
@@ -169,163 +147,27 @@ class _MessageThreadScreenState extends ConsumerState<MessageThreadScreen> {
                 context.go(AppRoutes.staffPatientChart(widget.patientId)),
           ),
       ],
-      centerBody: false,
-      body: Column(
-        children: [
-          // The honest promise: when a reply comes, and that this is not an
-          // emergency channel.
-          if (!widget.viewerIsStaff)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.md,
-                Space.sm,
-                Space.md,
-                0,
-              ),
-              child: InlineBanner.info(t.messageResponseExpectation),
+      banner: widget.viewerIsStaff
+          ? null
+          : InlineBanner.info(t.messageResponseExpectation),
+      messages: messages.whenData(
+        (list) => [
+          for (final message in list)
+            (
+              id: message.id,
+              body: message.body,
+              sentAt: message.sentAt,
+              mine: message.fromStaff == widget.viewerIsStaff,
             ),
-          Expanded(
-            child: messages.when(
-              loading: () => const SkeletonList(),
-              error: (e, _) => ErrorStateView(
-                message: t.couldNotLoadConversation,
-                onRetry: () => ref.invalidate(_threadProvider),
-              ),
-              data: (list) {
-                if (list.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.chat_bubble_outline,
-                    message: widget.viewerIsStaff
-                        ? t.noMessagesYet
-                        : t.sendNonUrgentQuestionMessage,
-                  );
-                }
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: Space.maxContentWidth,
-                    ),
-                    child: ListView.builder(
-                      controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.md,
-                        Space.md,
-                        Space.md,
-                        Space.md,
-                      ),
-                      itemCount: list.length,
-                      itemBuilder: (context, i) => _Bubble(
-                        message: list[i],
-                        mine: list[i].fromStaff == widget.viewerIsStaff,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.md,
-                Space.xs,
-                Space.md,
-                Space.xs,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.newline,
-                      decoration: InputDecoration(
-                        hintText: t.writeMessageHint,
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: Space.xs),
-                  IconButton.filled(
-                    onPressed: _sending ? null : _send,
-                    icon: _sending
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.send),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
-    );
-  }
-}
-
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.mine});
-
-  final CareMessage message;
-  final bool mine;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    // Patient threads use the approved filled blue for the patient's own
-    // messages; staff/admin threads keep their palette.
-    final patient = theme.extension<PatientPalette>();
-    final mineBg = patient?.action ?? scheme.primary;
-    final mineFg = patient?.onAction ?? scheme.onPrimary;
-    return Align(
-      alignment: mine
-          ? AlignmentDirectional.centerEnd
-          : AlignmentDirectional.centerStart,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: Space.xs),
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.sm,
-          vertical: Space.xs,
-        ),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-        ),
-        decoration: BoxDecoration(
-          color: mine ? mineBg : scheme.surfaceContainerHighest,
-          borderRadius: BorderRadiusDirectional.only(
-            topStart: const Radius.circular(16),
-            topEnd: const Radius.circular(16),
-            bottomStart: Radius.circular(mine ? 16 : 4),
-            bottomEnd: Radius.circular(mine ? 4 : 16),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              message.body,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: mine ? mineFg : scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              fmtTimeAgo(message.sentAt),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: (mine ? mineFg : scheme.onSurfaceVariant).withValues(
-                  alpha: 0.7,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      emptyMessage: widget.viewerIsStaff
+          ? t.noMessagesYet
+          : t.sendNonUrgentQuestionMessage,
+      onRetry: () => ref.invalidate(_threadProvider),
+      controller: _input,
+      sending: _sending,
+      onSend: _send,
     );
   }
 }

@@ -48,7 +48,7 @@ test('room saves are versioned; feedback submission/filter data and resolve attr
 });
 test('receipts/refunds are integer fils, idempotent and cannot over-refund',t=>{
   const f=fixture(t);f.store.run("INSERT INTO invoices(id,patient,description,amount_fils,paid_fils,status,created) VALUES('invoice',?,'Consultation',12345,12345,'paid',?)",f.patient,f.now);
-  f.store.run("INSERT INTO payments VALUES('payment','invoice',12345,'desk',?,?)",f.admin,f.now);
+  f.store.run("INSERT INTO payments(id,invoice,amount_fils,method,recorded_by,at) VALUES('payment','invoice',12345,'desk',?,?)",f.admin,f.now);
   const input={paymentId:'payment',amountFils:2345,reason:'Synthetic partial desk refund',idempotencyKey:'refund-once'};
   const one=f.request(f.admin,'refunds',{},input,'POST'),two=f.request(f.admin,'refunds',{},input,'POST');assert.equal(one.id,two.id);
   assert.throws(()=>f.request(f.admin,'refunds',{}, {...input,amountFils:10001,idempotencyKey:'over-refund'},'POST'),/exceeds/);

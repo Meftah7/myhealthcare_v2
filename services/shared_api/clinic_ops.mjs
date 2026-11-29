@@ -5,6 +5,7 @@
 // and nothing pretends to have happened. Payments are desk records only —
 // no card gateway is connected, so no money moves through this server.
 import { ApiError, fields, id, requireThat, text } from './store.mjs';
+import { availableDoctorSlots } from './workspace_ops.mjs';
 
 const clinicianJobs = ['doctor', 'dentist'];
 const deskJobs = ['receptionist'];
@@ -18,7 +19,8 @@ function isDesk(actor) { return actor.role === 'admin' || (actor.role === 'staff
 function safeAppointment(a) {
   return { id: a.id, patientId: a.patient, staffId: a.staff, start: new Date(a.start).toISOString(),
     end: new Date(a.end).toISOString(), status: a.status, reason: a.reason, version: a.version,
-    visitType: a.visit_type, bookedAt: new Date(a.booked_at ?? a.start).toISOString(),
+    visitType: a.visit_type, departmentId: a.department_id ?? null,
+    bookedAt: new Date(a.booked_at ?? a.start).toISOString(),
     checkedInAt: a.checked_in ? new Date(a.checked_in).toISOString() : null };
 }
 function safeInvoice(i) {
@@ -44,14 +46,14 @@ export function clinicOps({ store, now, path, method, url, body, actor }) {
       const from = url.searchParams.get('from') ? instant(url.searchParams.get('from')) : now() - 86400000;
       const to = url.searchParams.get('to') ? instant(url.searchParams.get('to')) : from + 2 * 86400000;
       requireThat(to > from && to - from <= 62 * 86400000, 400, 'Choose a range of up to 62 days.');
-      return store.all('SELECT * FROM appointments WHERE start>=? AND start<? ORDER BY start', from, to).map(safeAppointment);
+      return store.all('SELECT a.*,u.department AS department_id FROM appointments a JOIN users u ON u.id=a.staff WHERE a.start>=? AND a.start<? ORDER BY a.start', from, to).map(safeAppointment);
     }
     requireThat(actor.role === 'staff', 403);
     if(actor.job==='nurse')return store.all('SELECT a.* FROM appointments a JOIN nursing_intakes n ON n.appointment=a.id WHERE n.nurse=? ORDER BY a.start',actor.id).map(safeAppointment);
     return store.all('SELECT * FROM appointments WHERE staff=? ORDER BY start', actor.id).map(safeAppointment);
   }
   if (path === '/api/appointments' && method === 'POST') {
-    fields(body, ['patientId', 'staffId', 'start', 'end', 'reason', 'visitType', 'idempotencyKey']);
+    fields(body, ['patientId', 'staffId', 'start', 'end', 'reason', 'visitType', 'idempotencyKey', 'referralRequestId']);
     const visitType = body.visitType ?? 'followUp';
     requireThat(typeof visitType === 'string' && /^[a-zA-Z]{1,40}$/.test(visitType), 400, 'Invalid visit type.');
     const patientId = text(body.patientId, 128), staffId = text(body.staffId, 128);
@@ -63,8 +65,17 @@ export function clinicOps({ store, now, path, method, url, body, actor }) {
     requireThat(end > start && end - start <= maxVisitMs, 400, 'Choose a visit of up to two hours.');
     requireThat(start > now(), 400, 'Choose a future time.');
     const reason = body.reason == null ? null : text(body.reason, 500);
+    const referralId = body.referralRequestId == null ? null : text(body.referralRequestId, 128);
+    requireThat(!referralId || actor.role === 'admin', 403, 'Administrator access required.');
     return store.transaction(() => store.retry(actor.id, body.idempotencyKey, { path, body }, () => {
       // Checked inside the transaction so two bookings cannot both pass.
+      if (referralId) {
+        const referral = store.get('SELECT * FROM referral_requests WHERE id=? AND patient=?', referralId, patientId);
+        requireThat(referral && referral.status === 'accepted' && !referral.linked_appointment, 409, 'This referral is unavailable or has already been booked.');
+        requireThat(referral.receiving_department === clinician.department, 400, 'Choose a clinician in the receiving department.');
+        const day = new Date(start + 10800000).toISOString().slice(0, 10);
+        requireThat(availableDoctorSlots(store, staffId, day, now()).some(slot => Date.parse(slot.start) === start && Date.parse(slot.end) === end), 409, 'That time is unavailable. Choose another time.');
+      }
       const clash = store.get("SELECT 1 FROM appointments WHERE staff=? AND status!='cancelled' AND start<? AND end>?", staffId, end, start);
       requireThat(!clash, 409, 'That time was just taken. Choose another time.');
       const appointmentId = id();
@@ -73,17 +84,41 @@ export function clinicOps({ store, now, path, method, url, body, actor }) {
       // A booked visit is a care relationship, as in the local app.
       store.run('INSERT OR IGNORE INTO care VALUES(?,?)', patientId, staffId);
       store.audit(actor.id, actor.id === patientId ? 'appointment.booked' : 'desk.appointment.booked', appointmentId);
+      if (referralId) {
+        store.run("UPDATE referral_requests SET status='arranged',linked_appointment=?,version=version+1 WHERE id=?", appointmentId, referralId);
+        store.audit(actor.id, 'referral.arranged', referralId);
+      }
       return safeAppointment(store.get('SELECT * FROM appointments WHERE id=?', appointmentId));
     }));
   }
   const single = /^\/api\/appointments\/([^/]+)$/.exec(path);
   if (single && method === 'GET') {
-    const a = store.get('SELECT * FROM appointments WHERE id=?', single[1]);
+    const a = store.get('SELECT a.*,u.department AS department_id FROM appointments a JOIN users u ON u.id=a.staff WHERE a.id=?', single[1]);
     requireThat(a, 404, 'Appointment unavailable.');
     requireThat(actor.id === a.patient || actor.id === a.staff || isDesk(actor) ||
       (actor.role === 'staff' && !!store.get('SELECT 1 FROM care WHERE patient=? AND staff=?', a.patient, actor.id)),
     403, 'Appointment access denied.');
     return safeAppointment(a);
+  }
+  const reschedule = /^\/api\/appointments\/([^/]+)\/reschedule$/.exec(path);
+  if (reschedule && method === 'POST') {
+    fields(body, ['expectedVersion', 'patientId', 'start', 'end']);
+    requireThat(isDesk(actor), 403, 'Desk booking access required.');
+    const start = instant(body.start), end = instant(body.end);
+    return store.transaction(() => {
+      const appointment = store.get('SELECT * FROM appointments WHERE id=?', reschedule[1]);
+      requireThat(appointment && appointment.patient === body.patientId, 404, 'Appointment unavailable.');
+      requireThat(Number.isInteger(body.expectedVersion) && appointment.version === body.expectedVersion, 409, 'Changed by another user. Reload before saving.');
+      requireThat(['booked', 'confirmed'].includes(appointment.status), 409, 'This appointment can no longer be changed.');
+      const day = new Date(start + 10800000).toISOString().slice(0, 10);
+      requireThat(availableDoctorSlots(store, appointment.staff, day, now())
+        .some(slot => Date.parse(slot.start) === start && Date.parse(slot.end) === end),
+      409, 'That time is unavailable. Choose another time.');
+      store.run('UPDATE appointments SET start=?,end=?,version=version+1 WHERE id=?',
+        start, end, appointment.id);
+      store.audit(actor.id, 'desk.appointment.rescheduled', appointment.id);
+      return safeAppointment(store.get('SELECT a.*,u.department AS department_id FROM appointments a JOIN users u ON u.id=a.staff WHERE a.id=?', appointment.id));
+    });
   }
   const appointmentAction = /^\/api\/appointments\/([^/]+)\/(cancel|check-in)$/.exec(path);
   if (appointmentAction && method === 'POST') {

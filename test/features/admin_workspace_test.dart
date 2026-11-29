@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/app/app.dart';
 import 'package:myhealthcare/app/router.dart';
 import 'package:myhealthcare/app/theme/theme.dart';
+import 'package:myhealthcare/core/ui/patient/patient_bottom_navigation.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
 import 'package:myhealthcare/data/repositories/admin_workspace.dart';
 import 'package:myhealthcare/domain/enums.dart';
@@ -57,39 +58,21 @@ void main() {
         await settle(t);
         c.read(routerProvider).go('/admin/dashboard');
         await settle(t);
-        final bar = t.widget<NavigationBar>(find.byType(NavigationBar));
-        expect(bar.destinations, hasLength(5));
-        final labels = AppLocalizations.of(
-          t.element(find.byType(NavigationBar)),
-        )!;
-        expect(
-          t
-              .widgetList<NavigationDestination>(
-                find.descendant(
-                  of: find.byType(NavigationBar),
-                  matching: find.byType(NavigationDestination),
-                ),
-              )
-              .map((d) => d.label),
-          [
-            labels.navDashboard,
-            labels.navUsers,
-            labels.navDepartments,
-            labels.navBilling,
-            labels.profile,
-          ],
-        );
-        for (final (label, route) in [
-          (labels.navUsers, AppRoutes.adminUsers),
-          (labels.navDepartments, AppRoutes.adminDepartments),
-          (labels.navBilling, AppRoutes.adminBilling),
-          (labels.profile, AppRoutes.adminProfile),
-          (labels.navDashboard, AppRoutes.adminDashboard),
-        ]) {
+        final bar = t.widget<PatientBottomNavigation>(find.byType(PatientBottomNavigation));
+        final labels = AppLocalizations.of(t.element(find.byType(PatientBottomNavigation)))!;
+        final destinations = [
+          (labels.navHome, AppRoutes.adminDashboard),
+          (locale == 'ar' ? 'الطلبات' : 'Requests', AppRoutes.adminRequests),
+          (locale == 'ar' ? 'المواعيد' : 'Appointments', AppRoutes.adminAppointments),
+          (labels.paymentsTitle, AppRoutes.adminBilling),
+          (locale == 'ar' ? 'الإعدادات' : 'Settings', AppRoutes.adminProfile),
+        ];
+        expect(bar.destinations.map((d) => d.label), destinations.map((entry) => entry.$1));
+        for (final (label, route) in destinations) {
           await t.tap(
             find
                 .descendant(
-                  of: find.byType(NavigationBar),
+                  of: find.byType(PatientBottomNavigation),
                   matching: find.text(label),
                 )
                 .last,
@@ -113,7 +96,7 @@ void main() {
             c.read(routerProvider).routeInformationProvider.value.uri.path,
             route,
           );
-          expect(find.byType(NavigationBar), findsOneWidget);
+          expect(find.byType(PatientBottomNavigation), findsOneWidget);
         }
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox());

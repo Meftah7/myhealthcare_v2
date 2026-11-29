@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/app/app.dart';
 import 'package:myhealthcare/app/router.dart';
 import 'package:myhealthcare/app/settings/ui_prefs.dart';
+import 'package:myhealthcare/app/theme/window_size.dart';
 import 'package:myhealthcare/core/presentation/app_scaffold.dart';
 import 'package:myhealthcare/features/booking/application/booking_providers.dart';
 import 'package:myhealthcare/l10n/app_localizations.dart';
@@ -88,7 +89,7 @@ void main() {
       expect(find.byType(Drawer), findsNothing);
       await tester.tap(find.byKey(const ValueKey('patient-rail-account')));
       await settle(tester);
-      tester.view.physicalSize = const Size(1100, 420);
+      tester.view.physicalSize = const Size(1100, 600);
       await mount();
       await settle(tester);
       expect(find.byType(Drawer), findsNothing);
@@ -270,13 +271,17 @@ void main() {
                   'home_${size.width.toInt()}_${language}_${theme}_default',
                 );
               }
+              final window = WindowSize.fromSize(
+                width: size.width,
+                shortestSide: size.shortestSide,
+              );
+              final extended =
+                  window.usesPanes || (window.isMedium && level.factor > 1.3);
               expect(
                 find.byType(NavigationRail),
-                size.width >= 600 && size.width < 1024
-                    ? findsOneWidget
-                    : findsNothing,
+                window.isMedium && !extended ? findsOneWidget : findsNothing,
               );
-              if (size.width >= 1024) {
+              if (extended) {
                 expect(find.byType(Drawer), findsNothing);
                 expect(find.byIcon(Icons.menu), findsNothing);
                 expect(
@@ -284,7 +289,7 @@ void main() {
                   findsOneWidget,
                 );
               } else {
-                final menu = size.width < 600
+                final menu = window.isCompact
                     ? find.byType(ShellMenuButton).first
                     : find.byKey(const ValueKey('patient-rail-account'));
                 await tester.tap(menu);

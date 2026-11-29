@@ -1,28 +1,11 @@
-/// A document the patient attaches in the assistant, from picking to
-/// summary — kept apart from sending chat messages.
-///
-///   attach()  validating → reading (on this device) → ready
-///   send()    saving (to Records, on this device) → uploading (the
-///             extracted text, with real byte progress) → summarizing → done
-///
-/// Picking never asks for a summary: only [DocumentAttachment.send] does,
-/// after the patient taps Summarize. The original file stays on the device
-/// (saved in Records); only its extracted text is uploaded to the summary
-/// service. Without that service the summary is made on the device and
-/// labelled so.
-///
-/// Every step re-checks a generation counter, so removing or replacing the
-/// attachment, restarting the conversation or changing account turns late
-/// results into no-ops. Retries reuse the same record key and summary key:
-/// no duplicate record, upload or summary.
+/// Reads attachments locally. Only a fixed generic test topic may reach the
+/// AI gateway. Demo mode retains the original in local Records.
 library;
 
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/data/contracts.dart';
@@ -31,14 +14,14 @@ import '../../../core/failures.dart';
 import '../../../core/result.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/repositories/record_repository.dart';
-import '../../../services/ai/report_ai_client.dart';
 import '../../../services/documents/document_text.dart';
+import '../../../services/documents/scanned_pdf_ocr.dart';
 import '../../auth/application/session.dart';
 import '../../patient/application/patient_data_providers.dart';
 import '../../records/application/records_providers.dart';
-import 'assistant_connection.dart';
 import 'care_navigator.dart';
 import 'report_reader.dart';
+import '../../../app/shared_mode.dart';
 
 enum AttachmentStatus {
   validating,
@@ -52,10 +35,7 @@ enum AttachmentStatus {
   /// Saving the original to Records on this device.
   saving,
 
-  /// Uploading the extracted text to the summary service.
-  uploading,
-
-  /// The summary service (or this device) is writing the summary.
+  /// Creating a local summary, with a separate optional explanation.
   summarizing,
   complete,
   failed,
@@ -63,7 +43,7 @@ enum AttachmentStatus {
 }
 
 /// Why an attachment failed.
-enum AttachmentProblem { document, saveFailed, ai }
+enum AttachmentProblem { document, saveFailed }
 
 class ChatAttachment {
   const ChatAttachment({
@@ -72,14 +52,13 @@ class ChatAttachment {
     required this.sizeBytes,
     required this.status,
     this.format,
-    this.sentBytes,
-    this.totalBytes,
     this.documentProblem,
-    this.aiProblem,
     this.problem,
     this.charCount,
     this.extractionComplete = true,
     this.recordId,
+    this.pageNumber,
+    this.pageCount,
   });
 
   final String id;
@@ -88,13 +67,8 @@ class ChatAttachment {
   final DocumentFormat? format;
   final AttachmentStatus status;
 
-  /// Real upload progress, while [AttachmentStatus.uploading].
-  final int? sentBytes;
-  final int? totalBytes;
-
   final AttachmentProblem? problem;
   final DocumentProblem? documentProblem;
-  final ReportAiFailureKind? aiProblem;
 
   /// Characters read from the document.
   final int? charCount;
@@ -102,20 +76,13 @@ class ChatAttachment {
 
   /// The record holding the original, once saved.
   final String? recordId;
-
-  /// Upload progress 0–1, or null when it cannot be measured.
-  double? get progress =>
-      status == AttachmentStatus.uploading &&
-          totalBytes != null &&
-          totalBytes! > 0
-      ? (sentBytes ?? 0) / totalBytes!
-      : null;
+  final int? pageNumber;
+  final int? pageCount;
 
   bool get busy => switch (status) {
     AttachmentStatus.validating ||
     AttachmentStatus.reading ||
     AttachmentStatus.saving ||
-    AttachmentStatus.uploading ||
     AttachmentStatus.summarizing => true,
     _ => false,
   };
@@ -131,42 +98,40 @@ class ChatAttachment {
   ChatAttachment copyWith({
     AttachmentStatus? status,
     DocumentFormat? format,
-    int? sentBytes,
-    int? totalBytes,
     AttachmentProblem? problem,
     DocumentProblem? documentProblem,
-    ReportAiFailureKind? aiProblem,
     int? charCount,
     bool? extractionComplete,
     String? recordId,
+    int? pageNumber,
+    int? pageCount,
     bool clearProblem = false,
-    bool clearProgress = false,
   }) => ChatAttachment(
     id: id,
     fileName: fileName,
     sizeBytes: sizeBytes,
     format: format ?? this.format,
     status: status ?? this.status,
-    sentBytes: clearProgress ? null : sentBytes ?? this.sentBytes,
-    totalBytes: clearProgress ? null : totalBytes ?? this.totalBytes,
     problem: clearProblem ? null : problem ?? this.problem,
     documentProblem: clearProblem
         ? null
         : documentProblem ?? this.documentProblem,
-    aiProblem: clearProblem ? null : aiProblem ?? this.aiProblem,
     charCount: charCount ?? this.charCount,
     extractionComplete: extractionComplete ?? this.extractionComplete,
     recordId: recordId ?? this.recordId,
+    pageNumber: pageNumber ?? this.pageNumber,
+    pageCount: pageCount ?? this.pageCount,
   );
 }
 
 class DocumentAttachment extends Notifier<ChatAttachment?> {
   int _generation = 0;
-  CancelToken? _cancel;
   Uint8List? _bytes;
   ExtractedDocument? _document;
   IdempotencyKey? _recordKey;
-  String? _summaryKey;
+  String? _ocrRunId;
+  Map<int, String> _scannedText = const {};
+  bool _ocrAvailable = false;
 
   /// For tests: how the document is read.
   @visibleForTesting
@@ -174,7 +139,8 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
     required String fileName,
     required Uint8List bytes,
   })
-  reader = readDocument;
+  reader = ({required fileName, required bytes}) =>
+      readDocument(fileName: fileName, bytes: bytes, allowImageOnly: true);
 
   @override
   ChatAttachment? build() {
@@ -187,10 +153,12 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
 
   void _drop() {
     _generation++;
-    _cancel?.cancel();
-    _cancel = null;
+    if (_ocrRunId case final id?) cancelScannedPdfOcr(id);
+    _ocrRunId = null;
     _bytes = null;
     _document = null;
+    _scannedText = const {};
+    _ocrAvailable = false;
   }
 
   bool _current(int generation, String id) =>
@@ -199,11 +167,10 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
   /// Attaches a picked file and reads it on the device. Replaces any
   /// current attachment (its work is cancelled). Never asks for a summary.
   Future<void> attach(String fileName, Uint8List bytes) async {
-    _drop();
+    remove();
     final generation = _generation;
     final id = const Uuid().v4();
     _recordKey = IdempotencyKey.generate();
-    _summaryKey = 'attach-${id.replaceAll('-', '')}';
     state = ChatAttachment(
       id: id,
       fileName: fileName,
@@ -226,11 +193,34 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
     try {
       final document = await reader(fileName: fileName, bytes: bytes);
       if (!_current(generation, id)) return;
+      if (document.unreadablePages.isNotEmpty) {
+        _ocrRunId = id;
+        try {
+          final pages = await readScannedPdfPages(
+            bytes: bytes,
+            pages: document.unreadablePages,
+            id: id,
+            onProgress: (page, total) {
+              if (!_current(generation, id)) return;
+              state = state!.copyWith(pageNumber: page, pageCount: total);
+            },
+          );
+          if (!_current(generation, id)) return;
+          _scannedText = Map.unmodifiable(pages);
+          _ocrAvailable = true;
+        } on Object {
+          if (!_current(generation, id)) return;
+        } finally {
+          if (_ocrRunId == id) _ocrRunId = null;
+        }
+      }
       _bytes = bytes;
       _document = document;
       state = state!.copyWith(
         status: AttachmentStatus.ready,
-        charCount: document.text.length,
+        charCount:
+            document.text.length +
+            _scannedText.values.fold(0, (count, text) => count + text.length),
         extractionComplete: document.complete,
       );
     } on DocumentReadException catch (e) {
@@ -245,9 +235,15 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
 
   /// Removes the attachment, cancelling anything in flight.
   void remove() {
-    final had = state != null;
+    final attachment = state;
+    if (attachment != null &&
+        attachment.status == AttachmentStatus.summarizing) {
+      ref
+          .read(careNavigatorProvider.notifier)
+          .cancelAttachmentExplanation(attachment.recordId ?? attachment.id);
+    }
     _drop();
-    if (had) state = null;
+    if (attachment != null) state = null;
   }
 
   /// The patient tapped Summarize (or Retry after a summary step failed).
@@ -266,7 +262,10 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
     }
     final generation = _generation;
     final id = current.id;
-    final arabic = Intl.getCurrentLocale().startsWith('ar');
+    if (ref.read(sharedModeProvider) || !ref.read(appModeProvider).isDemo) {
+      await _summarize(current, document, bytes, generation);
+      return;
+    }
 
     // 1. Keep the original in Records (once — a retry reuses the record).
     var recordId = current.recordId;
@@ -274,7 +273,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
       state = current.copyWith(
         status: AttachmentStatus.saving,
         clearProblem: true,
-        clearProgress: true,
       );
       final title = current.fileName
           .replaceAll(RegExp(r'\.(pdf|docx?|txt)$', caseSensitive: false), '')
@@ -327,103 +325,46 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
       return;
     }
 
-    // 2. Summarize: the live service when it is available, else this device.
-    final navigator = ref.read(careNavigatorProvider.notifier);
-    final readiness = await ref
-        .read(assistantConnectionProvider.notifier)
-        .current();
-    if (!_current(generation, id)) return;
-    if (readiness != GatewayReadiness.available) {
-      state = state!.copyWith(
-        status: AttachmentStatus.summarizing,
-        clearProblem: true,
-        clearProgress: true,
-      );
-      final summary = summarizeDocumentOnDevice(
-        document.text,
-        title: record.title,
-      );
-      navigator.showDocumentSummary(
-        record: record,
-        fileName: current.fileName,
-        overview: summary.overview,
-        points: summary.points,
-        live: false,
-        partial: !document.complete,
-        reason: readiness,
-      );
-      _finish(generation, id);
-      return;
-    }
+    await _summarize(
+      current,
+      document,
+      bytes,
+      generation,
+      recordId: record.id,
+      title: record.title,
+    );
+  }
 
-    final cancel = CancelToken();
-    _cancel = cancel;
-    final payload = document.text.length > ReportAiLimits.maxSummaryChars
-        ? document.text.substring(0, ReportAiLimits.maxSummaryChars)
-        : document.text;
+  Future<void> _summarize(
+    ChatAttachment attachment,
+    ExtractedDocument document,
+    Uint8List bytes,
+    int generation, {
+    String? recordId,
+    String? title,
+  }) async {
+    if (!_current(generation, attachment.id)) return;
     state = state!.copyWith(
-      status: AttachmentStatus.uploading,
-      clearProgress: true,
+      status: AttachmentStatus.summarizing,
       clearProblem: true,
     );
-    try {
-      final summary = await ref
-          .read(reportAiClientProvider)
-          .summarizeDocument(
-            text: payload,
-            fileName: current.fileName,
-            arabic: arabic,
-            sourceChars: document.text.length,
-            extractionComplete: document.complete,
-            idempotencyKey: _summaryKey!,
-            cancelToken: cancel,
-            onSendProgress: (sent, total) {
-              if (!_current(generation, id)) return;
-              final done = total > 0 && sent >= total;
-              state = state!.copyWith(
-                // All bytes sent: the service is now writing the summary.
-                status: done
-                    ? AttachmentStatus.summarizing
-                    : AttachmentStatus.uploading,
-                sentBytes: sent,
-                totalBytes: total > 0 ? total : null,
-              );
-            },
-          );
-      if (!_current(generation, id)) return;
-      if (!summary.readable) {
-        state = state!.copyWith(
-          status: AttachmentStatus.failed,
-          problem: AttachmentProblem.document,
-          documentProblem: DocumentProblem.noText,
+    await ref
+        .read(careNavigatorProvider.notifier)
+        .showLocalAttachment(
+          id: recordId ?? attachment.id,
+          title: title ?? attachment.fileName,
+          text: document.text,
+          partial: !document.complete,
+          stored: recordId != null,
+          originalPdf: document.format == DocumentFormat.pdf ? bytes : null,
+          unreadablePages: [
+            for (final page in document.unreadablePages)
+              if (!_scannedText.containsKey(page)) page,
+          ],
+          scannedText: _scannedText,
+          ocrAvailable: _ocrAvailable,
         );
-        return;
-      }
-      navigator.showDocumentSummary(
-        record: record,
-        fileName: current.fileName,
-        overview: summary.overview,
-        points: summary.points,
-        quotes: summary.quotes,
-        live: true,
-        partial: !summary.coverage.complete || !document.complete,
-      );
-      _finish(generation, id);
-    } on ReportAiException catch (e) {
-      if (!_current(generation, id)) return;
-      if (e.kind == ReportAiFailureKind.cancelled) return;
-      ref.read(assistantConnectionProvider.notifier).reportFailure(e.kind);
-      // The prepared document and saved record are kept: Retry does not
-      // need the file again.
-      state = state!.copyWith(
-        status: AttachmentStatus.failed,
-        problem: AttachmentProblem.ai,
-        aiProblem: e.kind,
-        clearProgress: true,
-      );
-    } finally {
-      if (identical(_cancel, cancel)) _cancel = null;
-    }
+    _finish(generation, attachment.id);
   }
 
   void _finish(int generation, String id) {

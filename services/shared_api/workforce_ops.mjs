@@ -43,15 +43,19 @@ export function workforceOps({store,now,path,method,url,body,actor}) {
       return {...document,snapshot:undefined,file_id:undefined,sha256:undefined,reference_hash:undefined,reference};
     }
     if(resource==='conversations')return {rows:store.all(`SELECT c.id,u.id AS peer_id,u.name AS peer_name,u.job AS peer_role,
-      (SELECT body FROM staff_messages WHERE conversation=c.id ORDER BY sent_at DESC,id DESC LIMIT 1) AS latest_message,
-      (SELECT MAX(sent_at) FROM staff_messages WHERE conversation=c.id) AS latest_at,
-      (SELECT COUNT(*) FROM staff_messages m WHERE m.conversation=c.id AND m.sender!=? AND m.sent_at>COALESCE(mine.last_read_at,0)) AS unread
+      latest.body AS latest_message,latest.sent_at AS latest_at,latest.sent_at AS latest_at_ms,latest.sender AS latest_sender_id,
+      latest.rowid AS latest_order,
+      (SELECT COUNT(*) FROM staff_messages m WHERE m.conversation=c.id AND m.sender!=?
+        AND COALESCE(m.rowid > cursor.rowid,m.sent_at > COALESCE(mine.last_read_at,0))) AS unread
       FROM staff_conversations c JOIN staff_conversation_members mine ON mine.conversation=c.id AND mine.user=?
       JOIN staff_conversation_members peer ON peer.conversation=c.id AND peer.user!=? JOIN users u ON u.id=peer.user
-      ORDER BY latest_at DESC,c.id`,actor.id,actor.id,actor.id).map(dates)};
+      JOIN staff_messages latest ON latest.rowid=(SELECT MAX(rowid) FROM staff_messages WHERE conversation=c.id)
+      LEFT JOIN staff_messages cursor ON cursor.id=mine.last_read_message_id
+      ORDER BY latest_at DESC,latest_order DESC`,actor.id,actor.id,actor.id).map(dates)};
     if(resource==='thread'){
       const conversation=text(url.searchParams.get('id'),128);member(conversation);
-      return {rows:store.all('SELECT m.id,m.conversation AS conversation_id,m.sender AS sender_id,m.body,m.sent_at,u.name AS sender_name FROM staff_messages m JOIN users u ON u.id=m.sender WHERE conversation=? ORDER BY sent_at,m.id',conversation).map(dates)};
+      const peer=store.get('SELECT u.name FROM staff_conversation_members m JOIN users u ON u.id=m.user WHERE m.conversation=? AND m.user!=?',conversation,actor.id);
+      return {peer_name:peer?.name,rows:store.all('SELECT m.id,m.conversation AS conversation_id,m.sender AS sender_id,m.body,m.sent_at,u.name AS sender_name FROM staff_messages m JOIN users u ON u.id=m.sender WHERE conversation=? ORDER BY m.rowid',conversation).map(dates)};
     }
     if(resource==='clarifications'){
       requireThat(['doctor','dentist','pharmacist'].includes(actor.job),403,'Medication review access required.');
@@ -124,7 +128,7 @@ export function workforceOps({store,now,path,method,url,body,actor}) {
     fields(body,['peerId']);const peer=text(body.peerId,128), recipient=store.get("SELECT * FROM users WHERE id=? AND role='staff' AND active=1",peer);
     requireThat(peer!==actor.id&&recipient&&known.includes(recipient.job),403,'Choose another active staff recipient.');
     return store.transaction(()=>{
-      const pair=[actor.id,peer].sort().join('|'),prior=store.get('SELECT id FROM staff_conversations WHERE pair_key=?',pair);if(prior)return prior;
+      const pair=[actor.id,peer].sort().join('|'),prior=store.get('SELECT id FROM staff_conversations WHERE pair_key=?',pair);if(prior)return {id:prior.id};
       const conversation=id();store.run('INSERT INTO staff_conversations(id,pair_key,created_by,created_at) VALUES(?,?,?,?)',conversation,pair,actor.id,now());
       for(const user of [actor.id,peer])store.run('INSERT INTO staff_conversation_members(conversation,user) VALUES(?,?)',conversation,user);
       store.audit(actor.id,'staff.conversation.created',conversation);return {id:conversation};
@@ -140,8 +144,15 @@ export function workforceOps({store,now,path,method,url,body,actor}) {
     }));
   }
   if(resource==='read'&&method==='POST'){
-    fields(body,['conversationId']);const conversation=text(body.conversationId,128);member(conversation);
-    store.run('UPDATE staff_conversation_members SET last_read_at=MAX(COALESCE(last_read_at,0),?) WHERE conversation=? AND user=?',now(),conversation,actor.id);return {ok:true};
+    fields(body,['conversationId','messageId']);const conversation=text(body.conversationId,128);member(conversation);
+    const messageId=body.messageId==null?null:text(body.messageId,128);
+    store.run(`UPDATE staff_conversation_members SET last_read_message_id=seen.id,last_read_at=seen.sent_at
+      FROM staff_messages seen
+      WHERE staff_conversation_members.conversation=? AND user=? AND seen.conversation=?
+        AND seen.rowid=(SELECT MAX(rowid) FROM staff_messages WHERE conversation=? AND (? IS NULL OR id=?))
+        AND seen.rowid > COALESCE((SELECT rowid FROM staff_messages WHERE id=last_read_message_id),0)`,
+      conversation,actor.id,conversation,conversation,messageId,messageId);
+    return {ok:true};
   }
   if(resource==='intake-assignments'&&method==='POST'){
     fields(body,['appointmentId','nurseId']);const a=store.get('SELECT * FROM appointments WHERE id=?',text(body.appointmentId,128)),n=store.get("SELECT * FROM users WHERE id=? AND role='staff' AND job='nurse' AND active=1",text(body.nurseId,128));

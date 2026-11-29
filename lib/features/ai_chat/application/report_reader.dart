@@ -148,6 +148,19 @@ final _injection = RegExp(
   caseSensitive: false,
 );
 
+final _excerptDigits = RegExp(r'\d|[٠-٩۰-۹]');
+
+Iterable<String> readableReportExcerpts(String text) => _lines(text)
+    .where(
+      (line) =>
+          line.length >= 12 &&
+          !_typeLine.hasMatch(line) &&
+          !_injection.hasMatch(line) &&
+          !_excerptDigits.hasMatch(line),
+    )
+    .take(2)
+    .map((line) => _clip(line, 200));
+
 /// A short overview and the main points of [text], made on the device from
 /// the document's own lines: its kind and date, results exactly as written
 /// with the document's own High/Low labels, the conclusion it states — or,

@@ -22,6 +22,7 @@ abstract class SickLeaveCertificate with _$SickLeaveCertificate {
     String? notes,
     @Default(SickLeaveStatus.approved) SickLeaveStatus status,
     DateTime? reviewedAt,
+    String? reviewedByAdminId,
 
     /// Why an administrator rejected it.
     String? decisionNote,

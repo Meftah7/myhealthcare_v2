@@ -70,18 +70,18 @@ void main() {
     final container = await _signInAdmin(tester);
     addTearDown(container.dispose);
 
-    expect(find.widgetWithText(AppBar, 'Clinic overview'), findsOneWidget);
-    expect(find.text('Total Patients'), findsOneWidget);
-    expect(find.text('Upcoming Appointments'), findsOneWidget);
+    expect(find.text('Clinic overview'), findsOneWidget);
+    expect(find.text('Total patients'), findsOneWidget);
+    expect(find.text('Upcoming appointments'), findsOneWidget);
     expect(find.text('SYSTEM HEALTH'), findsNothing);
 
     // The five nav tabs.
     for (final tab in const [
-      'Dashboard',
-      'Users',
-      'Departments',
-      'Billing',
-      'Profile',
+      'Home',
+      'Requests',
+      'Appointments',
+      'Payments',
+      'Settings',
     ]) {
       expect(find.text(tab), findsWidgets);
     }
@@ -102,7 +102,7 @@ void main() {
 
     container.read(routerProvider).go(AppRoutes.adminProfile);
     await _settle(tester);
-    expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
     for (final row in const [
       'Account',
       'Audit log',
@@ -110,7 +110,6 @@ void main() {
       'Historical demand',
       'AI settings',
       'AI activity',
-      'Preferences',
     ]) {
       expect(find.widgetWithText(ListTile, row), findsOneWidget);
     }
@@ -122,7 +121,7 @@ void main() {
     expect(find.byType(BackButton), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await _settle(tester);
-    expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
 
     await _teardown(tester);
   });

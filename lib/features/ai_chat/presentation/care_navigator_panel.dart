@@ -5,6 +5,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,9 +21,18 @@ import '../../auth/application/session.dart';
 import '../application/assistant_actions.dart';
 import '../application/assistant_connection.dart';
 import '../application/care_navigator.dart';
+import '../../patient/presentation/document_download_button.dart';
 import '../application/document_attachment.dart';
 import 'assistant_document_picker.dart';
 import 'care_navigator_mascot.dart';
+
+final assistantDocumentPickerProvider =
+    Provider<
+      Future<
+        ({String name, int? size, Future<Uint8List> Function() readBytes})?
+      >
+      Function()
+    >((ref) => pickAssistantDocument);
 
 /// Opens the file picker (PDF, Word, text) and attaches the chosen file in
 /// the assistant, opening the panel. Never asks for a summary: the patient
@@ -39,7 +49,7 @@ Future<void> pickDocumentForAssistant(WidgetRef ref) async {
   if (userId == null) return;
   final ui = _Ui.of(context);
   try {
-    final file = await pickAssistantDocument();
+    final file = await ref.read(assistantDocumentPickerProvider)();
     if (file == null || !samePatient()) return;
     if (DocumentFormat.forFileName(file.name) == null) {
       showError(ui.document(DocumentProblem.unsupportedType));
@@ -111,10 +121,18 @@ class _Ui {
   String status(ChatAttachment a, {required bool live}) => switch (a.status) {
     AttachmentStatus.validating =>
       ar ? 'جارٍ التحقق من الملف…' : 'Checking the file…',
+    AttachmentStatus.reading when a.pageNumber != null =>
+      ar
+          ? 'جارٍ قراءة الصفحة ${a.pageNumber} من ${a.pageCount} على هذا الجهاز…'
+          : 'Reading page ${a.pageNumber} of ${a.pageCount} on this device…',
     AttachmentStatus.reading =>
       ar
           ? 'جارٍ قراءة النص على هذا الجهاز…'
           : 'Reading the text on this device…',
+    AttachmentStatus.ready when a.charCount == 0 =>
+      ar
+          ? 'لم تتم قراءة نص. افتح تفاصيل القراءة.'
+          : 'No text found. Open reading details.',
     AttachmentStatus.ready =>
       ar
           ? 'جاهز · ${a.charCount} حرف — اضغط «لخّص» عندما تريد'
@@ -124,16 +142,6 @@ class _Ui {
       ar
           ? 'جارٍ الحفظ في سجلاتك على هذا الجهاز…'
           : 'Saving to your Records on this device…',
-    AttachmentStatus.uploading =>
-      a.progress == null
-          ? (ar
-                ? 'جارٍ رفع النص إلى خدمة التلخيص…'
-                : 'Uploading the text to the summary service…')
-          : (ar
-                ? 'جارٍ رفع النص إلى خدمة التلخيص · '
-                      '${(a.progress! * 100).round()}٪'
-                : 'Uploading the text to the summary service · '
-                      '${(a.progress! * 100).round()}%'),
     AttachmentStatus.summarizing =>
       live
           ? (ar ? 'جارٍ إعداد الملخص…' : 'Writing the summary…')
@@ -151,9 +159,6 @@ class _Ui {
         return ar
             ? 'تعذّر الحفظ في سجلاتك. اضغط «إعادة المحاولة».'
             : "Couldn't save to your Records. Tap Retry.";
-      case AttachmentProblem.ai:
-        return '${reportAiFailureMessage(a.aiProblem ?? ReportAiFailureKind.provider)}'
-            '${ar ? ' الملف ما زال جاهزًا.' : ' The file is still ready.'}';
       case AttachmentProblem.document || null:
         return document(a.documentProblem ?? DocumentProblem.malformed);
     }
@@ -188,10 +193,8 @@ class _Ui {
           : 'This file is damaged or cannot be read.',
     DocumentProblem.noText =>
       ar
-          ? 'لا يحتوي الملف على نص قابل للقراءة (ربما صورة ممسوحة). أرفق ملف '
-                'PDF قابلًا للبحث.'
-          : 'No readable text — it may be a scanned image. Attach a '
-                'searchable PDF instead.',
+          ? 'لا يوجد نص قابل للقراءة. قراءة الصور محليًا غير متاحة في هذا الإصدار. أرفق ملف PDF قابلًا للبحث.'
+          : 'No readable text. On-device OCR is unavailable in this build. Attach a searchable PDF.',
     DocumentProblem.unsupportedEncoding =>
       ar
           ? 'ترميز الملف النصي غير مدعوم. احفظه بترميز UTF-8.'
@@ -411,7 +414,7 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
           ),
 
           // The document being discussed, with its original one tap away.
-          if (chat.report case final report?)
+          if (chat.reportContext case final report?)
             Container(
               width: double.infinity,
               color: palette.softAccent,
@@ -437,14 +440,29 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
                       ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: () {
-                      ref.read(careNavigatorViewProvider.notifier).state =
-                          CareNavView.fab;
-                      context.go(AppRoutes.patientRecord(report.id));
-                    },
-                    child: Text(t.paViewOriginal),
-                  ),
+                  if (report.originalPdf != null || report.stored)
+                    TextButton(
+                      onPressed: () {
+                        if (report.originalPdf case final bytes?) {
+                          unawaited(
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DocumentPreviewScreen(
+                                  bytes: bytes,
+                                  filename: 'original-report.pdf',
+                                  title: report.title,
+                                ),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        ref.read(careNavigatorViewProvider.notifier).state =
+                            CareNavView.fab;
+                        context.go(AppRoutes.patientRecord(report.id));
+                      },
+                      child: Text(t.paViewOriginal),
+                    ),
                   IconButton(
                     key: const ValueKey('leave-report'),
                     tooltip: t.paLeaveReport,
@@ -464,15 +482,23 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
               itemCount: chat.messages.length + (chat.sending ? 1 : 0),
               itemBuilder: (context, i) {
                 if (i == chat.messages.length) return const _TypingDots();
+                final message = chat.messages[i];
                 return _Bubble(
-                  message: chat.messages[i],
+                  message: message,
                   user: user,
                   ui: ui,
                   onAction: (a) => unawaited(_runAction(a)),
                   onRetry: chat.sending
                       ? null
                       : (q) => unawaited(
-                          ref.read(careNavigatorProvider.notifier).retry(q),
+                          ref
+                              .read(careNavigatorProvider.notifier)
+                              .retry(
+                                q,
+                                topic: message.retryTopic,
+                                document: message.retryDocument,
+                                arabic: message.arabic,
+                              ),
                         ),
                   onEdit: _edit,
                 );
@@ -538,8 +564,7 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
   }
 }
 
-/// The attached document: name, size, type, the current step, real upload
-/// progress, and Summarize / Retry / Remove.
+/// The attached document, local reading progress and available actions.
 class _AttachmentCard extends ConsumerWidget {
   const _AttachmentCard({
     required this.attachment,
@@ -621,10 +646,7 @@ class _AttachmentCard extends ConsumerWidget {
           if (a.busy) ...[
             const SizedBox(height: Space.xs),
             // A percentage only for the real upload; otherwise indeterminate.
-            LinearProgressIndicator(
-              key: const ValueKey('attachment-progress'),
-              value: a.progress,
-            ),
+            LinearProgressIndicator(key: const ValueKey('attachment-progress')),
           ],
           if (a.canSummarize) ...[
             const SizedBox(height: Space.xs),
@@ -689,12 +711,11 @@ class _Bubble extends StatelessWidget {
                   ? null
                   : (Icons.memory_outlined, ui.onDeviceGuide),
             ChatKind.summary => (Icons.memory_outlined, t.paSourceOnDevice),
-            ChatKind.live =>
-              message.supported == false
-                  ? (Icons.help_outline, t.paSourceNotInReport)
-                  : aboutDocument || message.text.contains('\n•')
-                  ? (Icons.auto_awesome_outlined, t.paSourceLiveDraft)
-                  : (Icons.auto_awesome_outlined, ui.liveChat),
+            ChatKind.live => (Icons.auto_awesome_outlined, 'DeepSeek'),
+            ChatKind.cached => (
+              Icons.history_outlined,
+              message.arabic ? 'شرح عام محفوظ' : 'Saved general explanation',
+            ),
             ChatKind.unavailable => (
               Icons.cloud_off_outlined,
               t.paSourceUnavailable,
@@ -781,6 +802,35 @@ class _Bubble extends StatelessWidget {
                 ),
               ),
             ],
+            if (message.processing case final details?)
+              TextButton(
+                onPressed: () => unawaited(
+                  showDialog<void>(
+                    context: context,
+                    builder: (dialog) => AlertDialog(
+                      title: Text(
+                        message.arabic
+                            ? 'كيف أُعدت هذه الإجابة؟'
+                            : 'How this answer was made',
+                      ),
+                      content: Text(details),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialog),
+                          child: Text(
+                            MaterialLocalizations.of(dialog).closeButtonLabel,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                child: Text(
+                  message.arabic
+                      ? 'كيف أُعدت هذه الإجابة؟'
+                      : 'How this answer was made',
+                ),
+              ),
             if (message.kind == ChatKind.live && aboutDocument) ...[
               const SizedBox(height: Space.xs),
               Text(t.paLiveDraftDisclaimer, style: small),
@@ -798,6 +848,12 @@ class _Bubble extends StatelessWidget {
                       icon: Icon(switch (a) {
                         AssistantAction.openAppointments =>
                           Icons.calendar_month_outlined,
+                        AssistantAction.openAppointmentHistory =>
+                          Icons.calendar_month_outlined,
+                        AssistantAction.openPayments =>
+                          Icons.receipt_long_outlined,
+                        AssistantAction.openNutrition =>
+                          Icons.restaurant_outlined,
                         AssistantAction.bookAppointment =>
                           Icons.event_available_outlined,
                         AssistantAction.openRecords => Icons.folder_outlined,

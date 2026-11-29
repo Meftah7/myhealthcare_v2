@@ -81,6 +81,7 @@ final workspaceChangesProvider = StreamProvider<int>((ref) {
     'staff_shifts',
     'staff_messages',
     'staff_conversations',
+    'staff_conversation_members',
     'medication_clarifications',
     'vitals',
   };

@@ -845,6 +845,13 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     final String? bookedBy;
     try {
       bookedBy = await _authorizeBooking(r.patientId);
+      if (r.referralRequestId case final referralId?) {
+        await _access.require(
+          Permission.decideReferrals,
+          entityType: 'referral_request',
+          entityId: referralId,
+        );
+      }
     } on Failure catch (f) {
       return Err(f);
     }
@@ -934,6 +941,21 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
         // Every appointment gets a room. If the request didn't name a
         // department, fall back to the doctor's own.
         final departmentId = r.departmentId ?? await _departmentOf(r.staffId);
+        if (r.referralRequestId case final referralId?) {
+          final referral = await (_db.select(
+            _db.referralRequests,
+          )..where((row) => row.id.equals(referralId))).getSingleOrNull();
+          if (referral == null ||
+              referral.patientId != r.patientId ||
+              referral.receivingDepartmentId != departmentId ||
+              await _departmentOf(r.staffId) != departmentId ||
+              referral.status != ReferralRequestStatus.accepted ||
+              referral.linkedAppointmentId != null) {
+            throw const ConflictFailure(
+              'This referral is unavailable for booking.',
+            );
+          }
+        }
         final roomNumber = departmentId == null
             ? null
             : await _assignRoomNumber(departmentId, r.staffId);
@@ -957,6 +979,17 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
                 bookedByAccountId: Value(bookedBy),
               ),
             );
+        if (r.referralRequestId case final referralId?) {
+          await (_db.update(
+            _db.referralRequests,
+          )..where((row) => row.id.equals(referralId))).write(
+            ReferralRequestsCompanion(
+              linkedAppointmentId: Value(id),
+              ownerStaffId: Value(r.staffId),
+              status: const Value(ReferralRequestStatus.arranged),
+            ),
+          );
+        }
 
         await _idempotency.remember(
           r.idempotencyKey,
@@ -1045,10 +1078,10 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     }
     final actor = await _access.principal();
     if (actor != null &&
-        actor.isStaff &&
-        actor.can(Permission.bookForPatients)) {
+        (actor.isAdmin && actor.can(Permission.manageClinicSchedules) ||
+            actor.isStaff && actor.can(Permission.bookForPatients))) {
       await _access.audit(
-        'desk.appointment.$action',
+        '${actor.isAdmin ? 'admin' : 'desk'}.appointment.$action',
         entityType: 'appointment',
         entityId: id,
         subjectPatientId: row.patientId,

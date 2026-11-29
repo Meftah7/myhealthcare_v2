@@ -1,27 +1,23 @@
-// Attaching a document in the assistant: picking reads it on the device but
-// never asks for a summary; Summarize is the only way to one; upload progress
-// follows real (fake-Dio) events; each format is read for real; bad files
-// fail with a reason; retries and double taps never duplicate a record,
-// upload or summary; removing, replacing, restarting, signing out or
-// switching account turns late results into no-ops. SYNTHETIC documents;
-// the AI service is a fake client (mocked contract).
+// Synthetic document fixtures exercise local reading and the generic guide.
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:myhealthcare/app/app.dart';
-import 'package:myhealthcare/app/router.dart';
 import 'package:myhealthcare/app/settings/ui_prefs.dart';
+import 'package:myhealthcare/app/theme/theme.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
 import 'package:myhealthcare/features/ai_chat/application/care_navigator.dart';
 import 'package:myhealthcare/features/ai_chat/application/document_attachment.dart';
+import 'package:myhealthcare/features/ai_chat/presentation/care_navigator_panel.dart';
 import 'package:myhealthcare/features/auth/application/session.dart';
+import 'package:myhealthcare/l10n/app_localizations.dart';
 import 'package:myhealthcare/services/ai/report_ai_client.dart';
 import 'package:myhealthcare/services/documents/document_text.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -31,10 +27,14 @@ import '../support/sessions.dart';
 
 late AppDatabase _db;
 
-Future<ProviderContainer> _patient({ReportAiClient? client}) async {
+Future<ProviderContainer> _patient({
+  ReportAiClient? client,
+  List<Override> overrides = const [],
+}) async {
   final (c, db) = await seededContainer(
     overrides: [
       if (client != null) reportAiClientProvider.overrideWithValue(client),
+      ...overrides,
     ],
   );
   _db = db;
@@ -68,7 +68,7 @@ extension<T> on T {
 }
 
 const _txt =
-    'SYNTHETIC TEST REPORT\nHbA1c 7.9 % H (4.0-5.6)\n'
+    'SYNTHETIC TEST REPORT\nHbA1c 7.9 % 4.0-5.6 High\n'
     'Comment: HbA1c above the reference range.';
 
 Uint8List get _txtBytes => Uint8List.fromList(utf8.encode(_txt));
@@ -116,16 +116,11 @@ void main() {
   });
 
   test(
-    'Summarize: saved locally, uploaded with real progress, summarized',
+    'Summarize saves and reads locally with a separate generic explanation',
     () async {
-      final fake = FakeReportAiClient()
-        ..progress = const [(0, 2000), (500, 2000), (1500, 2000), (2000, 2000)];
+      final fake = FakeReportAiClient();
       final c = await _patient(client: fake);
-      final progress = <double?>[];
       final seen = _track(c);
-      c.listen<ChatAttachment?>(documentAttachmentProvider, (_, n) {
-        if (n?.status == AttachmentStatus.uploading) progress.add(n!.progress);
-      });
       final before = await _uploads();
       final attachment = c.read(documentAttachmentProvider.notifier);
       await attachment.attach('panel.txt', _txtBytes);
@@ -137,22 +132,20 @@ void main() {
         containsAllInOrder([
           AttachmentStatus.ready,
           AttachmentStatus.saving,
-          AttachmentStatus.uploading,
           AttachmentStatus.summarizing,
         ]),
       );
-      // Progress is what the upload reported — no invented steps.
-      expect(progress, containsAllInOrder([0.0, 0.25, 0.75]));
-      expect(fake.summaries.single.text, _txt);
+      expect(fake.summaries, isEmpty);
+      expect(fake.topics.single.topic, CareGuideTopic.hba1c);
       expect(await _uploads(), before + 1);
       // The card is done; the summary is in the conversation.
       expect(c.read(documentAttachmentProvider), isNull);
       final messages = c.read(careNavigatorProvider).messages;
-      expect(messages[messages.length - 2].text, '📎 panel.txt');
+      expect(messages.any((message) => message.isDocument), isTrue);
       expect(messages.last.kind, ChatKind.live);
       expect(
-        messages.last.text,
-        contains('• The document labels HbA1c 7.9 % as High.'),
+        messages.firstWhere((m) => m.kind == ChatKind.summary).text,
+        contains('7.9 %'),
       );
       expect(c.read(careNavigatorProvider).report, isNotNull);
     },
@@ -174,30 +167,39 @@ void main() {
     }
   });
 
-  test('a PDF from outside the app reaches the summary service', () async {
-    final fake = FakeReportAiClient();
-    final c = await _patient(client: fake);
-    final attachment = c.read(documentAttachmentProvider.notifier);
-    final pdf = await _pdf([
-      'Library opening hours',
-      'The reading room opens at 9 a.m. on Tuesdays.',
-    ]);
+  test(
+    'a PDF without an approved concept is read entirely on device',
+    () async {
+      final fake = FakeReportAiClient();
+      final c = await _patient(client: fake);
+      final attachment = c.read(documentAttachmentProvider.notifier);
+      final pdf = await _pdf([
+        'Library opening hours',
+        'Visitors return their books at reception.',
+      ]);
 
-    await attachment.attach(
-      'library-announcement.PDF',
-      Uint8List.fromList([0xef, 0xbb, 0xbf, ...pdf]),
-    );
-    expect(c.read(documentAttachmentProvider)!.canSummarize, isTrue);
-    expect(fake.summaries, isEmpty);
-    await attachment.send();
+      await attachment.attach(
+        'library-announcement.PDF',
+        Uint8List.fromList([0xef, 0xbb, 0xbf, ...pdf]),
+      );
+      expect(c.read(documentAttachmentProvider)!.canSummarize, isTrue);
+      expect(fake.summaries, isEmpty);
+      await attachment.send();
 
-    expect(
-      fake.summaries.single.text,
-      contains('The reading room opens at 9 a.m. on Tuesdays.'),
-    );
-    expect(c.read(documentAttachmentProvider), isNull);
-    expect(c.read(careNavigatorProvider).report, isNotNull);
-  });
+      expect(fake.summaries, isEmpty);
+      expect(fake.topics, isEmpty);
+      expect(
+        c.read(careNavigatorProvider).messages.last.kind,
+        ChatKind.summary,
+      );
+      expect(
+        c.read(careNavigatorProvider).messages.last.text,
+        contains('Visitors return their books at reception.'),
+      );
+      expect(c.read(documentAttachmentProvider), isNull);
+      expect(c.read(careNavigatorProvider).report, isNotNull);
+    },
+  );
 
   test('bad files fail with a reason and cannot be summarized', () async {
     final fake = FakeReportAiClient();
@@ -242,7 +244,7 @@ void main() {
   });
 
   test(
-    'a failed summary keeps the file; Retry reuses the record and key',
+    'a failed generic explanation can be retried without saving again',
     () async {
       final fake = FakeReportAiClient()
         ..failNext = const ReportAiException(ReportAiFailureKind.timeout);
@@ -252,24 +254,19 @@ void main() {
       await attachment.attach('panel.txt', _txtBytes);
       await attachment.send();
       await _settle();
-      final failed = c.read(documentAttachmentProvider)!;
-      expect(failed.status, AttachmentStatus.failed);
-      expect(failed.aiProblem, ReportAiFailureKind.timeout);
-      expect(
-        failed.canSummarize,
-        isTrue,
-        reason: 'retry without picking again',
-      );
-      expect(failed.recordId, isNotNull);
-
-      await attachment.send();
+      final failed = c.read(careNavigatorProvider).messages.last;
+      expect(failed.kind, ChatKind.error);
+      expect(failed.retryTopic, CareGuideTopic.hba1c);
+      await c
+          .read(careNavigatorProvider.notifier)
+          .retry(
+            failed.retryQuestion!,
+            topic: failed.retryTopic,
+            document: true,
+          );
       await _settle();
-      expect(fake.summaries, hasLength(2));
-      expect(
-        fake.summaries[0].key,
-        fake.summaries[1].key,
-        reason: 'same summary key',
-      );
+      expect(fake.topics, hasLength(2));
+      expect(fake.summaries, isEmpty);
       expect(await _uploads(), before + 1, reason: 'one record, not two');
       expect(c.read(documentAttachmentProvider), isNull);
     },
@@ -286,11 +283,12 @@ void main() {
     await _settle();
     fake.hold!.complete();
     await _settle();
-    expect(fake.summaries, hasLength(1));
+    expect(fake.topics, hasLength(1));
+    expect(fake.summaries, isEmpty);
     expect(await _uploads(), before + 1);
   });
 
-  test('removing during the upload discards the late summary', () async {
+  test('removing during the generic request discards the late reply', () async {
     final fake = FakeReportAiClient()..hold = Completer();
     final c = await _patient(client: fake);
     final attachment = c.read(documentAttachmentProvider.notifier);
@@ -383,21 +381,16 @@ void main() {
       await attachment.attach('panel.txt', _txtBytes);
       await attachment.send();
       await _settle();
-      final last = c.read(careNavigatorProvider).messages.last;
-      expect(last.kind, ChatKind.summary);
-      expect(last.text, startsWith(basicSummaryLabel));
-      expect(
-        last.text,
-        contains(
-          'HbA1c 7.9 % H (4.0-5.6) — the document labels this result as High',
-        ),
-      );
-      expect(last.note, contains('not set up'));
+      final replies = c.read(careNavigatorProvider).messages;
+      final summary = replies.firstWhere((m) => m.kind == ChatKind.summary);
+      expect(summary.text, contains('7.9 %'));
+      expect(summary.processing, contains('locally'));
+      expect(replies.last.kind, ChatKind.unavailable);
     },
   );
 
   test(
-    'a partial summary says so; long text is sent with its true length',
+    'a partial summary explains its limits without sending long text',
     () async {
       final fake = FakeReportAiClient()
         ..summary = const DocumentSummary(
@@ -420,10 +413,8 @@ void main() {
       expect(c.read(documentAttachmentProvider)!.extractionComplete, isFalse);
       await attachment.send();
       await _settle();
-      final sent = fake.summaries.single;
-      expect(sent.text.length, ReportAiLimits.maxSummaryChars);
-      expect(sent.sourceChars, maxDocumentChars);
-      expect(sent.complete, isFalse);
+      expect(fake.summaries, isEmpty);
+      expect(fake.topics, isEmpty);
       expect(
         c.read(careNavigatorProvider).messages.last.note,
         contains('only part'),
@@ -444,22 +435,81 @@ void main() {
             const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
             (call) async => null,
           );
-      final fake = FakeReportAiClient()..hold = Completer();
-      final c = await _patient(client: fake);
-      await c.read(localeProvider.notifier).set(Locale(locale));
+      final requests = <({String path, Object? body})>[];
+      final client = GatewayReportAiClient(
+        origin: 'https://example.invalid',
+        token: 'synthetic-test-token',
+        allowLegacyText: false,
+        dio: Dio()
+          ..interceptors.add(
+            InterceptorsWrapper(
+              onRequest: (request, handler) async {
+                if (request.path == '/v1/health') {
+                  handler.resolve(
+                    Response(
+                      requestOptions: request,
+                      statusCode: 200,
+                      data: {'ready': true, 'careGuide': true},
+                    ),
+                  );
+                  return;
+                }
+                requests.add((path: request.path, body: request.data));
+                handler.resolve(
+                  Response(
+                    requestOptions: request,
+                    statusCode: 200,
+                    data: {
+                      'answer': 'General explanation',
+                      'source': 'deepseek',
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+      );
+      final c = (await tester.runAsync(() async {
+        final bytes = await _pdf([
+          'Synthetic patient Alex TEST-CPR-998877',
+          'HbA1c 7.9 % High',
+        ]);
+        final container = await _patient(
+          client: client,
+          overrides: [
+            assistantDocumentPickerProvider.overrideWithValue(
+              () async => (
+                name: 'synthetic-report.pdf',
+                size: bytes.length,
+                readBytes: () async => bytes,
+              ),
+            ),
+          ],
+        );
+        await container.read(localeProvider.notifier).set(Locale(locale));
+        return container;
+      }))!;
+      var disposed = false;
+      addTearDown(() {
+        if (!disposed) c.dispose();
+      });
       await tester.pumpWidget(
-        UncontrolledProviderScope(container: c, child: const MyHealthCareApp()),
+        UncontrolledProviderScope(
+          container: c,
+          child: MaterialApp(
+            locale: Locale(locale),
+            theme: AppTheme.light,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: CareNavigatorPanel()),
+          ),
+        ),
       );
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 80));
-      }
-      c.read(routerProvider).go(AppRoutes.patientHome);
-      c.read(careNavigatorViewProvider.notifier).state = CareNavView.panel;
-      await tester.runAsync(
-        () => c
-            .read(documentAttachmentProvider.notifier)
-            .attach('synthetic-report.docx', _fixture('synthetic-report.docx')),
-      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('assistant-attach')));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 80));
       }
@@ -467,7 +517,7 @@ void main() {
         find.byKey(const ValueKey('assistant-attachment')),
         findsOneWidget,
       );
-      expect(find.text('synthetic-report.docx'), findsOneWidget);
+      expect(find.text('synthetic-report.pdf'), findsOneWidget);
       final summarize = find.byKey(const ValueKey('attachment-summarize'));
       expect(summarize, findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -478,17 +528,15 @@ void main() {
         expect(find.textContaining('Ready'), findsOneWidget);
       }
 
-      await tester.tap(summarize);
+      await tester.runAsync(() async {
+        await tester.tap(summarize);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 80));
       }
-      // While it works: no Summarize button, a progress bar, Cancel.
-      expect(summarize, findsNothing);
-      expect(find.byKey(const ValueKey('attachment-progress')), findsOneWidget);
-      fake.hold!.complete();
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 80));
-      }
+      expect(requests.single.path, '/v1/care-guide');
+      expect(requests.single.body, {'topic': 'hba1c', 'lang': locale});
       expect(find.byKey(const ValueKey('assistant-attachment')), findsNothing);
       expect(
         find.textContaining(
@@ -500,7 +548,19 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-input')),
+        'My CPR is TEST-CPR-998877. How do I book an appointment?',
+      );
+      await tester.tap(find.byKey(const ValueKey('assistant-send')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(requests, hasLength(2));
+      expect(requests.last.path, '/v1/care-guide');
+      expect(requests.last.body, {'topic': 'bookAppointment', 'lang': 'en'});
+
       await tester.pumpWidget(const SizedBox());
+      c.dispose();
+      disposed = true;
       await tester.pump(const Duration(seconds: 1));
     });
   }

@@ -12,6 +12,9 @@ import '../../../domain/entities/entities.dart';
 enum AssistantAction {
   /// The Book Appointment tab (choose a clinician, see available times).
   openAppointments('open_appointments'),
+  openAppointmentHistory('open_appointment_history'),
+  openPayments('open_payments'),
+  openNutrition('open_nutrition'),
 
   /// Booking: choose a clinic or doctor, then a time (nothing is booked
   /// until the patient confirms there).
@@ -51,6 +54,9 @@ enum AssistantAction {
   /// The button label, in the language of the reply it belongs to.
   String label({required bool arabic}) => switch (this) {
     openAppointments => arabic ? 'حجز موعد' : 'Book Appointment',
+    openAppointmentHistory => arabic ? 'فتح المواعيد' : 'Open appointments',
+    openPayments => arabic ? 'فتح المدفوعات' : 'Open payments',
+    openNutrition => arabic ? 'فتح التغذية' : 'Open Nutrition',
     bookAppointment => arabic ? 'احجز موعدًا' : 'Book an appointment',
     openRecords => arabic ? 'فتح السجلات' : 'Open Records',
     uploadReport => arabic ? 'رفع تقرير' : 'Upload report',
@@ -63,6 +69,9 @@ enum AssistantAction {
   /// The screen it opens; null for an in-place action (upload).
   String? get route => switch (this) {
     openAppointments => AppRoutes.patientBookLanding,
+    openAppointmentHistory => AppRoutes.patientAppointmentHistory,
+    openPayments => AppRoutes.patientBilling,
+    openNutrition => AppRoutes.patientNutrition,
     bookAppointment => AppRoutes.patientBookLanding,
     openRecords => AppRoutes.patientTimeline,
     uploadReport => null,

@@ -123,12 +123,16 @@ class WorkforceRepository {
       return {
         'rows': await _query(
           '''SELECT c.id,u.id AS peer_id,u.full_name AS peer_name,sp.job_title AS peer_role,
-      (SELECT body FROM staff_messages WHERE conversation_id=c.id ORDER BY sent_at DESC,id DESC LIMIT 1) AS latest_message,
-      (SELECT MAX(sent_at) FROM staff_messages WHERE conversation_id=c.id) AS latest_at,
-      (SELECT COUNT(*) FROM staff_messages m WHERE m.conversation_id=c.id AND m.sender_id!=? AND m.sent_at>COALESCE(mine.last_read_at,0)) AS unread
+      latest.body AS latest_message,latest.sent_at AS latest_at,latest.sender_id AS latest_sender_id,
+      latest.rowid AS latest_order,
+      (SELECT COUNT(*) FROM staff_messages m WHERE m.conversation_id=c.id AND m.sender_id!=?
+        AND COALESCE(m.rowid > cursor.rowid,m.sent_at > COALESCE(mine.last_read_at,0))) AS unread
       FROM staff_conversations c JOIN staff_conversation_members mine ON mine.conversation_id=c.id AND mine.user_id=?
       JOIN staff_conversation_members peer ON peer.conversation_id=c.id AND peer.user_id!=?
-      JOIN users u ON u.id=peer.user_id JOIN staff_profiles sp ON sp.user_id=u.id ORDER BY latest_at DESC,c.id''',
+      JOIN users u ON u.id=peer.user_id JOIN staff_profiles sp ON sp.user_id=u.id
+      JOIN staff_messages latest ON latest.rowid=(SELECT MAX(rowid) FROM staff_messages WHERE conversation_id=c.id)
+      LEFT JOIN staff_messages cursor ON cursor.id=mine.last_read_message_id
+      ORDER BY latest_at DESC,latest_order DESC''',
           [id, id, id],
         ),
       };
@@ -136,8 +140,12 @@ class WorkforceRepository {
       final conversation = parameters['id'] as String;
       await _member(conversation, id);
       return {
+        'peer_name': (await _query(
+          'SELECT u.full_name FROM staff_conversation_members m JOIN users u ON u.id=m.user_id WHERE m.conversation_id=? AND m.user_id!=?',
+          [conversation, id],
+        )).firstOrNull?['full_name'],
         'rows': await _query(
-          'SELECT m.*,u.full_name AS sender_name FROM staff_messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=? ORDER BY m.sent_at,m.id',
+          'SELECT m.*,u.full_name AS sender_name FROM staff_messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=? ORDER BY m.rowid',
           [conversation],
         ),
       };
@@ -414,23 +422,40 @@ class WorkforceRepository {
     });
   }
 
-  Future<void> markRead(String conversation) async {
+  Future<void> markRead(String conversation, {String? messageId}) async {
     if (client != null) {
       await client!.request(
         '/api/workforce/read',
         method: 'POST',
-        body: {'conversationId': conversation},
+        body: {
+          'conversationId': conversation,
+          if (messageId != null) 'messageId': messageId,
+        },
       );
       return;
     }
     final (id, _) = await _staff();
     await _member(conversation, id);
-    await (db!.update(db!.staffConversationMembers)..where(
-          (m) => m.conversationId.equals(conversation) & m.userId.equals(id),
-        ))
-        .write(
-          StaffConversationMembersCompanion(lastReadAt: Value(DateTime.now())),
-        );
+    await db!.customUpdate(
+      '''UPDATE staff_conversation_members
+      SET last_read_message_id=seen.id,last_read_at=seen.sent_at
+      FROM staff_messages seen
+      WHERE staff_conversation_members.conversation_id=? AND user_id=? AND seen.conversation_id=?
+        AND seen.rowid=(
+          SELECT MAX(rowid) FROM staff_messages WHERE conversation_id=? AND (? IS NULL OR id=?)
+        )
+        AND seen.rowid > COALESCE((SELECT rowid FROM staff_messages WHERE id=last_read_message_id),0)''',
+      variables: [
+        Variable(conversation),
+        Variable(id),
+        Variable(conversation),
+        Variable(conversation),
+        Variable<String>(messageId),
+        Variable<String>(messageId),
+      ],
+      updates: {db!.staffConversationMembers},
+      updateKind: UpdateKind.update,
+    );
   }
 
   Future<void> saveIntake({

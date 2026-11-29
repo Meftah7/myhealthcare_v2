@@ -126,13 +126,14 @@ Future<void> openDrawerItem(WidgetTester tester, String id) async {
     await _settle(tester);
   }
   final row = find.byKey(ValueKey('drawer-$id'));
-  // The drawer list is lazy: scroll it (not the page) to build the row.
+  final sidebar = find.byKey(const ValueKey('app-sidebar'));
+  // Scroll the account actions in whichever navigation layout is showing.
   await tester.scrollUntilVisible(
     row,
     120,
     scrollable: find
         .descendant(
-          of: find.byType(PatientDrawer),
+          of: sidebar.evaluate().isEmpty ? find.byType(PatientDrawer) : sidebar,
           matching: find.byType(Scrollable),
         )
         .first,

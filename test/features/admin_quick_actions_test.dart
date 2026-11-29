@@ -95,7 +95,7 @@ void main() {
     final container = await _signInAdmin(tester);
     addTearDown(container.dispose);
 
-    expect(find.widgetWithText(AppBar, 'Clinic overview'), findsOneWidget);
+    expect(find.text('Clinic overview'), findsOneWidget);
     await _reveal(tester, find.text('Quick actions'));
     expect(find.text('Quick actions'), findsOneWidget);
     expect(find.text('Broadcast'), findsOneWidget);
@@ -234,7 +234,9 @@ void main() {
     final container = await _signInAdmin(tester);
     addTearDown(container.dispose);
 
-    await tester.tap(find.text('Billing'));
+    await tester.tap(find.text('Payments').last);
+    await _settle(tester);
+    await tester.tap(find.text('Invoices'));
     await _settle(tester);
     expect(find.widgetWithText(AppBar, 'Billing'), findsOneWidget);
     expect(find.textContaining('BHD '), findsWidgets);
@@ -276,13 +278,17 @@ void main() {
     final container = await _signInAdmin(tester);
     addTearDown(container.dispose);
 
-    await _reveal(tester, find.text('Appointments'));
-    await tester.tap(find.text('Appointments'));
+    await tester.tap(find.text('Appointments').last);
     await _settle(tester);
     expect(find.widgetWithText(AppBar, 'Appointments'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilterChip, 'Completed'));
+    await tester.tap(find.text('All statuses'));
     await _settle(tester);
-    expect(find.byType(FilterChip), findsWidgets);
+    await tester.tap(find.text('Completed').last);
+    await _settle(tester);
+    expect(
+      find.byType(DropdownButtonFormField<AppointmentStatus>),
+      findsOneWidget,
+    );
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

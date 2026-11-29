@@ -40,13 +40,28 @@ test('each role can read its real Home, directory and own work without clinical 
 test('team conversation membership, payload-bound retry and unread survive another client',t=>{
  const f=fixture(t);f.provision(true);const desk=f.actor('receptionist'),pharmacy=f.actor('pharmacist'),nurse=f.actor('nurse');
  const conversation=f.request(desk,'conversations',{peerId:pharmacy.id},'POST').id;
+ assert.deepEqual(f.request(pharmacy,'conversations',{peerId:desk.id},'POST'),{id:conversation});
+ assert.deepEqual(f.request(desk,'conversations').rows,[]);
+ assert.deepEqual(f.request(pharmacy,'conversations').rows,[]);
  const body={conversationId:conversation,body:'Synthetic stock question',idempotencyKey:'team-once'};
- f.request(desk,'messages',body,'POST');f.request(desk,'messages',body,'POST');
+ const first=f.request(desk,'messages',body,'POST').id;
+ f.request(desk,'messages',body,'POST');
+ const sent=f.request(desk,'conversations').rows;
+ assert.equal(sent.length,1);assert.equal(sent[0].latest_message,body.body);assert.equal(sent[0].unread,0);
  assert.equal(f.request(pharmacy,'conversations').rows[0].unread,1);
  assert.equal(f.request(pharmacy,'thread',undefined,'GET',{id:conversation}).rows.length,1);
  assert.throws(()=>f.request(nurse,'thread',undefined,'GET',{id:conversation}),/membership/);
  assert.throws(()=>f.request(desk,'messages',{...body,body:'changed'},'POST'),/different|reused|match/i);
- f.request(pharmacy,'read',{conversationId:conversation},'POST');assert.equal(f.request(pharmacy,'conversations').rows[0].unread,0);
+ const next=f.request(desk,'messages',{...body,body:'Another question',idempotencyKey:'team-next'},'POST').id;
+ f.request(pharmacy,'read',{conversationId:conversation,messageId:first},'POST');
+ assert.equal(f.request(pharmacy,'conversations').rows[0].unread,1);
+ assert.equal(f.request(pharmacy,'conversations').rows[0].latest_message,'Another question');
+ f.request(pharmacy,'read',{conversationId:conversation,messageId:next},'POST');
+ f.request(pharmacy,'read',{conversationId:conversation,messageId:first},'POST');
+ assert.equal(f.request(pharmacy,'conversations').rows[0].unread,0);
+ f.request(pharmacy,'messages',{...body,body:'Stock confirmed',idempotencyKey:'team-reply'},'POST');
+ assert.equal(f.request(desk,'conversations').rows[0].unread,1);
+ assert.equal(f.request(pharmacy,'conversations').rows[0].unread,0);
 });
 test('nursing observations persist once and cannot complete or sign the clinical encounter',t=>{
  const f=fixture(t);f.provision(true);const nurse=f.actor('nurse'),other=f.store.get("SELECT * FROM users WHERE job='nurse' AND id!=? LIMIT 1",nurse.id);

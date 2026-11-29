@@ -181,6 +181,49 @@ void main() {
   });
 
   group('interrupted payments reconcile and never double-charge', () {
+    test(
+      'admin confirms the selected payment without a second charge',
+      () async {
+        final env = await _asPatient();
+        final invoice = await env.openInvoice();
+        env.gateway.pendingFaults.add(SimulatedFault.responseLost);
+        expect(
+          await env.billing.pay(
+            invoiceId: invoice.id,
+            patientId: _patientId,
+            payment: _card(),
+            idempotencyKey: IdempotencyKey.generate(),
+          ),
+          _fails<PaymentPendingFailure>(),
+        );
+        final pending = (await env.txns(invoice.id)).single;
+        await signInAs(env.c, 'admin@myhealth.demo');
+
+        expect(
+          (await env.billing.reconcile(transactionId: 'unrelated')).valueOrNull,
+          0,
+        );
+        expect(
+          (await env.invoiceRow(invoice.id)).status,
+          InvoiceStatus.pending,
+        );
+        expect(
+          (await env.billing.reconcile(transactionId: pending.id)).valueOrNull,
+          1,
+        );
+        expect(
+          (await env.billing.reconcile(transactionId: pending.id)).valueOrNull,
+          0,
+        );
+        expect((await env.invoiceRow(invoice.id)).status, InvoiceStatus.paid);
+        expect(
+          (await env.txns(invoice.id)).single.status,
+          PaymentStatus.settled,
+        );
+        expect(await env.captures(invoice.id), 1);
+      },
+    );
+
     test('a lost answer is pending, then the same-key retry completes it '
         'without a second charge', () async {
       final env = await _asPatient();

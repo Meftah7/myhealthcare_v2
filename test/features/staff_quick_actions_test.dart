@@ -54,6 +54,20 @@ Future<ProviderContainer> _signInStaff(WidgetTester tester) async {
   return container;
 }
 
+/// Quick actions sit at the end of the lazily built staff Home list, so
+/// scroll the tile into view before tapping it.
+Future<void> _tapQuickAction(WidgetTester tester, String label) async {
+  final tile = find.text(label);
+  await tester.scrollUntilVisible(
+    tile,
+    300,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await _settle(tester);
+  await tester.tap(tile.first);
+  await _settle(tester);
+}
+
 void main() {
   testWidgets('quick action → patient picker → clinical note sheet', (
     tester,
@@ -66,8 +80,7 @@ void main() {
     final container = await _signInStaff(tester);
     addTearDown(container.dispose);
 
-    await tester.tap(find.text('New note'));
-    await _settle(tester);
+    await _tapQuickAction(tester, 'New note');
 
     // Patient picker sheet opens.
     expect(find.textContaining('Add a clinical note for'), findsOneWidget);
@@ -107,8 +120,7 @@ void main() {
     final container = await _signInStaff(tester);
     addTearDown(container.dispose);
 
-    await tester.tap(find.text('Verify document').first);
-    await _settle(tester);
+    await _tapQuickAction(tester, 'Verify document');
     expect(find.widgetWithText(AppBar, 'Verify document'), findsOneWidget);
     expect(find.text('Verification code'), findsOneWidget);
     // A QR scan button sits in the code field on phones and the web.

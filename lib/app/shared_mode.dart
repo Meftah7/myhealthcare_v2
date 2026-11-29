@@ -53,9 +53,12 @@ bool sharedModeBlocks(String location) {
           '/admin/dashboard',
           '/admin/rooms',
           '/admin/appointments',
+          '/admin/requests',
+          '/admin/profile',
           '/admin/feedback',
           '/admin/users',
           '/admin/billing',
+          '/admin/billing/invoices',
         ].contains(location) &&
         !location.startsWith('/admin/profile/preferences');
   }

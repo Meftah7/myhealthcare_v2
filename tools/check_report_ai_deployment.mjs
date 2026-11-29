@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { exactOrigin, isInstallToken, isPlaceholder, pageGatewayConfig } from '../services/report_ai/config.mjs';
@@ -30,12 +29,12 @@ export async function checkReportAiGateway({
       await waitForRetry();
     }
   }
-  const preflight = await request('/v1/documents/summarize', {
+  const preflight = await request('/v1/care-guide', {
     method: 'OPTIONS',
     headers: {
       Origin: browserOrigin,
       'Access-Control-Request-Method': 'POST',
-      'Access-Control-Request-Headers': 'authorization,content-type,idempotency-key',
+      'Access-Control-Request-Headers': 'authorization,content-type',
     },
   });
   if (startupStatuses.has(preflight.status)) {
@@ -45,7 +44,7 @@ export async function checkReportAiGateway({
   if (preflight.status !== 204 ||
       preflight.headers.get('access-control-allow-origin') !== browserOrigin ||
       !allowed('access-control-allow-methods').includes('post') ||
-      !['authorization', 'content-type', 'idempotency-key'].every(
+      !['authorization', 'content-type'].every(
         name => allowed('access-control-allow-headers').includes(name),
       )) {
     throw new Error('Gateway CORS preflight failed. Check REPORT_AI_ORIGINS and proxy handling of OPTIONS.');
@@ -56,7 +55,7 @@ export async function checkReportAiGateway({
       method: body ? 'POST' : 'GET',
       headers: {
         Origin: browserOrigin, Authorization: 'Bearer ' + token,
-        ...(body ? { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() } : {}),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
@@ -73,30 +72,16 @@ export async function checkReportAiGateway({
   }
 
   const health = await json('/v1/health');
-  if (health?.ready !== true || health.chat !== true ||
-      health.summarize !== true || health.provider !== 'deepseek') {
-    throw new Error('Gateway is reachable but chat and document summaries are not both ready.');
+  if (health?.ready !== true || health.careGuide !== true || health.provider !== 'deepseek') {
+    throw new Error('Gateway is reachable but the scoped Care Navigator endpoint is unavailable.');
   }
   if (!smoke) return;
-
-  const chat = await json('/v1/chat', {
-    message: 'How do I change the language in the app?',
-  });
-  if (typeof chat?.reply !== 'string' || !chat.reply.trim() ||
-      chat.medical !== false || chat.emergency !== false) {
-    throw new Error('Synthetic app-support chat returned no usable reply.');
-  }
-  const summary = await json('/v1/documents/summarize', {
-    text: 'Synthetic training handout. The library opens on Monday. Visitors should return borrowed books at the reception desk.',
-    fileName: 'synthetic-training-handout.txt',
-    lang: 'en',
-    extractionComplete: true,
-  });
-  const summaryText = [summary?.overview, ...(Array.isArray(summary?.points) ? summary.points : [])]
-    .filter(value => typeof value === 'string').join(' ');
-  if (summary?.readable !== true || summary.partial !== false ||
-      !/library|borrowed books/i.test(summaryText)) {
-    throw new Error('Synthetic document summary returned no usable, grounded reply.');
+  for (const topic of ['bookAppointment', 'hemoglobin']) {
+    const guide = await json('/v1/care-guide', { topic, lang: 'en' });
+    if (typeof guide?.answer !== 'string' || !guide.answer.trim() ||
+        !['deepseek', 'cache'].includes(guide.source)) {
+      throw new Error('The scoped endpoint returned an invalid explanation.');
+    }
   }
 }
 
@@ -126,7 +111,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       }
       await checkReportAiGateway({ ...config, smoke });
       console.log(smoke
-        ? 'Gateway readiness, CORS, synthetic chat and synthetic summary passed.'
+        ? 'Gateway readiness, CORS and scoped Care Navigator requests passed.'
         : 'Gateway readiness and Pages CORS preflight passed.');
     }
   } catch (error) {

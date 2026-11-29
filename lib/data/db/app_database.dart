@@ -211,7 +211,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 36;
+  int get schemaVersion => 38;
 
   /// Preserve legacy flag/task IDs by aliasing only sources known when the
   /// old flag was last detected. Later readings/reports get their own work.
@@ -1080,6 +1080,35 @@ class AppDatabase extends _$AppDatabase {
           sickLeaveCertificates,
           sickLeaveCertificates.decisionNote,
         );
+      }
+      if (from < 38) {
+        await _addColumnIfMissing(
+          m,
+          referralRequests,
+          referralRequests.receivingDepartmentId,
+        );
+        await _addColumnIfMissing(
+          m,
+          referralRequests,
+          referralRequests.linkedAppointmentId,
+        );
+      }
+      if (from < 37) {
+        await _addColumnIfMissing(
+          m,
+          staffConversationMembers,
+          staffConversationMembers.lastReadMessageId,
+        );
+        await customStatement('''
+          UPDATE staff_conversation_members
+          SET last_read_message_id=(
+            SELECT m.id FROM staff_messages m
+            WHERE m.conversation_id=staff_conversation_members.conversation_id
+              AND m.sent_at<=staff_conversation_members.last_read_at
+            ORDER BY m.rowid DESC LIMIT 1
+          )
+          WHERE last_read_at IS NOT NULL AND last_read_message_id IS NULL
+        ''');
       }
       if (from < 33) {
         await _addColumnIfMissing(

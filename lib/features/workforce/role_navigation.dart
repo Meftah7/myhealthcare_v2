@@ -173,6 +173,7 @@ class _RescheduleState extends ConsumerState<DeskRescheduleSheet> {
             wt(c, 'Reschedule clinic appointment', 'تغيير موعد العيادة'),
             style: Theme.of(c).textTheme.titleLarge,
           ),
+          ReadableLabel(wt(c, 'Current time', 'الوقت الحالي')),
           ReadableLabel(_visitLine(c, ref, widget.visit)),
           CheckboxListTile(
             value: checked,
@@ -251,6 +252,11 @@ class _RescheduleState extends ConsumerState<DeskRescheduleSheet> {
               };
             },
           ),
+          if (selected case final slot?)
+            ReadableLabel(
+              '${wt(c, 'New time', 'الوقت الجديد')} · ${clinicDateLabel(clinicDay(slot.start))} '
+              '${wallTime(slot.start.millisecondsSinceEpoch ~/ 1000)}',
+            ),
           if (error != null) ReadableLabel(error!),
           FilledButton(
             onPressed: busy || selected == null || !checked ? null : save,

@@ -119,6 +119,8 @@ extension ReferralRequestRowX on ReferralRequestRow {
     dueAt: dueAt,
     priority: priority,
     handoverNote: handoverNote,
+    receivingDepartmentId: receivingDepartmentId,
+    linkedAppointmentId: linkedAppointmentId,
     version: version,
   );
 }
@@ -390,6 +392,7 @@ extension SickLeaveRowX on SickLeaveRow {
     notes: notes,
     status: status,
     reviewedAt: reviewedAt,
+    reviewedByAdminId: reviewedBy,
     decisionNote: decisionNote,
   );
 }

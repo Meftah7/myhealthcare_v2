@@ -60,10 +60,10 @@ class AdminFinanceReportScreen extends ConsumerWidget {
                     subtitle: Text(
                       '${p.status.name} · ${p.failureReason ?? p.reason ?? adminText(c, 'Reconcile payment state', 'تسوية حالة الدفع')}',
                     ),
-                    onTap: () => c.push('/admin/billing'),
+                    onTap: () => c.push('/admin/billing/invoices'),
                   ),
                 TextButton(
-                  onPressed: () => c.push('/admin/billing'),
+                  onPressed: () => c.push('/admin/billing/invoices'),
                   child: Text(
                     adminText(
                       c,

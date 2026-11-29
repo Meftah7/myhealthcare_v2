@@ -14,19 +14,18 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router.dart';
 import '../../../app/theme/theme.dart';
 import '../../../core/presentation/app_scaffold.dart';
-import '../../../core/presentation/readable_label.dart';
 import '../../../core/ui/patient/patient_components.dart';
-import '../../../core/utils/format.dart';
 import '../../../domain/entities/entities.dart';
 import '../../../domain/enums.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../auth/application/session.dart';
 import '../../care/application/care_providers.dart';
+import '../../care/presentation/thread_list.dart';
 import '../../tasks/presentation/task_detail_screen.dart' show workText;
 import '../../workforce/role_navigation.dart' show currentStaffRoleProvider;
 import '../../workforce/workforce_repository.dart';
-import '../../workspace/workspace_widgets.dart' show rows, wlabel;
+import '../../workspace/workspace_widgets.dart' show rows;
 import 'staff_home.dart';
-import 'staff_navigation.dart';
 import 'staff_top_actions.dart';
 
 enum StaffConversationKind { patient, team }
@@ -38,76 +37,93 @@ class StaffConversation {
     required this.name,
     required this.route,
     required this.unread,
-    this.subtitle,
+    required this.at,
     this.latest,
-    this.at,
+    this.mine = false,
+    this.order = 0,
   });
 
   final StaffConversationKind kind;
   final String name;
 
-  /// Who they are — the colleague's role, or "Patient".
-  final String? subtitle;
   final String? latest;
-  final DateTime? at;
+  final DateTime at;
+  final bool mine;
+  final int order;
   final int unread;
 
   /// The thread under the Chat tab — the same route from Home and from Chat.
   final String route;
 }
 
-/// Whether this role holds patient care conversations (clinicians).
 bool _hasPatientThreads(StaffRole? role) =>
-    role != StaffRole.receptionist && role != StaffRole.pharmacist;
+    role == StaffRole.doctor ||
+    role == StaffRole.dentist ||
+    role == StaffRole.nurse;
 
-/// Every conversation this person can open, newest first. Loading until both
-/// sources answer; an error if either fails (never a silent partial list).
+final _sourcesProvider = Provider((ref) {
+  final role = ref.watch(currentStaffRoleProvider);
+  return (
+    team: ref.watch(workforceDataProvider('conversations')),
+    patients: _hasPatientThreads(role)
+        ? ref.watch(staffThreadsProvider)
+        : const AsyncValue<List<CareThread>>.data([]),
+  );
+});
+
+/// Merge successful sources even while the other source is unavailable.
 final staffConversationsProvider =
     Provider<AsyncValue<List<StaffConversation>>>((ref) {
-      final role = ref.watch(currentStaffRoleProvider);
       final me = ref.watch(currentUserProvider)?.id;
-      final team = ref.watch(workforceDataProvider('conversations'));
-      final patients = _hasPatientThreads(role)
-          ? ref.watch(staffThreadsProvider)
-          : const AsyncValue<List<CareThread>>.data([]);
-      if (team.hasError) {
-        return AsyncValue.error(team.error!, team.stackTrace!);
-      }
-      if (patients.hasError) {
-        return AsyncValue.error(patients.error!, patients.stackTrace!);
-      }
-      if (!team.hasValue || !patients.hasValue) {
+      if (me == null) return const AsyncValue.data([]);
+      final (:team, :patients) = ref.watch(_sourcesProvider);
+      final teamData = team.unwrapPrevious().valueOrNull;
+      final patientData = patients.unwrapPrevious().valueOrNull;
+      if (teamData == null && patientData == null) {
+        if (team.hasError) {
+          return AsyncValue.error(team.error!, team.stackTrace!);
+        }
+        if (patients.hasError) {
+          return AsyncValue.error(patients.error!, patients.stackTrace!);
+        }
         return const AsyncValue.loading();
       }
-      final list = <StaffConversation>[
-        for (final t in patients.requireValue)
-          StaffConversation(
-            kind: StaffConversationKind.patient,
-            name: t.counterpartName,
-            latest: t.lastMessage.body,
-            at: t.lastMessage.sentAt,
-            unread: t.unreadForStaff,
-            route: AppRoutes.staffInboxThread(
-              t.patientId,
-              name: t.counterpartName,
-              ownerId: t.staffId == me ? null : t.staffId,
-            ),
-          ),
-        for (final row in rows(team.requireValue['rows']))
-          StaffConversation(
-            kind: StaffConversationKind.team,
-            name: row['peer_name'] as String? ?? '',
-            subtitle: row['peer_role'] as String?,
-            latest: row['latest_message'] as String?,
-            at: row['latest_at'] == null
-                ? null
-                : DateTime.fromMillisecondsSinceEpoch(
-                    (row['latest_at'] as num).toInt() * 1000,
+      final list =
+          <StaffConversation>[
+            for (final t in patientData ?? const <CareThread>[])
+              StaffConversation(
+                kind: StaffConversationKind.patient,
+                name: t.counterpartName,
+                latest: t.lastMessage.body,
+                mine: t.lastMessage.fromStaff,
+                at: t.lastMessage.sentAt,
+                unread: t.unreadForStaff,
+                route: AppRoutes.staffInboxThread(
+                  t.patientId,
+                  name: t.counterpartName,
+                  ownerId: t.staffId == me ? null : t.staffId,
+                ),
+              ),
+            if (teamData != null)
+              for (final row in rows(teamData['rows']))
+                if (row['latest_at'] != null)
+                  StaffConversation(
+                    kind: StaffConversationKind.team,
+                    name: row['peer_name'] as String? ?? '',
+                    latest: row['latest_message'] as String?,
+                    mine: row['latest_sender_id'] == me,
+                    at: DateTime.fromMillisecondsSinceEpoch(
+                      (row['latest_at_ms'] as num?)?.toInt() ??
+                          (row['latest_at'] as num).toInt() * 1000,
+                    ),
+                    order: (row['latest_order'] as num?)?.toInt() ?? 0,
+                    unread: (row['unread'] as num? ?? 0).toInt(),
+                    route: AppRoutes.staffTeamThread(row['id'] as String),
                   ),
-            unread: (row['unread'] as num? ?? 0).toInt(),
-            route: AppRoutes.staffTeamThread(row['id'] as String),
-          ),
-      ]..sort((a, b) => (b.at ?? DateTime(0)).compareTo(a.at ?? DateTime(0)));
+          ]..sort((a, b) {
+            final newest = b.at.compareTo(a.at);
+            return newest != 0 ? newest : b.order.compareTo(a.order);
+          });
       return AsyncValue.data(list);
     });
 
@@ -121,11 +137,15 @@ final staffChatUnreadProvider = Provider<int?>(
 
 enum StaffChatFilter { all, unread, patients, team }
 
-/// Kept across tab switches, like the patient app's list filters.
-final staffChatFilterProvider = StateProvider<StaffChatFilter>(
-  (ref) => StaffChatFilter.all,
-);
-final staffChatQueryProvider = StateProvider<String>((ref) => '');
+/// Kept across tab switches for the signed-in member.
+final staffChatFilterProvider = StateProvider<StaffChatFilter>((ref) {
+  ref.watch(currentUserProvider.select((user) => user?.id));
+  return StaffChatFilter.all;
+});
+final staffChatQueryProvider = StateProvider<String>((ref) {
+  ref.watch(currentUserProvider.select((user) => user?.id));
+  return '';
+});
 
 void _refresh(WidgetRef ref) {
   ref
@@ -161,102 +181,136 @@ class _StaffChatScreenState extends ConsumerState<StaffChatScreen> {
     final filters = [
       (StaffChatFilter.all, t('All', 'الكل')),
       (StaffChatFilter.unread, t('Unread', 'غير المقروءة')),
-      if (_hasPatientThreads(role)) ...[
+      if (_hasPatientThreads(role))
         (StaffChatFilter.patients, t('Patients', 'المرضى')),
-        (StaffChatFilter.team, t('Team', 'الفريق')),
-      ],
+      (StaffChatFilter.team, t('Team', 'الفريق')),
     ];
+    final all = conversations.valueOrNull ?? const <StaffConversation>[];
+    final shown = [
+      for (final c in all)
+        if ((filter != StaffChatFilter.unread || c.unread > 0) &&
+            (filter != StaffChatFilter.patients ||
+                c.kind == StaffConversationKind.patient) &&
+            (filter != StaffChatFilter.team ||
+                c.kind == StaffConversationKind.team) &&
+            (query.isEmpty ||
+                c.name.toLowerCase().contains(query) ||
+                (c.latest ?? '').toLowerCase().contains(query)))
+          c,
+    ];
+    final status = _sourceStatus(context, ref);
     return AppScaffold(
       title: t('Chat', 'المحادثات'),
       actions: const [StaffTopActions()],
-      onRefresh: () async => _refresh(ref),
-      children: [
-        TextField(
-          key: const ValueKey('staff-chat-search'),
-          controller: _query,
-          textInputAction: TextInputAction.search,
-          onChanged: (v) => ref.read(staffChatQueryProvider.notifier).state = v,
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search),
-            labelText: t('Search conversations', 'ابحث في المحادثات'),
-          ),
-        ),
-        const SizedBox(height: Space.sm),
-        Wrap(
-          spacing: Space.xs,
-          runSpacing: Space.xs,
-          children: [
-            for (final (value, label) in filters)
-              ChoiceChip(
-                key: ValueKey('staff-chat-filter-${value.name}'),
-                label: Text(label),
-                selected: filter == value,
-                onSelected: (_) =>
-                    ref.read(staffChatFilterProvider.notifier).state = value,
-              ),
-          ],
-        ),
-        const SizedBox(height: Space.sm),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            key: const ValueKey('staff-chat-new'),
-            onPressed: () =>
-                unawaited(context.push(AppRoutes.staffTeamDirectory)),
-            icon: const Icon(Icons.edit_square),
-            label: ReadableLabel(t('Message a colleague', 'راسل زميلاً')),
-          ),
-        ),
-        conversations.when(
-          loading: () => const PatientStateView(kind: PatientStateKind.loading),
-          error: (e, _) => PatientStateView(
-            kind: PatientStateKind.error,
-            message: t(
-              'Conversations could not be loaded.',
-              'تعذّر تحميل المحادثات.',
+      centerBody: false,
+      floatingActionButton: FloatingActionButton.extended(
+        key: const ValueKey('staff-chat-new'),
+        heroTag: 'staff-messages-fab',
+        onPressed: () => unawaited(context.push(AppRoutes.staffTeamDirectory)),
+        icon: const Icon(Icons.edit_outlined),
+        label: Text(t('Message a colleague', 'راسل زميلاً')),
+      ),
+      body: ConversationList(
+        onRefresh: () async => _refresh(ref),
+        controls: [
+          TextField(
+            key: const ValueKey('staff-chat-search'),
+            controller: _query,
+            textInputAction: TextInputAction.search,
+            onChanged: (v) =>
+                ref.read(staffChatQueryProvider.notifier).state = v,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              labelText: t('Search conversations', 'ابحث في المحادثات'),
             ),
-            actionLabel: t('Retry', 'إعادة المحاولة'),
-            onAction: () => _refresh(ref),
           ),
-          data: (all) {
-            final shown = [
-              for (final c in all)
-                if ((filter != StaffChatFilter.unread || c.unread > 0) &&
-                    (filter != StaffChatFilter.patients ||
-                        c.kind == StaffConversationKind.patient) &&
-                    (filter != StaffChatFilter.team ||
-                        c.kind == StaffConversationKind.team) &&
-                    (query.isEmpty ||
-                        c.name.toLowerCase().contains(query) ||
-                        (c.latest ?? '').toLowerCase().contains(query)))
-                  c,
-            ];
-            return StaffListCard(
-              emptyIcon: Icons.forum_outlined,
-              emptyMessage: all.isEmpty
-                  ? t(
-                      'No conversations yet. Message a colleague to begin.',
-                      'لا توجد محادثات بعد. راسل زميلاً للبدء.',
-                    )
-                  : filter == StaffChatFilter.unread && query.isEmpty
-                  ? t('No unread conversations.', 'لا توجد محادثات غير مقروءة.')
-                  : t('No conversations match.', 'لا توجد محادثات مطابقة.'),
-              children: [
-                for (final c in shown)
-                  StaffConversationRow(
-                    conversation: c,
-                    onTap: () => unawaited(context.push(c.route)),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
+          const SizedBox(height: Space.sm),
+          Wrap(
+            spacing: Space.xs,
+            runSpacing: Space.xs,
+            children: [
+              for (final (value, label) in filters)
+                ChoiceChip(
+                  key: ValueKey('staff-chat-filter-${value.name}'),
+                  label: Text(label),
+                  selected: filter == value,
+                  onSelected: (_) =>
+                      ref.read(staffChatFilterProvider.notifier).state = value,
+                ),
+            ],
+          ),
+          const SizedBox(height: Space.sm),
+        ],
+        status:
+            status ??
+            (shown.isEmpty
+                ? PatientStateView(
+                    kind: PatientStateKind.empty,
+                    icon: Icons.chat_bubble_outline,
+                    title: AppLocalizations.of(context)!.paNoConversationsTitle,
+                    message:
+                        all.isEmpty &&
+                            filter != StaffChatFilter.unread &&
+                            query.isEmpty
+                        ? t(
+                            'Message a colleague to begin.',
+                            'راسل زميلاً للبدء.',
+                          )
+                        : filter == StaffChatFilter.unread && query.isEmpty
+                        ? t(
+                            'No unread conversations.',
+                            'لا توجد محادثات غير مقروءة.',
+                          )
+                        : t(
+                            'No conversations match.',
+                            'لا توجد محادثات مطابقة.',
+                          ),
+                  )
+                : null),
+        items: [
+          for (final c in shown)
+            StaffConversationRow(
+              conversation: c,
+              onTap: () => unawaited(context.push(c.route)),
+            ),
+        ],
+      ),
     );
   }
 }
 
-/// Sender, latest message, time and unread count (as a number and words).
+Widget? _sourceStatus(BuildContext context, WidgetRef ref) {
+  String t(String en, String ar) => workText(context, en, ar);
+  final (:team, :patients) = ref.watch(_sourcesProvider);
+  final retryTeam = team.hasError;
+  final retryPatients = patients.hasError;
+  if (retryTeam || retryPatients) {
+    return PatientStateView(
+      kind: PatientStateKind.error,
+      message: retryTeam && retryPatients
+          ? t('Conversations could not be loaded.', 'تعذّر تحميل المحادثات.')
+          : retryTeam
+          ? t(
+              'Team conversations could not be loaded.',
+              'تعذّر تحميل محادثات الفريق.',
+            )
+          : t(
+              'Patient conversations could not be loaded.',
+              'تعذّر تحميل محادثات المرضى.',
+            ),
+      actionLabel: t('Retry', 'إعادة المحاولة'),
+      onAction: () {
+        if (retryTeam) ref.invalidate(workforceDataProvider('conversations'));
+        if (retryPatients) ref.invalidate(staffThreadsProvider);
+      },
+    );
+  }
+  if (team.unwrapPrevious().isLoading || patients.unwrapPrevious().isLoading) {
+    return const PatientStateView(kind: PatientStateKind.loading);
+  }
+  return null;
+}
+
 class StaffConversationRow extends StatelessWidget {
   const StaffConversationRow({
     required this.conversation,
@@ -268,103 +322,14 @@ class StaffConversationRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = PatientPalette.of(context);
-    final c = conversation;
-    final who = c.kind == StaffConversationKind.patient
-        ? workText(context, 'Patient', 'مريض')
-        : wlabel(context, c.subtitle);
-    final unreadText = workText(
-      context,
-      '${c.unread} unread',
-      '${c.unread} غير مقروءة',
-    );
-    return Semantics(
-      button: true,
-      label: [c.name, who, if (c.unread > 0) unreadText, ?c.latest].join(', '),
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.md,
-            vertical: Space.sm,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                backgroundColor: palette.softAccent,
-                foregroundColor: palette.onSoftAccent,
-                child: Text(
-                  initialsOf(c.name),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-              const SizedBox(width: Space.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: ReadableLabel(
-                            c.name,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: c.unread > 0
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                              color: palette.text,
-                            ),
-                          ),
-                        ),
-                        if (c.at != null)
-                          Text(
-                            fmtTimeAgo(c.at!),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: c.unread > 0
-                                  ? palette.link
-                                  : palette.textMuted,
-                            ),
-                          ),
-                      ],
-                    ),
-                    ReadableLabel(
-                      who,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: palette.textMuted,
-                      ),
-                    ),
-                    if (c.latest != null)
-                      Text(
-                        c.latest!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: c.unread > 0
-                              ? palette.text
-                              : palette.textMuted,
-                        ),
-                      ),
-                    if (c.unread > 0) ...[
-                      const SizedBox(height: Space.xxs),
-                      StatusBadge(
-                        unreadText,
-                        icon: Icons.mark_chat_unread_outlined,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ConversationTile(
+    name: conversation.name,
+    preview: conversation.latest,
+    at: conversation.at,
+    mine: conversation.mine,
+    unread: conversation.unread,
+    onTap: onTap,
+  );
 }
 
 /// Home's unread panel: up to three unread conversations. Opens the same
@@ -376,6 +341,7 @@ class StaffUnreadConversations extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     String t(String en, String ar) => workText(context, en, ar);
     final conversations = ref.watch(staffConversationsProvider);
+    final status = _sourceStatus(context, ref);
     final unread = [
       for (final c in conversations.valueOrNull ?? const <StaffConversation>[])
         if (c.unread > 0) c,
@@ -388,36 +354,24 @@ class StaffUnreadConversations extends ConsumerWidget {
           actionLabel: t('Open Chat', 'فتح المحادثات'),
           onAction: () => context.go(AppRoutes.staffChat),
         ),
-        if (conversations.hasError)
-          PatientStateView(
-            kind: PatientStateKind.error,
-            message: t(
-              'Conversations could not be loaded.',
-              'تعذّر تحميل المحادثات.',
-            ),
-            actionLabel: t('Retry', 'إعادة المحاولة'),
-            onAction: () => _refresh(ref),
-          )
-        else if (conversations.isLoading && !conversations.hasValue)
-          const PatientStateView(kind: PatientStateKind.loading)
-        else
+        ?status,
+        if (unread.isEmpty && status == null)
           StaffListCard(
             emptyIcon: Icons.mark_chat_read_outlined,
             emptyMessage: t(
               'No unread conversations.',
               'لا توجد محادثات غير مقروءة.',
             ),
-            children: [
-              for (final c in unread.take(3))
-                StaffConversationRow(
-                  key: ValueKey('home-unread-${c.route}'),
-                  conversation: c,
-                  // `go`, not `push`: the thread opens under Chat with the
-                  // list beneath it, exactly as when opened from Chat.
-                  onTap: () => context.go(c.route),
-                ),
-            ],
+            children: const [],
           ),
+        for (final (i, c) in unread.take(3).indexed) ...[
+          if (i > 0) const SizedBox(height: Space.sm),
+          StaffConversationRow(
+            key: ValueKey('home-unread-${c.route}'),
+            conversation: c,
+            onTap: () => context.go(c.route),
+          ),
+        ],
       ],
     );
   }

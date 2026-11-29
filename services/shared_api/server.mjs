@@ -7,6 +7,7 @@ import { dutyOps } from './duty_ops.mjs';
 import { demoRoster } from './workforce_manifest.mjs';
 import { clinicOps } from './clinic_ops.mjs';
 import { clinicalOps } from './clinical_ops.mjs';
+import { onlineVerification, reviewOps } from './review_ops.mjs';
 
 const idle = 24 * 60 * 1000, lifetime = 12 * 60 * 60 * 1000;
 const statuses = ['open', 'inProgress', 'waiting', 'blocked', 'done', 'dismissed'];
@@ -22,7 +23,7 @@ function version(row, value) { requireThat(Number.isInteger(value) && row.versio
 function admin(actor) { requireThat(actor.role === 'admin', 403, 'Administrator access required.'); }
 function fresh(store, actor) { requireThat(store.now() - actor.session.reauthed <= 15 * 60 * 1000, 403, 'Confirm your password first.'); }
 
-export function createApi({ store, origins = [], renderDocument, aiProvider, reportExplainer, reportChat, now = store.now }) {
+export function createApi({ store, origins = [], renderDocument, aiProvider, reportExplainer, reportChat, paymentProvider, now = store.now }) {
   const buckets = new Map();
   function limit(key, maximum) {
     const time = now(), item = buckets.get(key);
@@ -445,8 +446,11 @@ export function createApi({ store, origins = [], renderDocument, aiProvider, rep
         jobs: store.all('SELECT * FROM jobs'), failedDelivery: store.get("SELECT count(*) n FROM deliveries WHERE state='failed'").n,
         pendingDelivery: store.get("SELECT count(*) n FROM deliveries WHERE state='pending'").n,
         aiConfigured: !!aiProvider, reportExplainerConfigured: !!reportExplainer, reportChatConfigured: !!reportChat, pdfRendererConfigured: !!renderDocument,
-        payments: 'deskRecordOnly', externalDelivery: 'notConfigured', inAppDelivery: 'serverWorker' };
+        payments: 'deskRecordOnly', onlinePayments: onlineVerification(paymentProvider),
+        externalDelivery: 'notConfigured', inAppDelivery: 'serverWorker' };
     }
+    const reviewed = reviewOps({ store, now, path, method, url, body, actor, renderDocument, paymentProvider, reauthorize: () => actorFor(req) });
+    if (reviewed !== undefined) return await reviewed;
     const ops = dutyOps({ store, now, path, method, url, body, actor }) ?? workforceOps({ store, now, path, method, url, body, actor }) ?? workspaceOps({ store, now, path, method, url, body, actor }) ?? clinicOps({ store, now, path, method, url, body, actor }) ??
       clinicalOps({ store, now, path, method, url, body, actor, issueCompletedVisitReport });
     if (ops !== undefined) return ops;

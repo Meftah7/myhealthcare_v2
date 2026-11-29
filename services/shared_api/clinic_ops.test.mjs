@@ -84,6 +84,48 @@ test('messages need a care relationship; retries never duplicate; admins cannot 
   assert.equal((await f.as.admin('/api/threads')).status, 403);
 });
 
+test('admin links a referral to one booking and safely reschedules it', async t => {
+  const f = await fixture(t);
+  const { admin, doctor } = f.as;
+  const { patient, other, doctor: clinician } = f.users;
+  f.store.run("INSERT INTO departments(id,name) VALUES('medicine','Medicine')");
+  f.store.run("UPDATE users SET department='medicine' WHERE id=?", clinician);
+  f.store.run('INSERT INTO care VALUES(?,?)', patient, clinician);
+  const day = new Date(Date.parse(f.at(48)) + 10800000).toISOString().slice(0, 10);
+  const weekday = ((new Date(day).getUTCDay() + 6) % 7) + 1;
+  f.store.run('INSERT INTO schedules(staff,weekday,start_min,end_min,slot_min) VALUES(?,?,?,?,?)', clinician, weekday, 480, 600, 30);
+  const { availableDoctorSlots } = await import('./workspace_ops.mjs');
+  const [firstSlot, occupiedSlot, replacement] = availableDoctorSlots(f.store, clinician, day, Date.now());
+  const submit = (ask, path, body) => ask(path, { method: 'POST', body });
+  const created = await submit(doctor, '/api/workspace/referrals', {
+    patientId: patient, reason: 'Synthetic referral for scheduling', idempotencyKey: id(),
+  });
+  assert.equal(created.status, 200);
+  const accept = '/api/workspace/referrals/' + created.body.id + '/accept';
+  const decision = { departmentId: 'medicine', specialistId: clinician, expectedVersion: 1 };
+  assert.equal((await submit(doctor, accept, decision)).status, 403);
+  assert.equal((await submit(admin, accept, decision)).body.status, 'accepted');
+  const input = { ...firstSlot, patientId: patient, referralRequestId: created.body.id, idempotencyKey: id() };
+  const booked = await submit(admin, '/api/appointments', input);
+  assert.equal(booked.status, 200);
+  assert.equal((await submit(admin, '/api/appointments', input)).body.id, booked.body.id);
+  assert.equal((await submit(admin, '/api/appointments', { ...replacement, patientId: patient,
+    referralRequestId: created.body.id, idempotencyKey: id() })).status, 409);
+  const [referral] = (await admin('/api/workspace/referrals')).body;
+  assert.equal(referral.status, 'arranged');
+  assert.equal(referral.linked_appointment, booked.body.id);
+
+  assert.equal((await submit(admin, '/api/appointments', { ...occupiedSlot,
+    patientId: other, idempotencyKey: id() })).status, 200);
+  const path = '/api/appointments/' + booked.body.id + '/reschedule';
+  const move = ({ start, end }) => submit(admin, path, { start, end, patientId: patient, expectedVersion: 1 });
+  assert.equal((await move(occupiedSlot)).status, 409);
+  assert.equal((await admin('/api/appointments/' + booked.body.id)).body.start, firstSlot.start);
+  const moved = await move(replacement);
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.start, replacement.start);
+});
+
 test('desk payments are integer fils, never exceed what is due, and are append-only', async t => {
   const f = await fixture(t);
   const invoice = await f.as.admin('/api/invoices', { method: 'POST', body: { patientId: f.users.patient, description: 'Consultation', amountFils: 15500, idempotencyKey: id() } });

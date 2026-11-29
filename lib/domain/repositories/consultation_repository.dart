@@ -209,6 +209,15 @@ abstract interface class ReferralRequestRepository {
 
   Future<Result<List<ReferralRequest>>> pending();
 
+  Future<Result<List<ReferralRequest>>> reviewed();
+
+  Future<Result<ReferralRequest>> acceptForBooking({
+    required String id,
+    required String departmentId,
+    required int expectedVersion,
+    String? specialistId,
+  });
+
   Future<Result<List<ReferralRequest>>> forPatient(String patientId);
 
   /// The pending request tied to one appointment, if any — the consultation

@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
-import '../../../app/theme/theme.dart';
 import '../../../core/presentation/app_scaffold.dart';
 import '../../../core/presentation/states.dart';
 import '../../../core/ui/patient/patient_components.dart';
@@ -43,64 +42,43 @@ class MessagesScreen extends ConsumerWidget {
               icon: const Icon(Icons.edit_outlined),
               label: Text(t.newMessageButton),
             ),
-      body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(patientThreadsProvider),
-        child: threads.when(
-          loading: () => const SkeletonList(),
-          error: (e, _) => ErrorStateView(
-            message: t.couldNotLoadMessages,
-            onRetry: () => ref.invalidate(patientThreadsProvider),
-          ),
-          data: (list) {
-            // Unknown doctors is not "you haven't seen a doctor yet".
-            if (list.isEmpty && doctorsAsync.hasError) {
-              return ErrorStateView(
-                message: t.couldNotLoadMessages,
-                onRetry: () => ref.invalidate(messageableDoctorsProvider),
-              );
-            }
-            if (list.isEmpty) {
-              return ListView(
-                padding: const EdgeInsets.all(kPatientInset),
-                children: [
-                  PatientStateView(
+
+      body: threads.when(
+        loading: () => const SkeletonList(),
+        error: (e, _) => ErrorStateView(
+          message: t.couldNotLoadMessages,
+          onRetry: () => ref.invalidate(patientThreadsProvider),
+        ),
+        data: (list) {
+          if (list.isEmpty && doctorsAsync.hasError) {
+            return ErrorStateView(
+              message: t.couldNotLoadMessages,
+              onRetry: () => ref.invalidate(messageableDoctorsProvider),
+            );
+          }
+          return ConversationList(
+            onRefresh: () async => ref.invalidate(patientThreadsProvider),
+            status: list.isEmpty
+                ? PatientStateView(
                     kind: PatientStateKind.empty,
                     icon: Icons.chat_bubble_outline,
                     title: t.paNoConversationsTitle,
                     message: doctors.isEmpty
                         ? t.onceSeenDoctorMessage
                         : t.noConversationsYetMessage,
-                  ),
-                ],
-              );
-            }
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: Space.maxContentWidth,
+                  )
+                : null,
+            items: [
+              for (final thread in list)
+                ThreadTile(
+                  thread: thread,
+                  viewerIsStaff: false,
+                  onTap: () =>
+                      _open(context, thread.staffId, thread.counterpartName),
                 ),
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.md,
-                    Space.md,
-                    Space.md,
-                    Space.xxl,
-                  ),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: Space.sm),
-                  itemBuilder: (context, i) {
-                    final t = list[i];
-                    return ThreadTile(
-                      thread: t,
-                      viewerIsStaff: false,
-                      onTap: () => _open(context, t.staffId, t.counterpartName),
-                    );
-                  },
-                ),
-              ),
-            );
-          },
-        ),
+            ],
+          );
+        },
       ),
       centerBody: false,
     );

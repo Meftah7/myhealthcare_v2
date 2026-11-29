@@ -8,7 +8,9 @@ import '../../app/router.dart';
 import '../../core/presentation/app_scaffold.dart';
 import '../../core/presentation/readable_label.dart';
 import '../../core/utils/ids.dart';
+import '../../l10n/app_localizations.dart';
 import '../auth/application/session.dart';
+import '../care/presentation/conversation_view.dart';
 import '../workspace/workspace_repository.dart';
 import '../workspace/workspace_widgets.dart';
 import '../staff_dashboard/presentation/staff_top_actions.dart';
@@ -171,7 +173,7 @@ class TeamThreadScreen extends ConsumerStatefulWidget {
 class _ThreadState extends ConsumerState<TeamThreadScreen> {
   final input = TextEditingController();
   bool busy = false;
-  String? error, key, payload, lastRead;
+  String? key, payload, lastRead;
   @override
   void dispose() {
     input.dispose();
@@ -185,28 +187,43 @@ class _ThreadState extends ConsumerState<TeamThreadScreen> {
       key = newId('team_message');
       payload = body;
     }
-    setState(() {
-      busy = true;
-      error = null;
-    });
+    setState(() => busy = true);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await ref.read(workforceRepositoryProvider).send(widget.id, body, key!);
-      input.clear();
+      container.refresh(workforceDataProvider('conversations'));
+      if (!mounted) return;
+      if (input.text.trim() == body) input.clear();
       payload = null;
       key = null;
       ref.invalidate(teamThreadProvider(widget.id));
-      ref.invalidate(workforceDataProvider('conversations'));
-    } catch (e) {
-      if (mounted) setState(() => error = '$e');
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              wt(
+                context,
+                'Message not sent. Your text is retained.',
+                'لم ترسل الرسالة. تم الاحتفاظ بالنص.',
+              ),
+            ),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   Future<void> markRead(String marker) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
-      await ref.read(workforceRepositoryProvider).markRead(widget.id);
-      if (mounted) ref.invalidate(workforceDataProvider('conversations'));
+      await ref
+          .read(workforceRepositoryProvider)
+          .markRead(widget.id, messageId: marker);
+      // Refresh even if Back was pressed while the write was in flight.
+      container.refresh(workforceDataProvider('conversations'));
     } catch (_) {
       if (mounted && lastRead == marker) lastRead = null;
     }
@@ -214,69 +231,56 @@ class _ThreadState extends ConsumerState<TeamThreadScreen> {
 
   @override
   Widget build(BuildContext c) {
-    ref.listen(teamThreadProvider(widget.id), (previous, next) {
-      final messages = next.valueOrNull == null
-          ? <WorkspaceData>[]
-          : rows(next.valueOrNull!['rows']);
-      final marker = messages.lastOrNull?['id'] as String?;
-      if (marker != null && marker != lastRead) {
-        lastRead = marker;
-        unawaited(markRead(marker));
-      }
-    });
-    return AppScaffold(
-      title: wt(c, 'Team conversation', 'محادثة الفريق'),
+    final t = AppLocalizations.of(c)!;
+    final provider = teamThreadProvider(widget.id);
+    final data = ref.watch(provider);
+    final me = ref.watch(currentUserProvider)?.id;
+    final thread = data.valueOrNull;
+    final incoming =
+        rows(
+              thread?['rows'],
+            ).where((message) => message['sender_id'] != me).lastOrNull?['id']
+            as String?;
+    final visible =
+        (ModalRoute.isCurrentOf(c) ?? true) && TickerMode.valuesOf(c).enabled;
+    if (visible && me != null && incoming != null && incoming != lastRead) {
+      lastRead = incoming;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            (ModalRoute.isCurrentOf(context) ?? true) &&
+            TickerMode.valuesOf(context).enabled &&
+            ref.read(currentUserProvider)?.id == me) {
+          unawaited(markRead(incoming));
+        } else if (mounted && lastRead == incoming) {
+          lastRead = null;
+        }
+      });
+    }
+    return ConversationView(
+      title:
+          (thread?['peer_name'] as String?) ??
+          wt(c, 'Team conversation', 'محادثة الفريق'),
       actions: const [StaffTopActions()],
-      onRefresh: () async => ref.invalidate(teamThreadProvider(widget.id)),
-      children: [
-        WorkspaceAsync(
-          value: ref.watch(teamThreadProvider(widget.id)),
-          retry: () => ref.invalidate(teamThreadProvider(widget.id)),
-          builder: (data) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final message in rows(data['rows']))
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ReadableLabel(
-                          '${message['sender_name']} · ${wallDate(message['sent_at'])} ${wallTime(message['sent_at'])}',
-                        ),
-                        SelectableText(message['body'] as String),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        if (error != null)
-          ReadableLabel(
-            '${wt(c, 'Message not sent. Your text is retained.', 'لم ترسل الرسالة. تم الاحتفاظ بالنص.')} $error',
-          ),
-        TextField(
-          controller: input,
-          enabled: !busy,
-          minLines: 2,
-          maxLines: 6,
-          maxLength: 4000,
-          decoration: InputDecoration(labelText: wt(c, 'Message', 'الرسالة')),
-        ),
-        FilledButton.icon(
-          onPressed: busy ? null : send,
-          icon: const Icon(Icons.send),
-          label: ReadableLabel(
-            busy
-                ? wt(c, 'Sending…', 'جارٍ الإرسال…')
-                : error == null
-                ? wt(c, 'Send', 'إرسال')
-                : wt(c, 'Retry send', 'إعادة الإرسال'),
-          ),
-        ),
-      ],
+      messages: data.whenData(
+        (data) => [
+          for (final message in rows(data['rows']))
+            (
+              id: message['id'] as String,
+              body: message['body'] as String,
+              sentAt: DateTime.fromMillisecondsSinceEpoch(
+                (message['sent_at'] as num).toInt() * 1000,
+              ),
+              mine: message['sender_id'] == me,
+            ),
+        ],
+      ),
+      emptyMessage: t.noMessagesYet,
+      onRetry: () => ref.invalidate(provider),
+      onRefresh: () async => ref.refresh(provider.future),
+      controller: input,
+      sending: busy,
+      onSend: data.hasValue ? send : null,
+      maxLength: 4000,
     );
   }
 }

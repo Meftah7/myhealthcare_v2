@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { Store, id, digest } from './store.mjs';
+import { SCHEMA_VERSION, Store, id, digest } from './store.mjs';
 import { createApi } from './server.mjs';
 import { deliverPending, encryptedBackup, restoreBackup, renderEnglishPdf, renderPending } from './workers.mjs';
 
@@ -155,7 +155,7 @@ test('encrypted backup restores exact files, schema and data while invalidating 
   assert.throws(() => restoreBackup({ archive, key: backupKey, directory: target }));
   const restored = new Store({ directory: target, fileKey: f.key });
   try { assert.deepEqual(restored.readFile(uploaded.body.id), original); assert.equal(restored.get('SELECT count(*) n FROM sessions').n, 0);
-    assert.equal(restored.get('PRAGMA user_version').user_version, 4); }
+    assert.equal(restored.get('PRAGMA user_version').user_version, SCHEMA_VERSION); }
   finally { restored.close(); }
   assert.equal(existsSync(join(target, '.restore-incomplete')), false);
 });

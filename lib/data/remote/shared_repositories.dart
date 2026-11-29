@@ -90,6 +90,17 @@ class RemoteReferralRequestRepository extends SharedUnavailable
       isUtc: true,
     ),
     appointmentId: r['appointment'] as String?,
+    receivingDepartmentId: r['receiving_department'] as String?,
+    ownerStaffId: r['owner_staff'] as String?,
+    linkedAppointmentId: r['linked_appointment'] as String?,
+    decidedByAdminId: r['decided_by'] as String?,
+    decidedAt: r['decided_at'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(
+            r['decided_at'] as int,
+            isUtc: true,
+          ),
+    decisionNote: r['decision_note'] as String?,
     version: r['version'] as int,
   );
   @override
@@ -120,7 +131,64 @@ class RemoteReferralRequestRepository extends SharedUnavailable
   Future<Result<List<ReferralRequest>>> pending() => _guard(
     () async => [
       for (final r in await _list(client, '/api/workspace/referrals'))
-        if (r['status'] == 'pending') _request(r),
+        if (const {'pending', 'clarificationRequested'}.contains(r['status']))
+          _request(r),
+    ],
+  );
+
+  @override
+  Future<Result<ReferralRequest>> acceptForBooking({
+    required String id,
+    required String departmentId,
+    required int expectedVersion,
+    String? specialistId,
+  }) => _guard(
+    () async => _request(
+      await _post(client, '/api/workspace/referrals/$id/accept', {
+        'departmentId': departmentId,
+        'specialistId': specialistId,
+        'expectedVersion': expectedVersion,
+      }),
+    ),
+  );
+
+  @override
+  Future<Result<ReferralRequest>> transition({
+    required String id,
+    required ReferralRequestStatus status,
+    required String actorId,
+    required String ownerStaffId,
+    String? coverageStaffId,
+    String? handoverNote,
+    DateTime? dueAt,
+    WorkPriority? priority,
+    int? expectedVersion,
+  }) => _guard(() async {
+    if (status != ReferralRequestStatus.clarificationRequested ||
+        actorId != client.user?['id']) {
+      throw const SharedModeUnavailableFailure();
+    }
+    return _request(
+      await _post(client, '/api/workspace/referrals/$id/return', {
+        'note': handoverNote,
+        'expectedVersion': expectedVersion,
+      }),
+    );
+  });
+
+  @override
+  Future<Result<List<ReferralRequest>>> reviewed() => _guard(
+    () async => [
+      for (final row in await _list(client, '/api/workspace/referrals'))
+        if (const {
+          'clarificationRequested',
+          'accepted',
+          'arranged',
+          'actioned',
+          'rejected',
+          'closed',
+        }.contains(row['status']))
+          _request(row),
     ],
   );
   @override
@@ -409,6 +477,7 @@ Appointment _appointment(Map<String, dynamic> j) {
     slotStart: _at(j['start']),
     slotEnd: _at(j['end']),
     visitType: _enum(VisitType.values, j['visitType'], VisitType.followUp),
+    departmentId: j['departmentId'] as String?,
     status: status,
     bookedAt: _atOrNull(j['bookedAt']) ?? _at(j['start']),
     remindersSent: 0,
@@ -727,7 +796,30 @@ class RemoteAppointmentRepository extends SharedUnavailable
         'end': r.end.toUtc().toIso8601String(),
         'reason': r.reasonText,
         'visitType': r.visitType.name,
+        if (r.referralRequestId case final referral?)
+          'referralRequestId': referral,
         'idempotencyKey': (r.idempotencyKey ?? IdempotencyKey.generate()).value,
+      }),
+    );
+  });
+
+  @override
+  Future<Result<Appointment>> reschedule({
+    required String id,
+    required String patientId,
+    required DateTime newStart,
+    required DateTime newEnd,
+    Set<ReminderChannel>? enabledChannels,
+    int? expectedVersion,
+  }) => _guard(() async {
+    final version =
+        expectedVersion ?? (await byId(id)).valueOrNull?.version ?? 1;
+    return _appointment(
+      await _post(client, '/api/appointments/$id/reschedule', {
+        'patientId': patientId,
+        'start': newStart.toUtc().toIso8601String(),
+        'end': newEnd.toUtc().toIso8601String(),
+        'expectedVersion': version,
       }),
     );
   });

@@ -127,8 +127,7 @@ void main() {
             (widget) =>
                 widget is CompactNavigation ||
                 widget is NavigationRail ||
-                (widget is SizedBox && widget.width == 272) ||
-                (widget is SizedBox && widget.width == 248),
+                widget.key == const ValueKey('app-sidebar'),
           ),
           findsOneWidget,
         );

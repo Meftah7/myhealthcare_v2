@@ -25,15 +25,42 @@ class ThreadTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final last = thread.lastMessage;
+    return ConversationTile(
+      name: thread.counterpartName,
+      preview: last.body,
+      at: last.sentAt,
+      mine: last.fromStaff == viewerIsStaff,
+      unread: viewerIsStaff ? thread.unreadForStaff : thread.unreadForPatient,
+      onTap: onTap,
+    );
+  }
+}
+
+class ConversationTile extends StatelessWidget {
+  const ConversationTile({
+    required this.name,
+    required this.preview,
+    required this.at,
+    required this.unread,
+    required this.onTap,
+    this.mine = false,
+    super.key,
+  });
+
+  final String name;
+  final String? preview;
+  final DateTime? at;
+  final int unread;
+  final VoidCallback onTap;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final unread = viewerIsStaff
-        ? thread.unreadForStaff
-        : thread.unreadForPatient;
-    final last = thread.lastMessage;
-    final prefix = last.fromStaff == viewerIsStaff
-        ? AppLocalizations.of(context)!.youPrefix
-        : '';
+    final strings = AppLocalizations.of(context)!;
+    final prefix = mine ? strings.youPrefix : '';
 
     return AppCard(
       onTap: onTap,
@@ -44,7 +71,7 @@ class ThreadTile extends StatelessWidget {
             radius: 20,
             backgroundColor: scheme.primaryContainer,
             child: Text(
-              _initials(thread.counterpartName),
+              _initials(name),
               style: theme.textTheme.labelLarge?.copyWith(
                 color: scheme.onPrimaryContainer,
               ),
@@ -58,16 +85,14 @@ class ThreadTile extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ReadableLabel(
-                      thread.counterpartName,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    Text(
-                      fmtTimeAgo(last.sentAt),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                    ReadableLabel(name, style: theme.textTheme.titleSmall),
+                    if (at != null)
+                      Text(
+                        fmtTimeAgo(at!),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 2),
@@ -75,7 +100,7 @@ class ThreadTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '$prefix${last.body}',
+                        '$prefix${preview ?? ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -96,6 +121,7 @@ class ThreadTile extends StatelessWidget {
                         ),
                         child: Text(
                           '$unread',
+                          semanticsLabel: '$unread ${strings.recordsUnread}',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: scheme.onPrimary,
                           ),
@@ -125,4 +151,46 @@ class ThreadTile extends StatelessWidget {
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return (parts.first[0] + parts.last[0]).toUpperCase();
   }
+}
+
+class ConversationList extends StatelessWidget {
+  const ConversationList({
+    required this.onRefresh,
+    required this.items,
+    this.controls = const [],
+    this.status,
+    super.key,
+  });
+
+  final Future<void> Function() onRefresh;
+  final List<Widget> items;
+  final List<Widget> controls;
+  final Widget? status;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: Space.maxContentWidth),
+      child: RefreshIndicator(
+        onRefresh: onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(
+            Space.md,
+            Space.md,
+            Space.md,
+            Space.xxl,
+          ),
+          children: [
+            ...controls,
+            ?status,
+            for (final (i, item) in items.indexed) ...[
+              if (i > 0) const SizedBox(height: Space.sm),
+              item,
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
 }

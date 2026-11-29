@@ -129,8 +129,11 @@ class SharedClient {
         );
       }
       if (status >= 500) {
-        throw const NetworkFailure(
-          'The server could not complete this operation. Retry after checking its status.',
+        // Server messages explain what stopped it (a renderer or payment
+        // provider that is unavailable) and what is safe to retry.
+        throw NetworkFailure(
+          serverMessage() ??
+              'The server could not complete this operation. Retry after checking its status.',
         );
       }
       if (status >= 400) {

@@ -105,7 +105,7 @@ abstract interface class BillingRepository {
   /// released so the patient can try again. Never charges. Scoped to
   /// [patientId] for a patient; everything for an admin. Returns how many
   /// were resolved.
-  Future<Result<int>> reconcile({String? patientId});
+  Future<Result<int>> reconcile({String? patientId, String? transactionId});
 
   /// Records money taken outside the app (cash or card at the desk) against
   /// an open invoice. The receipt reference is required.

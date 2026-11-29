@@ -70,6 +70,15 @@ class SickLeaveRepositoryImpl implements SickLeaveRepository {
   @override
   Future<Result<SickLeaveCertificate>> byId(String id) {
     return Result.guardAsync(() async {
+      final actor = await _access.principal();
+      if (actor?.isAdmin ?? false) {
+        await _access.require(
+          Permission.decideSickLeave,
+          entityType: 'sick_leave',
+          entityId: id,
+        );
+        return _row(id);
+      }
       final row = await (_db.select(
         _db.sickLeaveCertificates,
       )..where((c) => c.id.equals(id))).getSingleOrNull();

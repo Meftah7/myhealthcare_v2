@@ -26,6 +26,8 @@ abstract class ReferralRequest with _$ReferralRequest {
     DateTime? dueAt,
     @Default(WorkPriority.routine) WorkPriority priority,
     String? handoverNote,
+    String? receivingDepartmentId,
+    String? linkedAppointmentId,
     @Default(1) int version,
   }) = _ReferralRequest;
 

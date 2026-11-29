@@ -316,7 +316,7 @@ final _appointmentsIntent = _re(
   '|موعد|مواعيد|احجز|أحجز|حجز',
 );
 final _recordsIntent = _re(
-  r'\b(records?|reports|my reports?|results|lab results?|labs?|documents|files|history|timeline|imaging)\b'
+  r'\b(records?|reports|my reports?|results|lab results?|labs?|files|timeline|imaging)\b'
   '|سجل|سجلات|سجلاتي|تقارير|تقاريري|نتائج|نتائجي|ملفاتي',
 );
 final _messagesIntent = _re(
@@ -336,6 +336,10 @@ final _profileIntent = _re(
   r'\b(profile|password|personal (info|information|details)|my account|account settings|settings|language|dark mode|theme)\b'
   '|ملفي|الملف الشخصي|كلمة المرور|الإعدادات|الاعدادات|اللغة',
 );
+final _paymentsIntent = _re(
+  r'\b(?:payments?|invoices?|billing|pay (?:my|a|the) bill)\b|المدفوعات|الفواتير',
+);
+final _nutritionIntent = _re(r'\bnutrition\b|التغذية');
 
 /// The screens a message asks to go to, in a stable order. Inside a document
 /// conversation only an explicit "where / how do I / open…" question that is
@@ -357,6 +361,8 @@ List<AssistantAction> navigationRequests(
     if (_medicationsIntent.hasMatch(text)) AssistantAction.openMedications,
     if (sickLeave) AssistantAction.openSickLeave,
     if (_profileIntent.hasMatch(text)) AssistantAction.openProfile,
+    if (_paymentsIntent.hasMatch(text)) AssistantAction.openPayments,
+    if (_nutritionIntent.hasMatch(text)) AssistantAction.openNutrition,
     if (!upload && !sickLeave && _recordsIntent.hasMatch(text))
       AssistantAction.openRecords,
   ];
@@ -423,6 +429,16 @@ abstract final class AssistantText {
       : 'This summary covers only part of the document.';
 
   static String navigation(AssistantAction action, bool ar) => switch (action) {
+    AssistantAction.openAppointmentHistory =>
+      ar
+          ? 'افتح المواعيد لاختيار الزيارة.'
+          : 'Open appointments to choose a visit.',
+    AssistantAction.openPayments =>
+      ar ? 'افتح المدفوعات لعرض الفواتير.' : 'Open Payments to view invoices.',
+    AssistantAction.openNutrition =>
+      ar
+          ? 'افتح التغذية لعرض أدوات التغذية.'
+          : 'Open Nutrition to find nutrition tools.',
     AssistantAction.openAppointments =>
       ar
           ? 'افتح حجز موعد لاختيار الطبيب ومعرفة الأوقات المتاحة.'

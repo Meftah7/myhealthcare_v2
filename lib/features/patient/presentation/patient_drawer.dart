@@ -12,7 +12,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/theme.dart';
-import '../../../core/presentation/app_scaffold.dart';
 import '../../../core/presentation/confirm_dialog.dart';
 import '../../../core/presentation/readable_label.dart';
 import '../../../core/ui/patient/patient_components.dart';
@@ -23,10 +22,10 @@ import '../../service_catalog/domain/patient_catalog.dart';
 import 'patient_account_action.dart';
 
 class PatientDrawer extends ConsumerWidget {
-  const PatientDrawer({this.primaryEntries, super.key});
+  const PatientDrawer({this.inSidebar = false, super.key});
 
   /// Present the same account actions inline on expanded patient windows.
-  final List<Widget>? primaryEntries;
+  final bool inSidebar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,7 +40,7 @@ class PatientDrawer extends ConsumerWidget {
     /// Close the drawer first, then act — so back behaviour and focus land
     /// on the destination, not on a closing drawer.
     void close(VoidCallback then) {
-      if (primaryEntries == null) Navigator.of(context).pop();
+      if (!inSidebar) Navigator.of(context).pop();
       then();
     }
 
@@ -88,84 +87,83 @@ class PatientDrawer extends ConsumerWidget {
 
     void go(String route) => close(() => router.go(route));
 
-    final content = SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: Space.lg),
-        children: [
-          if (primaryEntries == null) const _DrawerHeader(),
-          if (primaryEntries != null) ...[
-            const Padding(
-              padding: EdgeInsets.all(Space.lg),
-              child: AppBrandLockup(),
-            ),
-            ...primaryEntries!,
-          ],
-          Divider(color: palette.divider),
-          section(t.paDrawerAccount),
-          for (final action in PatientAccountAction.values)
-            row(
-              key: ValueKey('drawer-${action.name}'),
-              icon: action.icon,
-              label: action.title(t),
-              onTap: () => go(action.route),
-            ),
-          section(t.paDrawerSupplementary),
-          for (final item in PatientCatalog.drawerTools)
-            row(
-              key: ValueKey('drawer-${item.id}'),
-              icon: item.icon,
-              label: item.title(t),
-              futureWork: item.isFutureWork,
-              onTap: () => close(() => openCatalogItem(context, ref, item)),
-            ),
-          section(t.paDrawerAbout),
-          row(
-            key: const ValueKey('drawer-about'),
-            icon: Icons.info_outline,
-            label: t.paAboutMyHealth,
-            onTap: () => close(
-              () => showAboutDialog(
-                context: context,
-                applicationName: 'myhealth',
-                applicationLegalese: t.paAboutBody,
-              ),
-            ),
+    final actions = <Widget>[
+      Divider(color: palette.divider),
+      section(t.paDrawerAccount),
+      for (final action in PatientAccountAction.values)
+        row(
+          key: ValueKey('drawer-${action.name}'),
+          icon: action.icon,
+          label: action.title(t),
+          onTap: () => go(action.route),
+        ),
+      section(t.paDrawerSupplementary),
+      for (final item in PatientCatalog.drawerTools)
+        row(
+          key: ValueKey('drawer-${item.id}'),
+          icon: item.icon,
+          label: item.title(t),
+          futureWork: item.isFutureWork,
+          onTap: () => close(() => openCatalogItem(context, ref, item)),
+        ),
+      section(t.paDrawerAbout),
+      row(
+        key: const ValueKey('drawer-about'),
+        icon: Icons.info_outline,
+        label: t.paAboutMyHealth,
+        onTap: () => close(
+          () => showAboutDialog(
+            context: context,
+            applicationName: 'myhealth',
+            applicationLegalese: t.paAboutBody,
           ),
-          row(
-            key: const ValueKey('drawer-terms'),
-            icon: Icons.gavel_outlined,
-            label: t.paTerms,
-            onTap: () => close(() => router.push(AppRoutes.policyTerms)),
-          ),
-          row(
-            key: const ValueKey('drawer-privacy'),
-            icon: Icons.privacy_tip_outlined,
-            label: t.paPrivacy,
-            onTap: () => close(() => router.push(AppRoutes.policyPrivacy)),
-          ),
-          const SizedBox(height: Space.sm),
-          Divider(color: palette.divider),
-          row(
-            key: const ValueKey('drawer-sign-out'),
-            icon: Icons.logout,
-            label: t.signOut,
-            onTap: () => close(() async {
-              final ok = await confirm(
-                context,
-                title: t.signOutConfirmTitle,
-                message: t.signOutConfirmBody,
-                confirmLabel: t.signOut,
-                destructive: true,
-              );
-              if (ok) unawaited(session.logout());
-            }),
-          ),
-        ],
+        ),
+      ),
+      row(
+        key: const ValueKey('drawer-terms'),
+        icon: Icons.gavel_outlined,
+        label: t.paTerms,
+        onTap: () => close(() => router.push(AppRoutes.policyTerms)),
+      ),
+      row(
+        key: const ValueKey('drawer-privacy'),
+        icon: Icons.privacy_tip_outlined,
+        label: t.paPrivacy,
+        onTap: () => close(() => router.push(AppRoutes.policyPrivacy)),
+      ),
+      const SizedBox(height: Space.sm),
+      Divider(color: palette.divider),
+      row(
+        key: const ValueKey('drawer-sign-out'),
+        icon: Icons.logout,
+        label: t.signOut,
+        onTap: () => close(() async {
+          final ok = await confirm(
+            context,
+            title: t.signOutConfirmTitle,
+            message: t.signOutConfirmBody,
+            confirmLabel: t.signOut,
+            destructive: true,
+          );
+          if (ok) unawaited(session.logout());
+        }),
+      ),
+    ];
+    if (inSidebar) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: actions,
+      );
+    }
+    return Drawer(
+      backgroundColor: palette.card,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: Space.lg),
+          children: [const _DrawerHeader(), ...actions],
+        ),
       ),
     );
-    return primaryEntries == null
-        ? Drawer(backgroundColor: palette.card, child: content)
-        : Material(color: palette.card, child: content);
   }
 }
 

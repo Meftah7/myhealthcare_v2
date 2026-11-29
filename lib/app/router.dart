@@ -19,6 +19,7 @@ import '../core/ui/patient/patient_bottom_navigation.dart';
 import '../domain/enums.dart';
 import '../features/admin/presentation/admin_ai_log_screen.dart';
 import '../features/admin/presentation/admin_appointments_screen.dart';
+import '../features/admin/presentation/admin_payments_screen.dart';
 import '../features/admin/presentation/admin_billing_screen.dart';
 import '../features/admin/presentation/admin_clinic_documents.dart';
 import '../features/admin/presentation/admin_finance_report.dart';
@@ -275,10 +276,11 @@ abstract final class AppRoutes {
 
   // Admin — operational pushes from the dashboard Quick actions
   static const adminAppointments = '/admin/appointments';
+  static const adminRequests = '/admin/requests';
   static const adminFeedback = '/admin/feedback';
   static const adminHomeVisits = '/admin/dashboard/home-visits';
-  static const adminReferralRequests = '/admin/dashboard/referral-requests';
-  static const adminSickLeaveRequests = '/admin/dashboard/sick-leave-requests';
+  static const adminReferralRequests = adminRequests;
+  static const adminSickLeaveRequests = '$adminRequests?type=sick-leave';
 
   /// Unowned / overdue clinical work and delivery problems (Phase 6).
   static const adminWorkQueue = '/admin/dashboard/work';
@@ -408,14 +410,6 @@ GoRouter buildAppRouter(Ref ref, Listenable refresh) {
       ),
       // Operational pushes from the dashboard Quick actions — full-screen over
       // the shell, with the admin top bar.
-      GoRoute(
-        path: '/admin/rooms',
-        builder: (_, _) => const ClinicRoomsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.adminAppointments,
-        builder: (_, _) => const AdminAppointmentsScreen(),
-      ),
       GoRoute(
         path: AppRoutes.adminFeedback,
         builder: (_, _) => const WorkspaceFeedbackScreen(),
@@ -672,8 +666,7 @@ StatefulShellRoute _patientShell() {
         ),
         destinations: destinations,
         drawer: const PatientDrawer(),
-        expandedAccountBuilder: (entries) =>
-            PatientDrawer(primaryEntries: entries),
+        sidebarExtras: const PatientDrawer(inSidebar: true),
         selectedDestinationFor: (branch) => branch < 5 ? branch : 0,
         resetBranchesOnSelect: const {2},
         compactBarBuilder: (context, selected, onSelected) =>
@@ -960,9 +953,8 @@ List<RouteBase> _chartPages() => [
 StatefulShellRoute _staffShell() {
   return StatefulShellRoute.indexedStack(
     // Tab order for every staff role: Home | Schedule | Patients | Chat |
-    // Settings ([StaffTab]). The patient bar renders them on phones, the
-    // patient rail and a staff sidebar on wider windows — the same
-    // breakpoints as the patient app. Each branch keeps its own stack, so a
+    // Settings ([StaffTab]). The shared shell renders them on all window sizes.
+    // Each branch keeps its own stack, so a
     // tab switch preserves the selected day, a search and the scroll offset.
     builder: (context, state, navigationShell) {
       final destinations = staffDestinations(context);
@@ -970,7 +962,6 @@ StatefulShellRoute _staffShell() {
         navigationShell: navigationShell,
         contextHeader: const StaffPatientContextHeader(),
         destinations: destinations,
-        expandedAccountBuilder: (entries) => StaffSidebar(entries: entries),
         compactBarBuilder: (context, selected, onSelected) =>
             PatientBottomNavigation(
               destinations: destinations,
@@ -1210,36 +1201,44 @@ StatefulShellRoute _adminShell() {
   return StatefulShellRoute.indexedStack(
     builder: (context, state, navigationShell) {
       final t = AppLocalizations.of(context)!;
+      final arabic = Localizations.localeOf(context).languageCode == 'ar';
+      final destinations = [
+        AppDestination(
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home,
+          label: t.navHome,
+        ),
+        AppDestination(
+          icon: Icons.assignment_outlined,
+          selectedIcon: Icons.assignment,
+          label: arabic ? 'الطلبات' : 'Requests',
+        ),
+        AppDestination(
+          icon: Icons.calendar_month_outlined,
+          selectedIcon: Icons.calendar_month,
+          label: arabic ? 'المواعيد' : 'Appointments',
+        ),
+        AppDestination(
+          icon: Icons.receipt_long_outlined,
+          selectedIcon: Icons.receipt_long,
+          label: t.paymentsTitle,
+        ),
+        AppDestination(
+          icon: Icons.settings_outlined,
+          selectedIcon: Icons.settings,
+          label: arabic ? 'الإعدادات' : 'Settings',
+        ),
+      ];
       return AppShell(
         navigationShell: navigationShell,
-        keepCompactSectionsVisible: true,
-        destinations: [
-          AppDestination(
-            icon: Icons.dashboard_outlined,
-            selectedIcon: Icons.dashboard,
-            label: t.navDashboard,
-          ),
-          AppDestination(
-            icon: Icons.manage_accounts_outlined,
-            selectedIcon: Icons.manage_accounts,
-            label: t.navUsers,
-          ),
-          AppDestination(
-            icon: Icons.apartment_outlined,
-            selectedIcon: Icons.apartment,
-            label: t.navDepartments,
-          ),
-          AppDestination(
-            icon: Icons.receipt_long_outlined,
-            selectedIcon: Icons.receipt_long,
-            label: t.navBilling,
-          ),
-          AppDestination(
-            icon: Icons.account_circle_outlined,
-            selectedIcon: Icons.account_circle,
-            label: t.profile,
-          ),
-        ],
+        destinations: destinations,
+        compactBarBuilder: (_, selected, onSelected) => PatientBottomNavigation(
+          destinations: destinations,
+          selectedIndex: selected,
+          onSelected: onSelected,
+          centerIndex: null,
+          collapseWhenCrowded: false,
+        ),
       );
     },
     branches: [
@@ -1264,11 +1263,20 @@ StatefulShellRoute _adminShell() {
               ),
               GoRoute(
                 path: 'referral-requests',
-                builder: (_, _) => const AdminReferralRequestsScreen(),
+                redirect: (_, state) =>
+                    state.uri.replace(path: AppRoutes.adminRequests).toString(),
               ),
               GoRoute(
                 path: 'sick-leave-requests',
-                builder: (_, _) => const AdminSickLeaveRequestsScreen(),
+                redirect: (_, state) => state.uri
+                    .replace(
+                      path: AppRoutes.adminRequests,
+                      queryParameters: {
+                        ...state.uri.queryParameters,
+                        'type': 'sick-leave',
+                      },
+                    )
+                    .toString(),
               ),
               GoRoute(
                 path: 'work',
@@ -1288,6 +1296,46 @@ StatefulShellRoute _adminShell() {
       StatefulShellBranch(
         routes: [
           GoRoute(
+            path: AppRoutes.adminRequests,
+            builder: (_, state) =>
+                state.uri.queryParameters['type'] == 'sick-leave'
+                ? const AdminSickLeaveRequestsScreen()
+                : const AdminReferralRequestsScreen(),
+          ),
+        ],
+      ),
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: AppRoutes.adminAppointments,
+            builder: (_, _) => const AdminAppointmentsScreen(),
+          ),
+        ],
+      ),
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: AppRoutes.adminBilling,
+            builder: (_, state) => AdminPaymentsScreen(
+              initialHistory: state.uri.queryParameters['view'] == 'history',
+            ),
+            routes: [
+              GoRoute(
+                path: 'invoices',
+                builder: (_, _) => const AdminBillingScreen(),
+              ),
+              GoRoute(
+                path: 'exceptions',
+                builder: (_, _) => const AdminFinanceReportScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      StatefulShellBranch(
+        initialLocation: AppRoutes.adminProfile,
+        routes: [
+          GoRoute(
             path: AppRoutes.adminUsers,
             builder: (_, _) => const UserManagementScreen(),
             routes: [
@@ -1298,13 +1346,13 @@ StatefulShellRoute _adminShell() {
               ),
             ],
           ),
-        ],
-      ),
-      StatefulShellBranch(
-        routes: [
           GoRoute(
             path: AppRoutes.adminDepartments,
             builder: (_, _) => const DepartmentsScreen(),
+          ),
+          GoRoute(
+            path: '/admin/rooms',
+            builder: (_, _) => const ClinicRoomsScreen(),
           ),
           GoRoute(
             path: '/admin/clinic',
@@ -1316,24 +1364,6 @@ StatefulShellRoute _adminShell() {
               ),
             ],
           ),
-        ],
-      ),
-      StatefulShellBranch(
-        routes: [
-          GoRoute(
-            path: AppRoutes.adminBilling,
-            builder: (_, _) => const AdminBillingScreen(),
-            routes: [
-              GoRoute(
-                path: 'exceptions',
-                builder: (_, _) => const AdminFinanceReportScreen(),
-              ),
-            ],
-          ),
-        ],
-      ),
-      StatefulShellBranch(
-        routes: [
           GoRoute(
             path: AppRoutes.adminProfile,
             builder: (_, _) => const AdminProfileScreen(),

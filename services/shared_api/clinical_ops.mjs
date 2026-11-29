@@ -59,7 +59,7 @@ export function clinicalOps({ store, now, path, method, url, body, actor, issueC
     const limit=Number(url.searchParams.get('limit')??50),offset=Number(url.searchParams.get('offset')??0);
     requireThat(Number.isInteger(limit)&&limit>0&&limit<=200&&Number.isInteger(offset)&&offset>=0,400,'Invalid page.');
     const rows = desk
-      ? store.all("SELECT * FROM users WHERE role='patient' AND (lower(name) LIKE ? OR lower(email) LIKE ?) ORDER BY name,id LIMIT ? OFFSET ?", q, q,limit,offset)
+      ? store.all("SELECT * FROM users WHERE role='patient' AND (lower(name) LIKE ? OR lower(email) LIKE ? OR national_id LIKE ?) ORDER BY name,id LIMIT ? OFFSET ?", q, q,q,limit,offset)
       : store.all(`SELECT users.* FROM users WHERE users.role='patient' AND (
           EXISTS(SELECT 1 FROM care WHERE care.patient=users.id AND care.staff=?) OR
           EXISTS(SELECT 1 FROM appointments a WHERE a.patient=users.id AND a.staff=?) OR

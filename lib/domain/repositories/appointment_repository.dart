@@ -155,6 +155,7 @@ class BookingRequest {
     required this.visitType,
     this.departmentId,
     this.reasonText,
+    this.referralRequestId,
     this.noShowRisk,
     this.riskBand,
     this.bookedForName,
@@ -170,6 +171,7 @@ class BookingRequest {
   final VisitType visitType;
   final String? departmentId;
   final String? reasonText;
+  final String? referralRequestId;
   final double? noShowRisk;
   final RiskBand? riskBand;
 

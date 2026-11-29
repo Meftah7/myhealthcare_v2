@@ -388,12 +388,14 @@ Future<Uint8List> sickLeavePdf({
   String? clinicianLicence,
   String? verificationCode,
   bool arabic = false,
+  bool reviewCopy = false,
 }) {
   final s = PdfStrings.of(arabic: arabic);
   final c = certificate;
+  final reviewLabel = arabic ? 'نسخة للمراجعة فقط' : 'For review only';
   String day(DateTime d) => pdfShortDate(d, arabic: arabic);
   return ClinicPdf.build(
-    title: s.certificateTitle,
+    title: reviewCopy ? reviewLabel : s.certificateTitle,
     subtitle: s.issuedOn(day(c.issuedAt)),
     patient: patient,
     arabic: arabic,
@@ -401,7 +403,7 @@ Future<Uint8List> sickLeavePdf({
       issuer: '$issuingClinician · ${ClinicPdf.clinicName}',
       source: s.sourceClinicRecord,
       documentDate: c.issuedAt,
-      status: s.statusIssued,
+      status: reviewCopy ? reviewLabel : s.statusIssued,
       reference: c.id,
     ),
     body: [
@@ -410,7 +412,7 @@ Future<Uint8List> sickLeavePdf({
         pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Text(s.certificateBody, style: _bodyStyle),
+            if (!reviewCopy) pw.Text(s.certificateBody, style: _bodyStyle),
             pw.SizedBox(height: 12),
             pdfKeyValue(s.reason, c.diagnosis),
             pdfKeyValue(s.from, day(c.fromDate)),
@@ -421,14 +423,16 @@ Future<Uint8List> sickLeavePdf({
           ],
         ),
       ),
-      _signatureBlock(
-        s,
-        s.clinician,
-        issuingClinician,
-        day(c.issuedAt),
-        licenceNo: clinicianLicence,
-      ),
-      if (verificationCode != null) _verificationBlock(s, verificationCode),
+      if (!reviewCopy)
+        _signatureBlock(
+          s,
+          s.clinician,
+          issuingClinician,
+          day(c.issuedAt),
+          licenceNo: clinicianLicence,
+        ),
+      if (!reviewCopy && verificationCode != null)
+        _verificationBlock(s, verificationCode),
     ],
   );
 }

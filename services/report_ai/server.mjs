@@ -56,8 +56,8 @@ const CARE_GUIDE_TOPICS = new Map([
 // Generic definition vocabulary each lab topic may use (English and Arabic).
 // Any other medical term in a reply is still rejected.
 const CARE_GUIDE_VOCABULARY = new Map([
-  ['hemoglobin', 'hemoglobin haemoglobin protein red blood cells oxygen blood هيموغلوبين الهيموغلوبين بروتين خلايا الدم الحمراء الأكسجين أكسجين الدم دم'],
-  ['hba1c', 'HbA1c glycated hemoglobin haemoglobin glucose blood sugar red blood cells average months الهيموغلوبين السكري هيموغلوبين سكري السكر سكر الجلوكوز جلوكوز الغلوكوز غلوكوز الدم دم خلايا الدم الحمراء'],
+  ['hemoglobin', 'hemoglobin haemoglobin protein red blood cells oxygen blood هيموغلوبين الهيموغلوبين هيموجلوبين الهيموجلوبين خضاب بروتين خلايا كريات الدم الحمراء الأكسجين أكسجين الدم دم'],
+  ['hba1c', 'HbA1c glycated hemoglobin haemoglobin glucose blood sugar red blood cells average months الهيموغلوبين السكري الهيموجلوبين هيموغلوبين هيموجلوبين سكري التراكمي السكر سكر الجلوكوز جلوكوز الغلوكوز غلوكوز الدم دم خلايا الدم الحمراء'],
   ['glucose', 'glucose blood sugar energy الجلوكوز جلوكوز الغلوكوز غلوكوز السكر سكر الدم دم طاقة'],
   ['creatinine', 'creatinine waste product muscle muscles kidney kidneys filter blood الكرياتينين كرياتينين فضلات العضلات عضلات الكلى كلى الدم دم'],
 ]);

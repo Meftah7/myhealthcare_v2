@@ -220,6 +220,10 @@ class StaffWorkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = PatientPalette.of(context);
+    final badge = title == null ? null : status?.badge();
+    final stackStatus =
+        MediaQuery.sizeOf(context).width < 520 &&
+        MediaQuery.textScalerOf(context).scale(14) >= 22;
     return Padding(
       padding: const EdgeInsets.only(top: Space.sm),
       child: SurfaceCard(
@@ -241,12 +245,20 @@ class StaffWorkCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (status != null && title != null) ...[
+                if (badge != null && !stackStatus) ...[
                   const SizedBox(width: Space.xs),
-                  Flexible(child: status!.badge()),
+                  Flexible(child: badge),
                 ],
               ],
             ),
+            if (badge != null && stackStatus)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.xs),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: badge,
+                ),
+              ),
             const SizedBox(height: Space.sm),
             if (title == null)
               ReadableLabel(
@@ -504,7 +516,7 @@ List<StaffTool> staffTools(
       Icons.groups_outlined,
       t('Team directory', 'دليل الفريق'),
       t('Find colleagues and message them', 'ابحث عن الزملاء وراسلهم'),
-      () => unawaited(context.push(AppRoutes.staffTeamDirectory)),
+      () => context.go(AppRoutes.staffTeamDirectory),
       key: const ValueKey('tool-team'),
     ),
     StaffTool(

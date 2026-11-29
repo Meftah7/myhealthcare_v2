@@ -4,6 +4,8 @@
 // reschedule with names (not record keys); an unread team message on Home
 // opens the same thread as Chat does, with Chat selected and Back returning
 // to the conversation list; pharmacy reviews from the queue.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,8 +18,12 @@ import 'package:myhealthcare/core/utils/format.dart';
 import 'package:myhealthcare/domain/enums.dart';
 import 'package:myhealthcare/domain/repositories/appointment_repository.dart';
 import 'package:myhealthcare/features/staff_dashboard/presentation/role_workspaces.dart';
+import 'package:myhealthcare/features/staff_dashboard/presentation/staff_chat_screen.dart';
 import 'package:myhealthcare/features/workforce/workforce_repository.dart';
 import 'package:myhealthcare/features/workspace/workspace_repository.dart';
+import 'package:myhealthcare/features/workspace/workspace_widgets.dart'
+    show rows;
+import 'package:myhealthcare/l10n/app_localizations.dart';
 
 import '../support/sessions.dart';
 
@@ -64,6 +70,141 @@ Future<void> _teardown(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'first team message appears for both members with independent unread state',
+    timeout: const Timeout(Duration(minutes: 3)),
+    (tester) async {
+      final (c, pharmacyName) = (await tester.runAsync(() async {
+        final (c, _) = await seededContainer(
+          prefs: {'ui.hasSeenOnboarding': true},
+        );
+        await signInAs(c, 'reception@myhealth.demo');
+        final directory = await c
+            .read(workforceRepositoryProvider)
+            .read('directory');
+        final pharmacy = rows(
+          directory['rows'],
+        ).singleWhere((row) => row['id'] == 'staff_pharmacy');
+        return (c, pharmacy['name'] as String);
+      }))!;
+      await _pump(tester, c);
+
+      Future<void> filter(String name) async {
+        final chip = find.byKey(ValueKey('staff-chat-filter-$name'));
+        await tester.ensureVisible(chip);
+        await tester.tap(chip);
+        await _settle(tester, 6);
+        expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+      }
+
+      Future<void> chat() async {
+        final tab = find.descendant(
+          of: find.byType(PatientBottomNavigation),
+          matching: find.text('Chat'),
+        );
+        await tester.tap(tab);
+        await _settle(tester);
+      }
+
+      Future<void> send(String message) async {
+        final composer = find.byType(TextField);
+        await tester.enterText(composer, message);
+        final t = AppLocalizations.of(tester.element(composer))!;
+        await tester.tap(find.byTooltip(t.sendButton));
+        await _settle(tester);
+        expect(find.text(message), findsOneWidget);
+      }
+
+      Future<void> signIn(String account) async {
+        await tester.runAsync(() => signInAs(c, '$account@myhealth.demo'));
+        await _settle(tester, 40);
+        await chat();
+      }
+
+      Future<void> refreshChat() async {
+        unawaited(
+          tester
+              .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+              .show(),
+        );
+        await _settle(tester);
+      }
+
+      const first = 'Can you confirm the order is ready?';
+      const reply = 'The order is ready.';
+      final firstPreview = find.textContaining(first);
+      final replyPreview = find.textContaining(reply);
+      final router = c.read(routerProvider);
+      await chat();
+      await tester.tap(find.byKey(const ValueKey('staff-chat-new')));
+      await _settle(tester);
+      router.pop();
+      await _settle(tester);
+      expect(find.text(pharmacyName), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('staff-chat-new')));
+      await _settle(tester);
+      await tester.enterText(find.byType(TextField), pharmacyName);
+      await _settle(tester);
+      await tester.tap(find.byTooltip('Message colleague'));
+      await _settle(tester);
+      expect(_selected(tester), 'Chat');
+      await send(first);
+      router.pop();
+      await _settle(tester);
+      router.pop();
+      await _settle(tester);
+      expect(firstPreview, findsOneWidget);
+      await filter('team');
+      expect(firstPreview, findsOneWidget);
+      await filter('unread');
+      expect(firstPreview, findsNothing);
+
+      await signIn('pharmacy');
+      await filter('unread');
+      expect(firstPreview, findsOneWidget);
+      await tester.tap(firstPreview);
+      await _settle(tester);
+      expect(find.text(first), findsOneWidget);
+      final savedUnread = await tester.runAsync(() async {
+        final data = await c.read(
+          workforceDataProvider('conversations').future,
+        );
+        return rows(data['rows']).single['unread'];
+      });
+      expect(savedUnread, 0);
+      router.pop();
+      await _settle(tester);
+      expect(c.read(staffChatFilterProvider), StaffChatFilter.unread);
+      expect(firstPreview, findsNothing);
+      await filter('team');
+      await tester.tap(firstPreview);
+      await _settle(tester);
+      await send(reply);
+      router.pop();
+      await _settle(tester);
+      await filter('unread');
+      expect(replyPreview, findsNothing);
+
+      await signIn('reception');
+      await filter('unread');
+      expect(replyPreview, findsOneWidget);
+      await filter('all');
+      await refreshChat();
+      expect(replyPreview, findsOneWidget);
+
+      await signIn('pharmacy');
+      await filter('all');
+      await refreshChat();
+      expect(replyPreview, findsOneWidget);
+      await filter('unread');
+      expect(replyPreview, findsNothing);
+      await _teardown(tester);
+      c.dispose();
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  testWidgets(
     'Home unread team message opens the Chat thread',
     timeout: const Timeout(Duration(minutes: 2)),
     (tester) async {
@@ -89,7 +230,10 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('1 unread'), findsWidgets);
+      expect(
+        find.descendant(of: row, matching: find.text('1')),
+        findsOneWidget,
+      );
       // Let the scroll settle before tapping (slow machines, parallel runs).
       await _settle(tester, 6);
       await tester.ensureVisible(row);
@@ -201,7 +345,7 @@ void main() {
       );
       await tester.tap(find.text('OK'));
       await _settle(tester, 24);
-      final first = fmtTime(slots.first.start);
+      final first = '${fmtTime(slots.first.start)}–${fmtTime(slots.first.end)}';
       final chip = find.widgetWithText(ChoiceChip, first);
       await tester.ensureVisible(chip);
       await tester.tap(chip);
@@ -234,7 +378,10 @@ void main() {
       // The patient stays selected; the taken time is no longer offered.
       expect(find.text('Book for ${patient.user.fullName}'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, first), findsNothing);
-      final second = find.widgetWithText(ChoiceChip, fmtTime(slots[1].start));
+      final second = find.widgetWithText(
+        ChoiceChip,
+        '${fmtTime(slots[1].start)}–${fmtTime(slots[1].end)}',
+      );
       await tester.ensureVisible(second);
       await tester.tap(second);
       await _settle(tester);

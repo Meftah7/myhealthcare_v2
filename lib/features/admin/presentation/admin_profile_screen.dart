@@ -19,6 +19,7 @@ import '../../../core/presentation/profile_navigation.dart';
 import '../../../core/presentation/states.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../auth/application/session.dart';
+import '../../settings/presentation/preferences_section.dart';
 import 'admin_workspace_shared.dart';
 
 class AdminProfileScreen extends ConsumerWidget {
@@ -28,11 +29,21 @@ class AdminProfileScreen extends ConsumerWidget {
     BuildContext context,
     AppLocalizations t,
   ) => [
-    (Icons.badge_outlined, t.account, AppRoutes.adminProfileAccount),
     (Icons.work_outline, adminText(context, 'Work', 'العمل'), '/admin/work'),
+    (Icons.manage_accounts_outlined, t.navUsers, AppRoutes.adminUsers),
+    (Icons.apartment_outlined, t.navDepartments, AppRoutes.adminDepartments),
+    (
+      Icons.meeting_room_outlined,
+      adminText(context, 'Rooms', 'الغرف'),
+      '/admin/rooms',
+    ),
     (
       Icons.local_hospital_outlined,
-      adminText(context, 'Clinic', 'العيادة'),
+      adminText(
+        context,
+        'Clinic services and schedules',
+        'خدمات العيادة والجداول',
+      ),
       '/admin/clinic',
     ),
     (
@@ -47,7 +58,7 @@ class AdminProfileScreen extends ConsumerWidget {
     ),
     (
       Icons.settings_outlined,
-      adminText(context, 'Settings', 'الإعدادات'),
+      adminText(context, 'System configuration', 'إعدادات النظام'),
       '/admin/settings',
     ),
     (Icons.fact_check_outlined, t.auditLogTitle, AppRoutes.adminProfileAudit),
@@ -90,7 +101,7 @@ class AdminProfileScreen extends ConsumerWidget {
     final sections = _sections(context, t);
 
     return AppScaffold(
-      title: t.profile,
+      title: adminText(context, 'Settings', 'الإعدادات'),
       children: user == null
           ? const [SkeletonList()]
           : [
@@ -102,7 +113,25 @@ class AdminProfileScreen extends ConsumerWidget {
                 avatarPath: user.avatarPath,
                 avatarSize: 52,
               ),
-              SectionHeader(t.accountSection, overline: true),
+              SectionHeader(
+                adminText(context, 'My preferences', 'تفضيلاتي'),
+                overline: true,
+              ),
+              const PreferencesSection(showHeader: false),
+              ProfileNavigationGroup(
+                items: [
+                  ProfileNavigationItem(
+                    icon: Icons.badge_outlined,
+                    label: t.account,
+                    onTap: () =>
+                        unawaited(context.push(AppRoutes.adminProfileAccount)),
+                  ),
+                ],
+              ),
+              SectionHeader(
+                adminText(context, 'Clinic management', 'إدارة العيادة'),
+                overline: true,
+              ),
               ProfileNavigationGroup(
                 items: [
                   for (final (icon, title, route) in sections)
@@ -111,19 +140,6 @@ class AdminProfileScreen extends ConsumerWidget {
                       label: title,
                       onTap: () => unawaited(context.push(route)),
                     ),
-                ],
-              ),
-              SectionHeader(t.settingsSection, overline: true),
-              ProfileNavigationGroup(
-                items: [
-                  ProfileNavigationItem(
-                    icon: Icons.tune,
-                    label: t.preferences,
-                    subtitle: t.preferencesSubtitleAdmin,
-                    onTap: () => unawaited(
-                      context.push(AppRoutes.adminProfilePreferences),
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: Space.lg),

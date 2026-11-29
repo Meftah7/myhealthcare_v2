@@ -8,7 +8,6 @@ import 'package:myhealthcare/app/app.dart';
 import 'package:myhealthcare/app/router.dart';
 import 'package:myhealthcare/app/shell/app_shell.dart';
 import 'package:myhealthcare/core/ui/patient/patient_bottom_navigation.dart';
-import 'package:myhealthcare/features/staff_dashboard/presentation/staff_navigation.dart';
 
 import '../support/sessions.dart';
 
@@ -80,13 +79,20 @@ String? _selected(WidgetTester tester) {
 String _path(ProviderContainer c) =>
     c.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
 
-Future<void> _teardown(WidgetTester tester) async {
+Future<void> _teardown(WidgetTester tester, ProviderContainer c) async {
   await tester.pumpWidget(const SizedBox());
+  c.dispose();
   await tester.pump(const Duration(seconds: 1));
 }
 
 void main() {
-  for (final account in ['reception', 'pharmacy', 'staff1', 'nurse']) {
+  for (final account in [
+    'reception',
+    'pharmacy',
+    'staff1',
+    'nurse',
+    'dentist',
+  ]) {
     testWidgets('$account: five patient-style tabs, each one tap away', (
       tester,
     ) async {
@@ -98,7 +104,7 @@ void main() {
       expect(find.byType(CompactNavigation), findsNothing);
       expect(find.byIcon(Icons.unfold_more), findsNothing);
       expect(find.byType(NavigationRail), findsNothing);
-      expect(find.byType(StaffSidebar), findsNothing);
+      expect(find.byKey(const ValueKey('app-sidebar')), findsNothing);
       expect(_barLabels(tester), _tabs);
       expect(_selected(tester), 'Home');
 
@@ -114,7 +120,7 @@ void main() {
         expect(_selected(tester), label, reason: 'highlight after $label');
         expect(find.byType(PatientBottomNavigation), findsOneWidget);
       }
-      await _teardown(tester);
+      await _teardown(tester, c);
     });
   }
 
@@ -132,13 +138,13 @@ void main() {
     await _settle(tester);
     expect(_path(c), AppRoutes.staffTeamDirectory);
     expect(_selected(tester), 'Chat');
-    await _teardown(tester);
+    await _teardown(tester, c);
   });
 
   testWidgets('Arabic, right-to-left: same five tabs, mirrored', (
     tester,
   ) async {
-    await _pumpApp(tester, 'pharmacy@myhealth.demo', locale: 'ar');
+    final c = await _pumpApp(tester, 'pharmacy@myhealth.demo', locale: 'ar');
     expect(find.byType(CompactNavigation), findsNothing);
     expect(_barLabels(tester), [
       'الرئيسية',
@@ -150,13 +156,13 @@ void main() {
     final home = tester.getCenter(find.text('الرئيسية'));
     final settings = tester.getCenter(find.text('الإعدادات'));
     expect(home.dx, greaterThan(settings.dx), reason: 'RTL starts at right');
-    await _teardown(tester);
+    await _teardown(tester, c);
   });
 
   testWidgets('largest text setting on a 320px phone keeps all five tabs', (
     tester,
   ) async {
-    await _pumpApp(
+    final c = await _pumpApp(
       tester,
       'reception@myhealth.demo',
       size: const Size(320, 640),
@@ -165,7 +171,7 @@ void main() {
     expect(find.byType(CompactNavigation), findsNothing);
     expect(_barLabels(tester), _tabs);
     expect(tester.takeException(), isNull);
-    await _teardown(tester);
+    await _teardown(tester, c);
   });
 
   for (final (width, rail, sidebar) in [
@@ -175,18 +181,22 @@ void main() {
     testWidgets('${width.toInt()}px: one navigation control with five tabs', (
       tester,
     ) async {
-      await _pumpApp(tester, 'reception@myhealth.demo', size: Size(width, 900));
+      final c = await _pumpApp(
+        tester,
+        'reception@myhealth.demo',
+        size: Size(width, 900),
+      );
       expect(find.byType(PatientBottomNavigation), findsNothing);
       expect(find.byType(CompactNavigation), findsNothing);
       expect(find.byType(NavigationRail), rail ? findsOneWidget : findsNothing);
       expect(
-        find.byType(StaffSidebar),
+        find.byKey(const ValueKey('app-sidebar')),
         sidebar ? findsOneWidget : findsNothing,
       );
       for (final label in _tabs) {
         expect(find.text(label), findsWidgets, reason: label);
       }
-      await _teardown(tester);
+      await _teardown(tester, c);
     });
   }
 }

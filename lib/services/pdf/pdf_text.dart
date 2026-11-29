@@ -36,9 +36,11 @@ String extractPdfText(Uint8List bytes) =>
     extractPdfTextWithCoverage(bytes, allowPartialPages: false).text;
 
 /// Reads one page at a time and stops at the page or text budget.
-({String text, bool complete}) extractPdfTextWithCoverage(
+({String text, bool complete, List<int> unreadablePages})
+extractPdfTextWithCoverage(
   Uint8List bytes, {
   bool allowPartialPages = true,
+  bool detectImagePages = false,
 }) {
   final document = PdfDocument(inputBytes: bytes);
   try {
@@ -48,12 +50,32 @@ String extractPdfText(Uint8List bytes) =>
     }
     final extractor = PdfTextExtractor(document);
     final output = StringBuffer();
+    final unreadablePages = <int>[];
     for (var page = 0; page < math.min(pageCount, maxPdfPages); page++) {
       // Whole lines keep labels, values, units and flags together.
-      final lines = extractor.extractTextLines(startPageIndex: page);
+      final lines = extractor.extractTextLines(
+        startPageIndex: page,
+        endPageIndex: page,
+      );
       final text = lines.isEmpty
-          ? [extractor.extractText(startPageIndex: page)]
-          : lines.map((line) => line.text);
+          ? extractor
+                .extractText(startPageIndex: page, endPageIndex: page)
+                .split('\n')
+          : lines.map((line) => line.text).toList();
+      if (detectImagePages) {
+        final body = text
+            .where(
+              (line) => !RegExp(
+                r'^\s*(?:scanned (?:with|by)|camscanner|adobe scan|page\s+\d+|الصفحة\s+\d+)',
+                caseSensitive: false,
+              ).hasMatch(line),
+            )
+            .join(' ');
+        if (!RegExp(r'[a-zA-Z\u0621-\u064A]{2,}').hasMatch(body)) {
+          unreadablePages.add(page + 1);
+          continue;
+        }
+      }
       for (final line in text) {
         if (line.isEmpty) continue;
         final separator = output.isEmpty ? '' : '\n';
@@ -63,13 +85,21 @@ String extractPdfText(Uint8List bytes) =>
             output.write(separator);
             output.write(line.substring(0, remaining));
           }
-          return (text: output.toString(), complete: false);
+          return (
+            text: output.toString(),
+            complete: false,
+            unreadablePages: unreadablePages,
+          );
         }
         output.write(separator);
         output.write(line);
       }
     }
-    return (text: output.toString(), complete: pageCount <= maxPdfPages);
+    return (
+      text: output.toString(),
+      complete: pageCount <= maxPdfPages && unreadablePages.isEmpty,
+      unreadablePages: unreadablePages,
+    );
   } finally {
     document.dispose();
   }

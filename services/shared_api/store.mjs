@@ -6,6 +6,8 @@ import { randomBytes, randomUUID, createHash, scryptSync, timingSafeEqual,
 
 export const digest = value => createHash('sha256').update(value).digest('hex');
 export const id = () => randomUUID();
+/** The newest schema this server creates, opens, backs up and restores. */
+export const SCHEMA_VERSION = 7;
 export const token = () => randomBytes(32).toString('base64url');
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -53,7 +55,7 @@ export class Store {
     this.db = new DatabaseSync(join(this.directory, 'clinic.sqlite'), { timeout: 5000 });
     this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;');
     const version = this.db.prepare('PRAGMA user_version').get().user_version;
-    requireThat(version <= 4, 500, 'Database is newer than this server.');
+    requireThat(version <= SCHEMA_VERSION, 500, 'Database is newer than this server.');
     if (version === 0) this.db.exec(`BEGIN IMMEDIATE;
       CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL CHECK(role IN ('patient','staff','admin')), job TEXT,
@@ -196,6 +198,62 @@ export class Store {
       CREATE TABLE document_events(id TEXT PRIMARY KEY,target TEXT NOT NULL,actor TEXT NOT NULL REFERENCES users(id),action TEXT NOT NULL,at INTEGER NOT NULL,reason TEXT NOT NULL);
       CREATE TABLE medication_clarifications(id TEXT PRIMARY KEY,prescription TEXT NOT NULL REFERENCES prescriptions(id),requested_by TEXT NOT NULL REFERENCES users(id),question TEXT NOT NULL,requested_at INTEGER NOT NULL,resolved_by TEXT REFERENCES users(id),resolution TEXT,resolved_at INTEGER,version INTEGER NOT NULL DEFAULT 1);
       PRAGMA user_version=4; COMMIT;`);
+    if (this.get('PRAGMA user_version').user_version < 5) this.db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE staff_conversation_members ADD COLUMN last_read_message_id TEXT;
+      UPDATE staff_conversation_members SET last_read_message_id=(
+        SELECT m.id FROM staff_messages m WHERE m.conversation=staff_conversation_members.conversation
+        AND m.sent_at<=staff_conversation_members.last_read_at ORDER BY m.rowid DESC LIMIT 1
+      ) WHERE last_read_at IS NOT NULL;
+      PRAGMA user_version=5; COMMIT;`);
+    if (this.get('PRAGMA user_version').user_version < 6) this.db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE referral_requests ADD COLUMN receiving_department TEXT REFERENCES departments(id);
+      ALTER TABLE referral_requests ADD COLUMN owner_staff TEXT REFERENCES users(id);
+      ALTER TABLE referral_requests ADD COLUMN linked_appointment TEXT REFERENCES appointments(id);
+      ALTER TABLE referral_requests ADD COLUMN decided_by TEXT REFERENCES users(id);
+      ALTER TABLE referral_requests ADD COLUMN decided_at INTEGER;
+      ALTER TABLE referral_requests ADD COLUMN decision_note TEXT;
+      PRAGMA user_version=6; COMMIT;`);
+    if (this.get('PRAGMA user_version').user_version < 7) {
+      // v7: admin review of issued sick-leave certificates, and online
+      // payment submissions verified against a payment provider. Payments
+      // gain an 'online' method with a unique provider settlement reference,
+      // so one settlement can never be recorded twice. SQLite cannot change
+      // a CHECK constraint in place, so the append-only payments table is
+      // rebuilt with foreign keys off (the documented 12-step procedure).
+      this.db.exec('PRAGMA foreign_keys=OFF');
+      try {
+        this.db.exec(`BEGIN IMMEDIATE;
+          CREATE TABLE payments_v7 (id TEXT PRIMARY KEY, invoice TEXT NOT NULL REFERENCES invoices(id),
+            amount_fils INTEGER NOT NULL CHECK(amount_fils > 0), method TEXT NOT NULL CHECK(method IN ('desk','online')),
+            recorded_by TEXT NOT NULL REFERENCES users(id), at INTEGER NOT NULL, external_reference TEXT UNIQUE,
+            CHECK((method = 'online') = (external_reference IS NOT NULL)));
+          INSERT INTO payments_v7(id,invoice,amount_fils,method,recorded_by,at) SELECT id,invoice,amount_fils,method,recorded_by,at FROM payments;
+          DROP TABLE payments;
+          ALTER TABLE payments_v7 RENAME TO payments;
+          CREATE TRIGGER payments_no_update BEFORE UPDATE ON payments BEGIN SELECT RAISE(ABORT,'immutable payment'); END;
+          CREATE TRIGGER payments_no_delete BEFORE DELETE ON payments BEGIN SELECT RAISE(ABORT,'immutable payment'); END;
+          CREATE TABLE sick_leave_reviews (document TEXT PRIMARY KEY REFERENCES documents(id),
+            document_version INTEGER NOT NULL, decision TEXT NOT NULL CHECK(decision IN ('confirmed','returned')),
+            reviewer TEXT NOT NULL REFERENCES users(id), at INTEGER NOT NULL, reason TEXT,
+            CHECK(decision = 'confirmed' OR length(trim(COALESCE(reason,''))) > 0));
+          CREATE TRIGGER sick_leave_reviews_no_update BEFORE UPDATE ON sick_leave_reviews BEGIN SELECT RAISE(ABORT,'immutable review'); END;
+          CREATE TRIGGER sick_leave_reviews_no_delete BEFORE DELETE ON sick_leave_reviews BEGIN SELECT RAISE(ABORT,'immutable review'); END;
+          CREATE TABLE online_payments (id TEXT PRIMARY KEY, invoice TEXT NOT NULL REFERENCES invoices(id),
+            patient TEXT NOT NULL REFERENCES users(id), amount_fils INTEGER NOT NULL CHECK(amount_fils > 0),
+            provider TEXT NOT NULL, reference TEXT NOT NULL, submitted_by TEXT NOT NULL REFERENCES users(id),
+            submitted INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','confirmed','rejected')),
+            last_checked INTEGER, last_outcome TEXT, decided_by TEXT REFERENCES users(id), decided_at INTEGER,
+            payment TEXT UNIQUE REFERENCES payments(id), version INTEGER NOT NULL DEFAULT 1, UNIQUE(provider, reference));
+          CREATE INDEX online_payments_status ON online_payments(status, submitted);
+          PRAGMA user_version=7;`);
+        const broken = this.db.prepare('PRAGMA foreign_key_check').all();
+        if (broken.length) throw new ApiError(500, 'Payment migration failed its foreign key check.');
+        this.db.exec('COMMIT');
+      } catch (error) {
+        try { this.db.exec('ROLLBACK'); } catch { /* No open transaction. */ }
+        throw error;
+      } finally { this.db.exec('PRAGMA foreign_keys=ON'); }
+    }
     const keyDigest = digest(this.fileKey);
     const storedKey = this.get("SELECT value FROM settings WHERE key='fileKeyDigest'");
     requireThat(!storedKey || storedKey.value === keyDigest, 500, 'File key does not match this database.');

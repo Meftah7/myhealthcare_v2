@@ -12,22 +12,12 @@
 /// Being configured is not being connected: [ReportAiClient.checkReadiness]
 /// asks the gateway (authenticated, with a time limit).
 ///
-/// Real patient documents: a production build (APP_MODE=production) sends
-/// nothing unless it is also built with
-///   --dart-define=REPORT_AI_REAL_DOCUMENTS_APPROVED=true
-/// — set only once the provider and deployment are approved for that use.
-/// Demo builds hold synthetic data.
-///
-/// Documents: the app reads the file on the device and uploads only its
-/// extracted text (with real byte progress); the original stays on the
-/// device. Patient/document authorization happens before any call. Nothing
-/// here logs documents, questions or replies.
+/// Care Navigator uses [CareGuideClient] to send only an approved topic and
+/// language. The application provider disables the legacy free-text methods.
 library;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../../core/di.dart';
 
 /// Why a live request did not produce an answer.
 enum ReportAiFailureKind {
@@ -310,12 +300,36 @@ class UnconfiguredReportAiClient implements ReportAiClient {
   }) => _no();
 }
 
-class GatewayReportAiClient implements ReportAiClient {
+enum CareGuideTopic {
+  bookAppointment,
+  manageAppointment,
+  viewRecords,
+  messageCareTeam,
+  viewPayments,
+  viewDocuments,
+  hemoglobin,
+  hba1c,
+  glucose,
+  creatinine,
+}
+
+typedef CareGuideReply = ({String text, bool cached});
+
+abstract interface class CareGuideClient {
+  Future<CareGuideReply> explainTopic(
+    CareGuideTopic topic, {
+    required bool arabic,
+    CancelToken? cancelToken,
+  });
+}
+
+class GatewayReportAiClient implements ReportAiClient, CareGuideClient {
   GatewayReportAiClient({
     required String origin,
     required String token,
     Dio? dio,
     this.readinessTimeout = const Duration(seconds: 6),
+    this.allowLegacyText = true,
   }) : _dio =
            dio ??
            Dio(
@@ -332,9 +346,37 @@ class GatewayReportAiClient implements ReportAiClient {
 
   final Dio _dio;
   final Duration readinessTimeout;
+  final bool allowLegacyText;
+
+  void _requireLegacyText() {
+    if (!allowLegacyText)
+      throw const ReportAiException(ReportAiFailureKind.rejected);
+  }
 
   @override
   bool get isConfigured => true;
+
+  @override
+  Future<CareGuideReply> explainTopic(
+    CareGuideTopic topic, {
+    required bool arabic,
+    CancelToken? cancelToken,
+  }) async {
+    final data = await _send(
+      'POST',
+      '/v1/care-guide',
+      body: {'topic': topic.name, 'lang': arabic ? 'ar' : 'en'},
+      cancelToken: cancelToken,
+    );
+    final answer = data['answer'];
+    final source = data['source'];
+    if (answer is! String ||
+        answer.trim().isEmpty ||
+        (source != 'deepseek' && source != 'cache')) {
+      throw const ReportAiException(ReportAiFailureKind.invalidResponse);
+    }
+    return (text: answer.trim(), cached: source == 'cache');
+  }
 
   static String _bounded(String text, int max) =>
       text.length > max ? text.substring(0, max) : text;
@@ -441,7 +483,9 @@ class GatewayReportAiClient implements ReportAiClient {
           receiveTimeout: readinessTimeout,
         ),
       ).timeout(readinessTimeout);
-      return data['chat'] == true && data['summarize'] == true
+      return (allowLegacyText
+              ? data['chat'] == true
+              : data['careGuide'] == true)
           ? GatewayReadiness.available
           : GatewayReadiness.providerUnavailable;
     } on ReportAiException catch (e) {
@@ -462,6 +506,7 @@ class GatewayReportAiClient implements ReportAiClient {
     required List<ReportTurn> history,
     CancelToken? cancelToken,
   }) async {
+    _requireLegacyText();
     final data = await _send(
       'POST',
       '/v1/chat',
@@ -491,6 +536,7 @@ class GatewayReportAiClient implements ReportAiClient {
     UploadProgress? onSendProgress,
     CancelToken? cancelToken,
   }) async {
+    _requireLegacyText();
     final sent = _bounded(text, ReportAiLimits.maxSummaryChars);
     final data = await _send(
       'POST',
@@ -526,6 +572,7 @@ class GatewayReportAiClient implements ReportAiClient {
     String reportText, {
     bool arabic = false,
   }) async {
+    _requireLegacyText();
     final data = await _send(
       'POST',
       '/v1/reports/explain',
@@ -555,6 +602,7 @@ class GatewayReportAiClient implements ReportAiClient {
     required List<ReportTurn> history,
     CancelToken? cancelToken,
   }) async {
+    _requireLegacyText();
     final data = await _send(
       'POST',
       '/v1/reports/chat',
@@ -586,18 +634,10 @@ class GatewayReportAiClient implements ReportAiClient {
 
 const _origin = String.fromEnvironment('REPORT_AI_ORIGIN');
 const _token = String.fromEnvironment('REPORT_AI_CLIENT_TOKEN');
-const _realDocumentsApproved = bool.fromEnvironment(
-  'REPORT_AI_REAL_DOCUMENTS_APPROVED',
-);
 
 /// The configured client, or [UnconfiguredReportAiClient]. Overridable in
 /// tests.
 final reportAiClientProvider = Provider<ReportAiClient>((ref) {
-  // Real patient documents stay on the device until external processing is
-  // approved; demo builds hold synthetic data.
-  if (!ref.watch(appModeProvider).isDemo && !_realDocumentsApproved) {
-    return const UnconfiguredReportAiClient();
-  }
   final origin = Uri.tryParse(_origin);
   final valid =
       origin != null &&
@@ -607,6 +647,10 @@ final reportAiClientProvider = Provider<ReportAiClient>((ref) {
           origin.host == '127.0.0.1') &&
       _token.length >= 32;
   return valid
-      ? GatewayReportAiClient(origin: _origin, token: _token)
+      ? GatewayReportAiClient(
+          origin: _origin,
+          token: _token,
+          allowLegacyText: false,
+        )
       : const UnconfiguredReportAiClient();
 });

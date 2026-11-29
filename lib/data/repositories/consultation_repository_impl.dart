@@ -526,6 +526,98 @@ class ReferralRequestRepositoryImpl implements ReferralRequestRepository {
   }
 
   @override
+  Future<Result<List<ReferralRequest>>> reviewed() =>
+      Result.guardAsync(() async {
+        await _access.require(
+          Permission.decideReferrals,
+          entityType: 'referral_request',
+        );
+        final rows =
+            await (_db.select(_db.referralRequests)
+                  ..where(
+                    (r) => r.status.isInValues([
+                      ReferralRequestStatus.clarificationRequested,
+                      ReferralRequestStatus.accepted,
+                      ReferralRequestStatus.arranged,
+                      ReferralRequestStatus.actioned,
+                      ReferralRequestStatus.rejected,
+                      ReferralRequestStatus.closed,
+                    ]),
+                  )
+                  ..orderBy([
+                    (r) => OrderingTerm.desc(r.decidedAt),
+                    (r) => OrderingTerm.desc(r.createdAt),
+                  ]))
+                .get();
+        return rows.map((r) => r.toEntity()).toList();
+      });
+
+  @override
+  Future<Result<ReferralRequest>> acceptForBooking({
+    required String id,
+    required String departmentId,
+    required int expectedVersion,
+    String? specialistId,
+  }) => Result.guardAsync(() async {
+    final actor = await _access.require(
+      Permission.decideReferrals,
+      entityType: 'referral_request',
+      entityId: id,
+    );
+    return _db.transaction(() async {
+      final department = await (_db.select(
+        _db.departments,
+      )..where((d) => d.id.equals(departmentId))).getSingleOrNull();
+      if (department == null) {
+        throw const ValidationFailure('Choose a receiving department.');
+      }
+      if (specialistId != null) {
+        await _requireOwner(specialistId);
+        final profile = await (_db.select(
+          _db.staffProfiles,
+        )..where((p) => p.userId.equals(specialistId))).getSingleOrNull();
+        if (profile?.departmentId != departmentId ||
+            StaffRole.parse(profile?.jobTitle)?.takesAppointments != true) {
+          throw const ValidationFailure(
+            'Choose a specialist in the receiving department.',
+          );
+        }
+      }
+      final count =
+          await (_db.update(_db.referralRequests)..where(
+                (r) =>
+                    r.id.equals(id) &
+                    r.version.equals(expectedVersion) &
+                    r.status.isInValues([
+                      ReferralRequestStatus.pending,
+                      ReferralRequestStatus.clarificationRequested,
+                    ]),
+              ))
+              .write(
+                ReferralRequestsCompanion(
+                  status: const Value(ReferralRequestStatus.accepted),
+                  receivingDepartmentId: Value(departmentId),
+                  ownerStaffId: Value(specialistId),
+                  decidedByAdminId: Value(actor?.accountId),
+                  decidedAt: Value(DateTime.now()),
+                ),
+              );
+      if (count != 1)
+        throw const ConflictFailure(
+          'Referral changed. Reload before accepting.',
+        );
+      final request = await _require(id);
+      await _access.audit(
+        'referral.accepted',
+        entityType: 'referral_request',
+        entityId: id,
+        subjectPatientId: request.patientId,
+      );
+      return request;
+    });
+  });
+
+  @override
   Future<Result<ReferralRequest?>> pendingForAppointment(String appointmentId) {
     return Result.guardAsync(() async {
       await _access.requireStaffOrAdmin(entityType: 'referral_request');

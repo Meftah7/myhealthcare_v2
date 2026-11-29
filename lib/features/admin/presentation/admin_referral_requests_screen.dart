@@ -4,120 +4,163 @@
 /// opens a walk-in ticket; a hospital referral produces a downloadable letter).
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/theme.dart';
 import '../../../core/presentation/app_card.dart';
 import '../../../core/presentation/app_scaffold.dart';
 import '../../../core/presentation/feedback.dart';
-import '../../../core/presentation/paging_widgets.dart';
+import '../../../core/di.dart';
+import '../../../core/i18n/enum_labels.dart';
+import '../../../app/router.dart';
+import '../../../app/shared_mode.dart';
 import '../../../core/presentation/responsive.dart';
 import '../../../core/presentation/states.dart';
 import '../../../core/result.dart';
 import '../../../core/utils/format.dart';
 import '../../../domain/entities/entities.dart';
+import '../../../domain/enums.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/admin_providers.dart';
+import '../../auth/application/session.dart';
+import 'admin_request_tabs.dart';
 import 'admin_top_actions.dart';
+import 'admin_workspace_shared.dart';
+import '../../booking/application/booking_providers.dart'
+    show departmentStaffProvider;
+import '../../staff_dashboard/presentation/role_workspaces.dart'
+    show DeskBookingSheet;
 
-class AdminReferralRequestsScreen extends ConsumerWidget {
+class AdminReferralRequestsScreen extends ConsumerStatefulWidget {
   const AdminReferralRequestsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = AppLocalizations.of(context)!;
-    final queue = ref.watch(pendingReferralRequestsProvider);
-    final patients =
-        ref.watch(adminPatientNamesProvider).valueOrNull ?? const {};
-    final doctors =
-        ref.watch(referralRequesterNamesProvider).valueOrNull ?? const {};
+  ConsumerState<AdminReferralRequestsScreen> createState() =>
+      _AdminReferralRequestsState();
+}
 
+class _AdminReferralRequestsState
+    extends ConsumerState<AdminReferralRequestsScreen> {
+  bool get _history =>
+      GoRouterState.of(context).uri.queryParameters['view'] == 'history';
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String en, String ar) => adminText(context, en, ar);
+    final strings = AppLocalizations.of(context)!;
+    final provider = _history
+        ? reviewedReferralRequestsProvider
+        : pendingReferralRequestsProvider;
+    final patients = {
+      for (final patient
+          in ref.watch(usersByRoleProvider(UserRole.patient)).valueOrNull ??
+              const <User>[])
+        patient.id: patient,
+    };
+    final clinicians =
+        ref.watch(referralRequesterNamesProvider).valueOrNull ?? const {};
+    final departments = {
+      for (final department
+          in ref.watch(departmentsProvider).valueOrNull ?? const <Department>[])
+        department.id: department.name,
+    };
+    final visits = {
+      for (final visit
+          in ref.watch(allAppointmentsProvider).valueOrNull ??
+              const <Appointment>[])
+        visit.id: visit,
+    };
+    final shared = ref.watch(sharedModeProvider);
     return AppScaffold(
-      title: t.referralRequestsTitle,
+      title: strings.referralRequestsTitle,
       actions: const [AdminTopActions()],
-      // How current the queue is, with an explicit refresh.
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.md),
-          child: QueueFreshness(
-            value: queue,
-            onRefresh: () => ref.invalidate(pendingReferralRequestsProvider),
+      onRefresh: () async => ref.invalidate(provider),
+      children: [
+        AdminRequestTabs(
+          sickLeave: false,
+          history: _history,
+          onHistoryChanged: (value) => context.go(
+            value
+                ? '${AppRoutes.adminRequests}?view=history'
+                : AppRoutes.adminRequests,
           ),
+          onQueryChanged: (value) =>
+              setState(() => _query = value.trim().toLowerCase()),
         ),
-      ),
-      onRefresh: () async => ref.invalidate(pendingReferralRequestsProvider),
-      body: LayoutBuilder(
-        builder: (context, box) => Column(
-          children: [
-            // Status changes are recorded locally; no external service exists.
-            // Capped and scrollable so large text never hides the list.
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.3),
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.md,
-                    Space.xs,
-                    Space.md,
-                    0,
-                  ),
-                  child: InlineBanner.info(
-                    Localizations.localeOf(context).languageCode == 'ar'
-                        ? 'تُسجَّل القرارات في myhealth فقط. لا توجد خدمة إحالة أو مستشفى خارجي متصل: رتّب الموعد مع الجهة المستقبلة مباشرة؛ لا يُرسل شيء تلقائيًا.'
-                        : 'Decisions are recorded in myhealth only. No external hospital or referral service is connected: arrange the receiving appointment directly; nothing is sent automatically.',
-                  ),
-                ),
+        ref
+            .watch(provider)
+            .when(
+              loading: () => const SkeletonList(),
+              error: (_, _) => ErrorStateView(
+                message: strings.couldNotLoadQueue,
+                onRetry: () => ref.invalidate(provider),
               ),
-            ),
-            Expanded(
-              child: queue.when(
-                loading: () => const SkeletonList(),
-                error: (e, _) => ErrorStateView(
-                  message: t.couldNotLoadQueue,
-                  onRetry: () =>
-                      ref.invalidate(pendingReferralRequestsProvider),
-                ),
-                data: (list) {
-                  if (list.isEmpty) {
-                    return EmptyState(
-                      icon: Icons.forward_to_inbox_outlined,
-                      message: t.noReferralRequestsWaiting,
-                    );
-                  }
-                  return Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: Space.maxContentWidth,
-                      ),
-                      child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.md,
-                          Space.md,
-                          Space.md,
-                          Space.xxl,
-                        ),
-                        itemCount: list.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: Space.sm),
-                        itemBuilder: (context, i) => _RequestCard(
-                          request: list[i],
-                          patientName:
-                              patients[list[i].patientId] ?? t.rolePatient,
-                          doctorName:
-                              doctors[list[i].requestedByStaffId] ??
-                              t.aClinicianFallback,
-                        ),
-                      ),
-                    ),
+              data: (queue) {
+                final list = queue
+                    .where(
+                      (r) =>
+                          _query.isEmpty ||
+                          (patients[r.patientId]?.fullName
+                                  .toLowerCase()
+                                  .contains(_query) ??
+                              false) ||
+                          (patients[r.patientId]?.nationalId?.contains(
+                                _query,
+                              ) ??
+                              false),
+                    )
+                    .toList();
+                if (list.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.forward_to_inbox_outlined,
+                    message: _query.isNotEmpty
+                        ? t(
+                            'No referrals match your search.',
+                            'لا توجد إحالات مطابقة للبحث.',
+                          )
+                        : _history
+                        ? t(
+                            'No reviewed referrals yet.',
+                            'لا توجد إحالات تمت مراجعتها.',
+                          )
+                        : strings.noReferralRequestsWaiting,
                   );
-                },
-              ),
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final request in list)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: Space.sm),
+                        child: _RequestCard(
+                          key: ValueKey(request.id),
+                          request: request,
+                          patientName:
+                              patients[request.patientId]?.fullName ??
+                              strings.rolePatient,
+                          doctorName:
+                              clinicians[request.requestedByStaffId] ??
+                              strings.aClinicianFallback,
+                          sourceDepartment:
+                              departments[visits[request.appointmentId]
+                                  ?.departmentId],
+                          destination:
+                              departments[request.receivingDepartmentId],
+                          specialist: clinicians[request.ownerStaffId],
+                          shared: shared,
+                          history: _history,
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }
@@ -127,11 +170,22 @@ class _RequestCard extends ConsumerWidget {
     required this.request,
     required this.patientName,
     required this.doctorName,
+    required this.sourceDepartment,
+    required this.destination,
+    required this.specialist,
+    required this.shared,
+    required this.history,
+    super.key,
   });
 
   final ReferralRequest request;
   final String patientName;
   final String doctorName;
+  final String? sourceDepartment;
+  final String? destination;
+  final String? specialist;
+  final bool shared;
+  final bool history;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -153,24 +207,145 @@ class _RequestCard extends ConsumerWidget {
           ),
           const SizedBox(height: Space.sm),
           Text(request.reason, style: theme.textTheme.bodyMedium),
+          Text(request.status.label(context)),
+          if (sourceDepartment case final name?)
+            Text(
+              '${adminText(context, 'Referring department', 'القسم المحيل')} · $name',
+            ),
+          if (destination case final name?)
+            Text(
+              '${adminText(context, 'Receiving department', 'القسم المستلم')} · $name',
+            ),
+          if (destination != null && specialist != null)
+            Text(
+              '${adminText(context, 'Specialist', 'الأخصائي')} · $specialist',
+            ),
+          if (request.decidedAt case final date?) Text(fmtDateTime(date)),
+          if (request.handoverNote case final reason?) Text(reason),
+          if (request.decisionNote case final reason?) Text(reason),
           const SizedBox(height: Space.sm),
-          AdaptiveFormRow(
-            children: [
-              FilledButton(
-                onPressed: () => _action(context, ref),
-                child: Text(t.actionButton),
-              ),
-              OutlinedButton(
-                onPressed: () => _reject(context, ref),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: scheme.error,
-                  side: BorderSide(color: scheme.error.withValues(alpha: 0.4)),
+          if (!history ||
+              request.status == ReferralRequestStatus.clarificationRequested)
+            AdaptiveFormRow(
+              children: [
+                FilledButton(
+                  onPressed: () => unawaited(_accept(context, ref)),
+                  child: Text(
+                    adminText(context, 'Accept referral', 'قبول الإحالة'),
+                  ),
                 ),
-                child: Text(t.rejectAction),
+                if (request.status == ReferralRequestStatus.pending)
+                  OutlinedButton(
+                    onPressed: () => unawaited(_reject(context, ref)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.error,
+                      side: BorderSide(
+                        color: scheme.error.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Text(
+                      adminText(
+                        context,
+                        'Return for correction',
+                        'إعادة للتصحيح',
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          if (!shared &&
+              !history &&
+              request.status == ReferralRequestStatus.pending)
+            TextButton(
+              onPressed: () => unawaited(_action(context, ref)),
+              child: Text(
+                adminText(
+                  context,
+                  'Prepare referral letter',
+                  'إعداد خطاب الإحالة',
+                ),
               ),
-            ],
-          ),
+            ),
+          if (request.linkedAppointmentId case final appointmentId?)
+            TextButton(
+              onPressed: () => context.go(
+                '${AppRoutes.adminAppointments}?appointment=${Uri.encodeQueryComponent(appointmentId)}',
+              ),
+              child: Text(adminText(context, 'View appointment', 'عرض الموعد')),
+            )
+          else if (request.status == ReferralRequestStatus.accepted &&
+              request.receivingDepartmentId != null)
+            FilledButton(
+              onPressed: () => unawaited(_book(context, ref)),
+              child: Text(
+                adminText(
+                  context,
+                  'Book referral appointment',
+                  'حجز موعد الإحالة',
+                ),
+              ),
+            ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _accept(BuildContext context, WidgetRef ref) async {
+    final accepted = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AcceptReferralSheet(request: request),
+    );
+    if (accepted == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            adminText(
+              context,
+              'Referral accepted. Open History to book the appointment.',
+              'تم قبول الإحالة. افتح السجل لحجز الموعد.',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _book(BuildContext context, WidgetRef ref) async {
+    final department = request.receivingDepartmentId!;
+    final result = await ref
+        .read(patientRepositoryProvider)
+        .byId(request.patientId);
+    if (!context.mounted) return;
+    if (result case Err(:final failure)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(failure.message)));
+      return;
+    }
+    final staff = await ref
+        .read(departmentStaffProvider(department).future)
+        .catchError((Object _) => <Staff>[]);
+    if (!context.mounted) return;
+    final clinician = staff
+        .where(
+          (s) =>
+              s.id == request.ownerStaffId &&
+              s.takesAppointments &&
+              s.user.isActive,
+        )
+        .firstOrNull;
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => DeskBookingSheet(
+        patient: result.valueOrNull!,
+        referral: request,
+        initialClinician: clinician,
       ),
     );
   }
@@ -204,17 +379,26 @@ class _RequestCard extends ConsumerWidget {
 
   Future<void> _reject(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
-    final controller = TextEditingController();
+    String? detail;
+    var reason = '';
     final note = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(t.rejectThisRequestTitle),
+        title: Text(
+          adminText(context, 'Return for correction', 'إعادة للتصحيح'),
+        ),
         content: TextField(
-          controller: controller,
+          onChanged: (value) => reason = value,
           autofocus: true,
           minLines: 2,
           maxLines: 4,
-          decoration: InputDecoration(hintText: t.whyNoReferralNeededHint),
+          decoration: InputDecoration(
+            hintText: adminText(
+              context,
+              'What needs to change?',
+              'ما الذي يحتاج إلى تعديل؟',
+            ),
+          ),
         ),
         actions: [
           TextButton(
@@ -222,16 +406,184 @@ class _RequestCard extends ConsumerWidget {
             child: Text(t.cancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: Text(t.rejectAction),
+            onPressed: () => Navigator.of(context).pop(reason.trim()),
+            child: Text(adminText(context, 'Return request', 'إعادة الطلب')),
           ),
         ],
       ),
     );
-    if (note == null || !context.mounted) return;
-    await ref
-        .read(adminActionsProvider)
-        .rejectReferralRequest(id: request.id, note: note);
+    if (note == null || note.isEmpty || !context.mounted) return;
+    final actor = ref.read(currentUserProvider);
+    if (actor == null) return;
+    final result = await ref
+        .read(referralRequestRepositoryProvider)
+        .transition(
+          id: request.id,
+          status: ReferralRequestStatus.clarificationRequested,
+          actorId: actor.id,
+          ownerStaffId: request.ownerStaffId ?? request.requestedByStaffId,
+          handoverNote: note,
+          expectedVersion: request.version,
+        );
+    if (result case Err(:final failure)) detail = failure.message;
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          detail ??
+              adminText(
+                context,
+                'Request returned for correction.',
+                'تمت إعادة الطلب للتصحيح.',
+              ),
+        ),
+      ),
+    );
+    if (result.isOk) {
+      ref
+        ..invalidate(pendingReferralRequestsProvider)
+        ..invalidate(reviewedReferralRequestsProvider);
+    }
+  }
+}
+
+class _AcceptReferralSheet extends ConsumerStatefulWidget {
+  const _AcceptReferralSheet({required this.request});
+  final ReferralRequest request;
+
+  @override
+  ConsumerState<_AcceptReferralSheet> createState() => _AcceptReferralState();
+}
+
+class _AcceptReferralState extends ConsumerState<_AcceptReferralSheet> {
+  String? _department;
+  String? _specialist;
+  String? _error;
+  bool _busy = false;
+
+  Future<void> _save() async {
+    final department = _department;
+    if (department == null || _busy) return;
+    setState(() => _busy = true);
+    final result = await ref
+        .read(referralRequestRepositoryProvider)
+        .acceptForBooking(
+          id: widget.request.id,
+          departmentId: department,
+          specialistId: _specialist,
+          expectedVersion: widget.request.version,
+        );
+    if (!mounted) return;
+    switch (result) {
+      case Ok():
+        ref
+          ..invalidate(pendingReferralRequestsProvider)
+          ..invalidate(reviewedReferralRequestsProvider);
+        Navigator.pop(context, true);
+      case Err(:final failure):
+        setState(() {
+          _busy = false;
+          _error = failure.message;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String t(String en, String ar) => adminText(context, en, ar);
+    final departments = ref.watch(departmentsProvider);
+    final department = _department;
+    final clinicians = department == null
+        ? null
+        : ref.watch(departmentStaffProvider(department));
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        Space.md,
+        Space.sm,
+        Space.md,
+        Space.md + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('Accept referral', 'قبول الإحالة'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: Space.md),
+          departments.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (_, _) => TextButton(
+              onPressed: () => ref.invalidate(departmentsProvider),
+              child: Text(t('Retry departments', 'إعادة تحميل الأقسام')),
+            ),
+            data: (values) => DropdownButtonFormField<String>(
+              initialValue: department,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: t('Receiving department', 'القسم المستلم'),
+              ),
+              items: [
+                for (final value in values)
+                  DropdownMenuItem(value: value.id, child: Text(value.name)),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() {
+                      _department = value;
+                      _specialist = null;
+                    }),
+            ),
+          ),
+          if (clinicians != null) ...[
+            const SizedBox(height: Space.sm),
+            clinicians.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (_, _) => TextButton(
+                onPressed: () =>
+                    ref.invalidate(departmentStaffProvider(department!)),
+                child: Text(t('Retry specialists', 'إعادة تحميل الأخصائيين')),
+              ),
+              data: (values) => DropdownButtonFormField<String>(
+                key: ValueKey(department),
+                initialValue: _specialist,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: t('Specialist (optional)', 'الأخصائي (اختياري)'),
+                ),
+                items: [
+                  DropdownMenuItem<String>(
+                    child: Text(t('Any specialist', 'أي أخصائي')),
+                  ),
+                  for (final value in values.where(
+                    (s) => s.takesAppointments && s.user.isActive,
+                  ))
+                    DropdownMenuItem(
+                      value: value.id,
+                      child: Text(clinicianName(value.fullName)),
+                    ),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _specialist = value),
+              ),
+            ),
+          ],
+          if (_error case final message?) Text(message),
+          const SizedBox(height: Space.md),
+          FilledButton(
+            onPressed: department == null || _busy
+                ? null
+                : () => unawaited(_save()),
+            child: Text(
+              _busy
+                  ? t('Saving…', 'جارٍ الحفظ…')
+                  : t('Accept referral', 'قبول الإحالة'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

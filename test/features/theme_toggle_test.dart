@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/app/app.dart';
+import 'package:myhealthcare/app/router.dart';
 import 'package:myhealthcare/app/theme/app_colors.dart';
 import 'package:myhealthcare/core/di.dart';
 import 'package:myhealthcare/data/seed/seeder.dart';
@@ -63,7 +64,7 @@ void main() {
       await passMfa(tester);
       await _pump(tester);
 
-      await tester.tap(find.text('Departments').first);
+      container.read(routerProvider).go(AppRoutes.adminDepartments);
       await _pump(tester);
       await _pump(tester);
 

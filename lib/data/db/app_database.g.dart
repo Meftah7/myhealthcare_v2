@@ -10209,8 +10209,25 @@ class $StaffConversationMembersTable extends StaffConversationMembers
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _lastReadMessageIdMeta = const VerificationMeta(
+    'lastReadMessageId',
+  );
   @override
-  List<GeneratedColumn> get $columns => [conversationId, userId, lastReadAt];
+  late final GeneratedColumn<String> lastReadMessageId =
+      GeneratedColumn<String>(
+        'last_read_message_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    conversationId,
+    userId,
+    lastReadAt,
+    lastReadMessageId,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -10251,6 +10268,15 @@ class $StaffConversationMembersTable extends StaffConversationMembers
         ),
       );
     }
+    if (data.containsKey('last_read_message_id')) {
+      context.handle(
+        _lastReadMessageIdMeta,
+        lastReadMessageId.isAcceptableOrUnknown(
+          data['last_read_message_id']!,
+          _lastReadMessageIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -10275,6 +10301,10 @@ class $StaffConversationMembersTable extends StaffConversationMembers
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_read_at'],
       ),
+      lastReadMessageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_read_message_id'],
+      ),
     );
   }
 
@@ -10289,10 +10319,12 @@ class StaffConversationMember extends DataClass
   final String conversationId;
   final String userId;
   final DateTime? lastReadAt;
+  final String? lastReadMessageId;
   const StaffConversationMember({
     required this.conversationId,
     required this.userId,
     this.lastReadAt,
+    this.lastReadMessageId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10301,6 +10333,9 @@ class StaffConversationMember extends DataClass
     map['user_id'] = Variable<String>(userId);
     if (!nullToAbsent || lastReadAt != null) {
       map['last_read_at'] = Variable<DateTime>(lastReadAt);
+    }
+    if (!nullToAbsent || lastReadMessageId != null) {
+      map['last_read_message_id'] = Variable<String>(lastReadMessageId);
     }
     return map;
   }
@@ -10312,6 +10347,9 @@ class StaffConversationMember extends DataClass
       lastReadAt: lastReadAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastReadAt),
+      lastReadMessageId: lastReadMessageId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastReadMessageId),
     );
   }
 
@@ -10324,6 +10362,9 @@ class StaffConversationMember extends DataClass
       conversationId: serializer.fromJson<String>(json['conversationId']),
       userId: serializer.fromJson<String>(json['userId']),
       lastReadAt: serializer.fromJson<DateTime?>(json['lastReadAt']),
+      lastReadMessageId: serializer.fromJson<String?>(
+        json['lastReadMessageId'],
+      ),
     );
   }
   @override
@@ -10333,6 +10374,7 @@ class StaffConversationMember extends DataClass
       'conversationId': serializer.toJson<String>(conversationId),
       'userId': serializer.toJson<String>(userId),
       'lastReadAt': serializer.toJson<DateTime?>(lastReadAt),
+      'lastReadMessageId': serializer.toJson<String?>(lastReadMessageId),
     };
   }
 
@@ -10340,10 +10382,14 @@ class StaffConversationMember extends DataClass
     String? conversationId,
     String? userId,
     Value<DateTime?> lastReadAt = const Value.absent(),
+    Value<String?> lastReadMessageId = const Value.absent(),
   }) => StaffConversationMember(
     conversationId: conversationId ?? this.conversationId,
     userId: userId ?? this.userId,
     lastReadAt: lastReadAt.present ? lastReadAt.value : this.lastReadAt,
+    lastReadMessageId: lastReadMessageId.present
+        ? lastReadMessageId.value
+        : this.lastReadMessageId,
   );
   StaffConversationMember copyWithCompanion(
     StaffConversationMembersCompanion data,
@@ -10356,6 +10402,9 @@ class StaffConversationMember extends DataClass
       lastReadAt: data.lastReadAt.present
           ? data.lastReadAt.value
           : this.lastReadAt,
+      lastReadMessageId: data.lastReadMessageId.present
+          ? data.lastReadMessageId.value
+          : this.lastReadMessageId,
     );
   }
 
@@ -10364,20 +10413,23 @@ class StaffConversationMember extends DataClass
     return (StringBuffer('StaffConversationMember(')
           ..write('conversationId: $conversationId, ')
           ..write('userId: $userId, ')
-          ..write('lastReadAt: $lastReadAt')
+          ..write('lastReadAt: $lastReadAt, ')
+          ..write('lastReadMessageId: $lastReadMessageId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(conversationId, userId, lastReadAt);
+  int get hashCode =>
+      Object.hash(conversationId, userId, lastReadAt, lastReadMessageId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is StaffConversationMember &&
           other.conversationId == this.conversationId &&
           other.userId == this.userId &&
-          other.lastReadAt == this.lastReadAt);
+          other.lastReadAt == this.lastReadAt &&
+          other.lastReadMessageId == this.lastReadMessageId);
 }
 
 class StaffConversationMembersCompanion
@@ -10385,17 +10437,20 @@ class StaffConversationMembersCompanion
   final Value<String> conversationId;
   final Value<String> userId;
   final Value<DateTime?> lastReadAt;
+  final Value<String?> lastReadMessageId;
   final Value<int> rowid;
   const StaffConversationMembersCompanion({
     this.conversationId = const Value.absent(),
     this.userId = const Value.absent(),
     this.lastReadAt = const Value.absent(),
+    this.lastReadMessageId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   StaffConversationMembersCompanion.insert({
     required String conversationId,
     required String userId,
     this.lastReadAt = const Value.absent(),
+    this.lastReadMessageId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : conversationId = Value(conversationId),
        userId = Value(userId);
@@ -10403,12 +10458,14 @@ class StaffConversationMembersCompanion
     Expression<String>? conversationId,
     Expression<String>? userId,
     Expression<DateTime>? lastReadAt,
+    Expression<String>? lastReadMessageId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (conversationId != null) 'conversation_id': conversationId,
       if (userId != null) 'user_id': userId,
       if (lastReadAt != null) 'last_read_at': lastReadAt,
+      if (lastReadMessageId != null) 'last_read_message_id': lastReadMessageId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -10417,12 +10474,14 @@ class StaffConversationMembersCompanion
     Value<String>? conversationId,
     Value<String>? userId,
     Value<DateTime?>? lastReadAt,
+    Value<String?>? lastReadMessageId,
     Value<int>? rowid,
   }) {
     return StaffConversationMembersCompanion(
       conversationId: conversationId ?? this.conversationId,
       userId: userId ?? this.userId,
       lastReadAt: lastReadAt ?? this.lastReadAt,
+      lastReadMessageId: lastReadMessageId ?? this.lastReadMessageId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -10439,6 +10498,9 @@ class StaffConversationMembersCompanion
     if (lastReadAt.present) {
       map['last_read_at'] = Variable<DateTime>(lastReadAt.value);
     }
+    if (lastReadMessageId.present) {
+      map['last_read_message_id'] = Variable<String>(lastReadMessageId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -10451,6 +10513,7 @@ class StaffConversationMembersCompanion
           ..write('conversationId: $conversationId, ')
           ..write('userId: $userId, ')
           ..write('lastReadAt: $lastReadAt, ')
+          ..write('lastReadMessageId: $lastReadMessageId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -36722,6 +36785,34 @@ class $ReferralRequestsTable extends ReferralRequests
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _receivingDepartmentIdMeta =
+      const VerificationMeta('receivingDepartmentId');
+  @override
+  late final GeneratedColumn<String> receivingDepartmentId =
+      GeneratedColumn<String>(
+        'receiving_department_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES departments (id) ON DELETE SET NULL',
+        ),
+      );
+  static const VerificationMeta _linkedAppointmentIdMeta =
+      const VerificationMeta('linkedAppointmentId');
+  @override
+  late final GeneratedColumn<String> linkedAppointmentId =
+      GeneratedColumn<String>(
+        'linked_appointment_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES appointments (id) ON DELETE SET NULL',
+        ),
+      );
   static const VerificationMeta _versionMeta = const VerificationMeta(
     'version',
   );
@@ -36751,6 +36842,8 @@ class $ReferralRequestsTable extends ReferralRequests
     dueAt,
     priority,
     handoverNote,
+    receivingDepartmentId,
+    linkedAppointmentId,
     version,
   ];
   @override
@@ -36869,6 +36962,24 @@ class $ReferralRequestsTable extends ReferralRequests
         ),
       );
     }
+    if (data.containsKey('receiving_department_id')) {
+      context.handle(
+        _receivingDepartmentIdMeta,
+        receivingDepartmentId.isAcceptableOrUnknown(
+          data['receiving_department_id']!,
+          _receivingDepartmentIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('linked_appointment_id')) {
+      context.handle(
+        _linkedAppointmentIdMeta,
+        linkedAppointmentId.isAcceptableOrUnknown(
+          data['linked_appointment_id']!,
+          _linkedAppointmentIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('version')) {
       context.handle(
         _versionMeta,
@@ -36948,6 +37059,14 @@ class $ReferralRequestsTable extends ReferralRequests
         DriftSqlType.string,
         data['${effectivePrefix}handover_note'],
       ),
+      receivingDepartmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}receiving_department_id'],
+      ),
+      linkedAppointmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}linked_appointment_id'],
+      ),
       version: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}version'],
@@ -36985,6 +37104,8 @@ class ReferralRequestRow extends DataClass
   final DateTime? dueAt;
   final WorkPriority priority;
   final String? handoverNote;
+  final String? receivingDepartmentId;
+  final String? linkedAppointmentId;
 
   /// Optimistic-concurrency version (trigger-bumped, schema v19).
   final int version;
@@ -37004,6 +37125,8 @@ class ReferralRequestRow extends DataClass
     this.dueAt,
     required this.priority,
     this.handoverNote,
+    this.receivingDepartmentId,
+    this.linkedAppointmentId,
     required this.version,
   });
   @override
@@ -37048,6 +37171,12 @@ class ReferralRequestRow extends DataClass
     if (!nullToAbsent || handoverNote != null) {
       map['handover_note'] = Variable<String>(handoverNote);
     }
+    if (!nullToAbsent || receivingDepartmentId != null) {
+      map['receiving_department_id'] = Variable<String>(receivingDepartmentId);
+    }
+    if (!nullToAbsent || linkedAppointmentId != null) {
+      map['linked_appointment_id'] = Variable<String>(linkedAppointmentId);
+    }
     map['version'] = Variable<int>(version);
     return map;
   }
@@ -37085,6 +37214,12 @@ class ReferralRequestRow extends DataClass
       handoverNote: handoverNote == null && nullToAbsent
           ? const Value.absent()
           : Value(handoverNote),
+      receivingDepartmentId: receivingDepartmentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receivingDepartmentId),
+      linkedAppointmentId: linkedAppointmentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(linkedAppointmentId),
       version: Value(version),
     );
   }
@@ -37116,6 +37251,12 @@ class ReferralRequestRow extends DataClass
         serializer.fromJson<String>(json['priority']),
       ),
       handoverNote: serializer.fromJson<String?>(json['handoverNote']),
+      receivingDepartmentId: serializer.fromJson<String?>(
+        json['receivingDepartmentId'],
+      ),
+      linkedAppointmentId: serializer.fromJson<String?>(
+        json['linkedAppointmentId'],
+      ),
       version: serializer.fromJson<int>(json['version']),
     );
   }
@@ -37142,6 +37283,10 @@ class ReferralRequestRow extends DataClass
         $ReferralRequestsTable.$converterpriority.toJson(priority),
       ),
       'handoverNote': serializer.toJson<String?>(handoverNote),
+      'receivingDepartmentId': serializer.toJson<String?>(
+        receivingDepartmentId,
+      ),
+      'linkedAppointmentId': serializer.toJson<String?>(linkedAppointmentId),
       'version': serializer.toJson<int>(version),
     };
   }
@@ -37162,6 +37307,8 @@ class ReferralRequestRow extends DataClass
     Value<DateTime?> dueAt = const Value.absent(),
     WorkPriority? priority,
     Value<String?> handoverNote = const Value.absent(),
+    Value<String?> receivingDepartmentId = const Value.absent(),
+    Value<String?> linkedAppointmentId = const Value.absent(),
     int? version,
   }) => ReferralRequestRow(
     id: id ?? this.id,
@@ -37185,6 +37332,12 @@ class ReferralRequestRow extends DataClass
     dueAt: dueAt.present ? dueAt.value : this.dueAt,
     priority: priority ?? this.priority,
     handoverNote: handoverNote.present ? handoverNote.value : this.handoverNote,
+    receivingDepartmentId: receivingDepartmentId.present
+        ? receivingDepartmentId.value
+        : this.receivingDepartmentId,
+    linkedAppointmentId: linkedAppointmentId.present
+        ? linkedAppointmentId.value
+        : this.linkedAppointmentId,
     version: version ?? this.version,
   );
   ReferralRequestRow copyWithCompanion(ReferralRequestsCompanion data) {
@@ -37218,6 +37371,12 @@ class ReferralRequestRow extends DataClass
       handoverNote: data.handoverNote.present
           ? data.handoverNote.value
           : this.handoverNote,
+      receivingDepartmentId: data.receivingDepartmentId.present
+          ? data.receivingDepartmentId.value
+          : this.receivingDepartmentId,
+      linkedAppointmentId: data.linkedAppointmentId.present
+          ? data.linkedAppointmentId.value
+          : this.linkedAppointmentId,
       version: data.version.present ? data.version.value : this.version,
     );
   }
@@ -37240,6 +37399,8 @@ class ReferralRequestRow extends DataClass
           ..write('dueAt: $dueAt, ')
           ..write('priority: $priority, ')
           ..write('handoverNote: $handoverNote, ')
+          ..write('receivingDepartmentId: $receivingDepartmentId, ')
+          ..write('linkedAppointmentId: $linkedAppointmentId, ')
           ..write('version: $version')
           ..write(')'))
         .toString();
@@ -37262,6 +37423,8 @@ class ReferralRequestRow extends DataClass
     dueAt,
     priority,
     handoverNote,
+    receivingDepartmentId,
+    linkedAppointmentId,
     version,
   );
   @override
@@ -37283,6 +37446,8 @@ class ReferralRequestRow extends DataClass
           other.dueAt == this.dueAt &&
           other.priority == this.priority &&
           other.handoverNote == this.handoverNote &&
+          other.receivingDepartmentId == this.receivingDepartmentId &&
+          other.linkedAppointmentId == this.linkedAppointmentId &&
           other.version == this.version);
 }
 
@@ -37302,6 +37467,8 @@ class ReferralRequestsCompanion extends UpdateCompanion<ReferralRequestRow> {
   final Value<DateTime?> dueAt;
   final Value<WorkPriority> priority;
   final Value<String?> handoverNote;
+  final Value<String?> receivingDepartmentId;
+  final Value<String?> linkedAppointmentId;
   final Value<int> version;
   final Value<int> rowid;
   const ReferralRequestsCompanion({
@@ -37320,6 +37487,8 @@ class ReferralRequestsCompanion extends UpdateCompanion<ReferralRequestRow> {
     this.dueAt = const Value.absent(),
     this.priority = const Value.absent(),
     this.handoverNote = const Value.absent(),
+    this.receivingDepartmentId = const Value.absent(),
+    this.linkedAppointmentId = const Value.absent(),
     this.version = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -37339,6 +37508,8 @@ class ReferralRequestsCompanion extends UpdateCompanion<ReferralRequestRow> {
     this.dueAt = const Value.absent(),
     this.priority = const Value.absent(),
     this.handoverNote = const Value.absent(),
+    this.receivingDepartmentId = const Value.absent(),
+    this.linkedAppointmentId = const Value.absent(),
     this.version = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -37361,6 +37532,8 @@ class ReferralRequestsCompanion extends UpdateCompanion<ReferralRequestRow> {
     Expression<DateTime>? dueAt,
     Expression<String>? priority,
     Expression<String>? handoverNote,
+    Expression<String>? receivingDepartmentId,
+    Expression<String>? linkedAppointmentId,
     Expression<int>? version,
     Expression<int>? rowid,
   }) {
@@ -37381,6 +37554,10 @@ class ReferralRequestsCompanion extends UpdateCompanion<ReferralRequestRow> {
       if (dueAt != null) 'due_at': dueAt,
       if (priority != null) 'priority': priority,
       if (handoverNote != null) 'handover_note': handoverNote,
+      if (receivingDepartmentId != null)
+        'receiving_department_id': receivingDepartmentId,
+      if (linkedAppointmentId != null)
+        'linked_appointment_id': linkedAppointmentId,
       if (version != null) 'version': version,
       if (rowid != null) 'rowid': rowid,
     });
@@ -37402,6 +37579,8 @@ class ReferralRequestsCompanion extends UpdateCompanion<ReferralRequestRow> {
     Value<DateTime?>? dueAt,
     Value<WorkPriority>? priority,
     Value<String?>? handoverNote,
+    Value<String?>? receivingDepartmentId,
+    Value<String?>? linkedAppointmentId,
     Value<int>? version,
     Value<int>? rowid,
   }) {
@@ -37421,6 +37600,9 @@ class ReferralRequestsCompanion extends UpdateCompanion<ReferralRequestRow> {
       dueAt: dueAt ?? this.dueAt,
       priority: priority ?? this.priority,
       handoverNote: handoverNote ?? this.handoverNote,
+      receivingDepartmentId:
+          receivingDepartmentId ?? this.receivingDepartmentId,
+      linkedAppointmentId: linkedAppointmentId ?? this.linkedAppointmentId,
       version: version ?? this.version,
       rowid: rowid ?? this.rowid,
     );
@@ -37478,6 +37660,16 @@ class ReferralRequestsCompanion extends UpdateCompanion<ReferralRequestRow> {
     if (handoverNote.present) {
       map['handover_note'] = Variable<String>(handoverNote.value);
     }
+    if (receivingDepartmentId.present) {
+      map['receiving_department_id'] = Variable<String>(
+        receivingDepartmentId.value,
+      );
+    }
+    if (linkedAppointmentId.present) {
+      map['linked_appointment_id'] = Variable<String>(
+        linkedAppointmentId.value,
+      );
+    }
     if (version.present) {
       map['version'] = Variable<int>(version.value);
     }
@@ -37505,6 +37697,8 @@ class ReferralRequestsCompanion extends UpdateCompanion<ReferralRequestRow> {
           ..write('dueAt: $dueAt, ')
           ..write('priority: $priority, ')
           ..write('handoverNote: $handoverNote, ')
+          ..write('receivingDepartmentId: $receivingDepartmentId, ')
+          ..write('linkedAppointmentId: $linkedAppointmentId, ')
           ..write('version: $version, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -42510,6 +42704,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('referral_requests', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'departments',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('referral_requests', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'appointments',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('referral_requests', kind: UpdateKind.update)],

@@ -5061,7 +5061,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paHeroReportBody =>
-      'Attach a PDF, Word or text document and get a short summary of what it says. Your original stays in your records.';
+      'Attach a PDF, Word or text document. Care Navigator reads it on your device and summarizes what it says.';
 
   @override
   String get paHeroReportCta => 'Explain a report';
@@ -5985,7 +5985,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get faqA4 =>
-      'Open the assistant (the mascot button), tap the paperclip and choose a file. When the card says Ready, tap Summarize. The original file is also saved to your Records on this device.';
+      'Open Care Navigator, tap the paperclip and choose a file. When the card says Ready, tap Summarize. Care Navigator reads the document on your device.';
 
   @override
   String get faqQ5 => 'Which document formats and sizes are supported?';
@@ -5995,18 +5995,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'PDF, Word (.docx and .doc) and plain text (.txt) files, up to 20 MB. Password-protected files and scanned PDFs without selectable text can\'t be read. Text files must be UTF-8 (or UTF-16 with a byte-order mark).';
 
   @override
-  String get faqQ6 => 'How do I check upload progress?';
+  String get faqQ6 => 'How do I check reading progress?';
 
   @override
   String get faqA6 =>
-      'The attachment card shows each step: checking the file, reading its text on your device, saving it to your Records, uploading the text to the summary service (with a percentage), and writing the summary. When the AI service isn\'t available, the summary is made on your device and nothing is uploaded.';
+      'The attachment card shows when Care Navigator checks and reads the document. On the web, you can follow the page number while the app reads a scanned PDF. Your document stays on the device.';
 
   @override
-  String get faqQ7 => 'What should I do if an upload fails?';
+  String get faqQ7 => 'What should I do if a document can\'t be read?';
 
   @override
   String get faqA7 =>
-      'The card says why. If the file can\'t be read, save it as a searchable PDF, a Word file or a UTF-8 text file and attach it again. If the summary step failed, tap Retry — you don\'t need to choose the file again. Tap × to remove the file.';
+      'Check the reason on the attachment card or below the summary. Try a clearer scan, a searchable PDF, a Word file or a UTF-8 text file. Tap × to remove the attachment.';
 
   @override
   String get faqQ8 => 'Why is the AI unavailable?';

@@ -207,7 +207,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('historical demand opens from Profile', (tester) async {
+  testWidgets('historical demand opens from Settings', (tester) async {
     tester.view.physicalSize = const Size(1400, 2800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -216,7 +216,7 @@ void main() {
     final container = await _signInAdmin(tester);
     addTearDown(container.dispose);
 
-    await tester.tap(find.text('Profile').last);
+    await tester.tap(find.text('Settings').last);
     await _settle(tester);
     await tester.tap(find.text('Historical demand'));
     await _settle(tester);

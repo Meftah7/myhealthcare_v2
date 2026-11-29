@@ -9,7 +9,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:myhealthcare/services/ai/report_ai_client.dart';
 
-class FakeReportAiClient implements ReportAiClient {
+class FakeReportAiClient implements ReportAiClient, CareGuideClient {
   FakeReportAiClient({this.readiness = GatewayReadiness.available});
 
   GatewayReadiness readiness;
@@ -22,6 +22,22 @@ class FakeReportAiClient implements ReportAiClient {
         ({String text, String key, int sourceChars, bool complete, bool arabic})
       >[];
   final explained = <String>[];
+  final topics = <({CareGuideTopic topic, bool arabic})>[];
+  CareGuideReply guide = (
+    text: 'A general explanation for this topic.',
+    cached: false,
+  );
+
+  @override
+  Future<CareGuideReply> explainTopic(
+    CareGuideTopic topic, {
+    required bool arabic,
+    CancelToken? cancelToken,
+  }) async {
+    topics.add((topic: topic, arabic: arabic));
+    await _gate(cancelToken);
+    return guide;
+  }
 
   /// Thrown (once) by the next call.
   ReportAiException? failNext;

@@ -8993,7 +8993,7 @@ abstract class AppLocalizations {
   /// No description provided for @paHeroReportBody.
   ///
   /// In en, this message translates to:
-  /// **'Attach a PDF, Word or text document and get a short summary of what it says. Your original stays in your records.'**
+  /// **'Attach a PDF, Word or text document. Care Navigator reads it on your device and summarizes what it says.'**
   String get paHeroReportBody;
 
   /// No description provided for @paHeroReportCta.
@@ -10637,7 +10637,7 @@ abstract class AppLocalizations {
   /// No description provided for @faqA4.
   ///
   /// In en, this message translates to:
-  /// **'Open the assistant (the mascot button), tap the paperclip and choose a file. When the card says Ready, tap Summarize. The original file is also saved to your Records on this device.'**
+  /// **'Open Care Navigator, tap the paperclip and choose a file. When the card says Ready, tap Summarize. Care Navigator reads the document on your device.'**
   String get faqA4;
 
   /// No description provided for @faqQ5.
@@ -10655,25 +10655,25 @@ abstract class AppLocalizations {
   /// No description provided for @faqQ6.
   ///
   /// In en, this message translates to:
-  /// **'How do I check upload progress?'**
+  /// **'How do I check reading progress?'**
   String get faqQ6;
 
   /// No description provided for @faqA6.
   ///
   /// In en, this message translates to:
-  /// **'The attachment card shows each step: checking the file, reading its text on your device, saving it to your Records, uploading the text to the summary service (with a percentage), and writing the summary. When the AI service isn\'t available, the summary is made on your device and nothing is uploaded.'**
+  /// **'The attachment card shows when Care Navigator checks and reads the document. On the web, you can follow the page number while the app reads a scanned PDF. Your document stays on the device.'**
   String get faqA6;
 
   /// No description provided for @faqQ7.
   ///
   /// In en, this message translates to:
-  /// **'What should I do if an upload fails?'**
+  /// **'What should I do if a document can\'t be read?'**
   String get faqQ7;
 
   /// No description provided for @faqA7.
   ///
   /// In en, this message translates to:
-  /// **'The card says why. If the file can\'t be read, save it as a searchable PDF, a Word file or a UTF-8 text file and attach it again. If the summary step failed, tap Retry — you don\'t need to choose the file again. Tap × to remove the file.'**
+  /// **'Check the reason on the attachment card or below the summary. Try a clearer scan, a searchable PDF, a Word file or a UTF-8 text file. Tap × to remove the attachment.'**
   String get faqA7;
 
   /// No description provided for @faqQ8.

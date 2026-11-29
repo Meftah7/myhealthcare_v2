@@ -1,13 +1,39 @@
 import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
 import 'package:myhealthcare/data/seed/demo_workforce.dart';
 import 'package:myhealthcare/domain/enums.dart';
 import 'package:myhealthcare/domain/repositories/pharmacy_repository.dart';
+import 'package:myhealthcare/features/care/application/care_providers.dart';
+import 'package:myhealthcare/features/staff_dashboard/application/staff_providers.dart';
+import 'package:myhealthcare/features/staff_dashboard/presentation/staff_chat_screen.dart';
 import 'package:myhealthcare/features/workforce/workforce_repository.dart';
 import '../support/sessions.dart';
 
 void main() {
+  test(
+    'a patient inbox error keeps team conversations visible for clinicians',
+    () async {
+      final (c, _) = await seededContainer(
+        overrides: [
+          staffThreadsProvider.overrideWith(
+            (_) async => throw StateError('Patient inbox temporarily failed'),
+          ),
+        ],
+      );
+      await signInAs(c, 'staff1@myhealth.demo');
+      await c.read(staffProfileProvider.future);
+      final repo = c.read(workforceRepositoryProvider);
+      final id = await repo.startConversation('staff_reception');
+      await repo.send(id, 'Synthetic team update', 'team-first');
+      await c.read(workforceDataProvider('conversations').future);
+      await expectLater(c.read(staffThreadsProvider.future), throwsStateError);
+      final conversations = c.read(staffConversationsProvider).requireValue;
+      expect(conversations.single.latest, 'Synthetic team update');
+      expect(conversations.single.unread, 0);
+    },
+  );
   test(
     'all configured staff and admins sign in through the normal session service',
     () async {
@@ -116,6 +142,9 @@ void main() {
       await repo.send(id, 'Synthetic team question', 'message-once');
       await signInAs(c, 'pharmacy@myhealth.demo');
       expect((await repo.read('thread', {'id': id}))['rows'], hasLength(1));
+      await repo.markRead(id);
+      final rows = (await repo.read('conversations'))['rows'] as List<dynamic>;
+      expect((rows.single as Map<String, dynamic>)['unread'], 0);
       await signInAs(c, 'nurse@myhealth.demo');
       await expectLater(repo.read('thread', {'id': id}), throwsA(anything));
     },

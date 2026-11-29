@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { geminiReportChat, geminiReportExplainer } from './ai.mjs';
 import { Store, requireThat } from './store.mjs';
 import { createApi } from './server.mjs';
+import { simulatedPaymentProvider } from './review_ops.mjs';
 import { encryptedBackup, restoreBackup, renderEnglishPdf, startWorkers } from './workers.mjs';
 
 const command = process.argv[2], directory = resolve(process.env.MYHEALTH_DATA_DIR ?? './private-data');
@@ -36,7 +37,14 @@ if (command === 'restore') {
       const reportChat = process.env.MYHEALTH_AI_KEY
         ? geminiReportChat({ apiKey: process.env.MYHEALTH_AI_KEY, model: process.env.MYHEALTH_AI_MODEL || undefined })
         : undefined;
-      const server = createApi({ store, origins: (process.env.MYHEALTH_ORIGINS ?? '').split(',').filter(Boolean), renderDocument, reportExplainer, reportChat });
+      // No real online payment provider is integrated yet. The simulated one
+      // exists for synthetic demos only and is refused for clinic data.
+      const providerName = process.env.MYHEALTH_PAYMENT_PROVIDER ?? '';
+      requireThat(['', 'simulated'].includes(providerName), 500, 'Unknown MYHEALTH_PAYMENT_PROVIDER. No online payment provider is integrated.');
+      requireThat(providerName !== 'simulated' || store.get("SELECT value FROM settings WHERE key='synthetic'")?.value === 'true',
+        500, 'The simulated payment provider is only allowed on a synthetic demo database.');
+      const paymentProvider = providerName === 'simulated' ? simulatedPaymentProvider() : undefined;
+      const server = createApi({ store, origins: (process.env.MYHEALTH_ORIGINS ?? '').split(',').filter(Boolean), renderDocument, reportExplainer, reportChat, paymentProvider });
       const stopWorkers = startWorkers(store, { directory: process.env.MYHEALTH_BACKUP_DIR, key: process.env.MYHEALTH_BACKUP_KEY, renderDocument });
       const port = Number(process.env.PORT ?? 8787);
       await new Promise(resolveStarted => server.listen(port, '127.0.0.1', resolveStarted));
