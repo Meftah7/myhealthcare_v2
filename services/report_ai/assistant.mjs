@@ -140,7 +140,9 @@ export class InvalidReplyError extends Error {}
 export function deepseekProvider({ apiKey, model = DEFAULT_DEEPSEEK_MODEL, fetchImpl = fetch, timeoutMs = 40000 }) {
   if (typeof apiKey !== 'string' || apiKey.length < 10) throw new Error('Configure DEEPSEEK_API_KEY on the server.');
   if (!/^[A-Za-z0-9._-]{1,64}$/.test(model)) throw new Error('Invalid DEEPSEEK_MODEL.');
-  return async ({ messages, maxTokens = 700, signal }) => {
+  // [json] false asks for plain text (no response_format): the fallback when
+  // JSON mode returns nothing.
+  return async ({ messages, maxTokens = 700, signal, json = true }) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const abort = () => controller.abort();
@@ -157,7 +159,7 @@ export function deepseekProvider({ apiKey, model = DEFAULT_DEEPSEEK_MODEL, fetch
           thinking: { type: 'disabled' },
           temperature: 0.1,
           max_tokens: maxTokens,
-          response_format: { type: 'json_object' },
+          ...(json ? { response_format: { type: 'json_object' } } : {}),
           stream: false,
         }),
       });
@@ -181,8 +183,14 @@ export function deepseekProvider({ apiKey, model = DEFAULT_DEEPSEEK_MODEL, fetch
     // A reply cut off by the token limit is incomplete: never shown.
     if (choice?.finish_reason && choice.finish_reason !== 'stop') throw new ProviderError('failed', 'Provider reply was incomplete.');
     const text = choice?.message?.content;
-    // JSON mode can return only spaces when it could not produce JSON.
-    if (typeof text !== 'string' || !text.trim()) throw new ProviderError('failed', 'Provider returned no answer.');
+    // JSON mode can return only spaces when it could not produce JSON. The
+    // message describes the reply's shape only (never its content), so the
+    // gateway log says what went wrong.
+    if (typeof text !== 'string' || !text.trim()) {
+      const reasoning = typeof choice?.message?.reasoning_content === 'string' && choice.message.reasoning_content.length > 0;
+      throw new ProviderError('failed', `Provider returned no answer (finish ${choice?.finish_reason ?? 'none'}, ` +
+        `content ${typeof text === 'string' ? `${text.length} blank chars` : typeof text}${reasoning ? ', reasoning only' : ''}${json ? ', json mode' : ''}).`);
+    }
     return text;
   };
 }

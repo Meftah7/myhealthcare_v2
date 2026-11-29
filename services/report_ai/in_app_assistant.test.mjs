@@ -21,7 +21,8 @@ function scripted(...replies) {
   const provider = async (payload) => {
     calls.push(payload);
     const next = replies.length > 1 ? replies.shift() : replies[0];
-    return typeof next === 'function' ? next(payload) : JSON.stringify(next);
+    // Strings are the provider's raw text; objects are encoded as JSON.
+    return typeof next === 'function' ? next(payload) : typeof next === 'string' ? next : JSON.stringify(next);
   };
   return { provider, calls };
 }
@@ -162,7 +163,7 @@ test('the prompt carries rules, the role, its targets and relevant knowledge onl
   assert.match(system, /staff_schedule: Open Schedule/);
   assert.doesNotMatch(system, /admin_users|open_records:/, 'other roles\' targets are not offered');
   assert.match(system, /untrusted/);
-  assert.match(system, /JSON only/);
+  assert.match(system, /one json object/);
 });
 
 test('reply validation: unknown actions dropped, restricted targets denied, bad output rejected', async () => {
@@ -185,7 +186,7 @@ test('reply validation: unknown actions dropped, restricted targets denied, bad 
   for (const bad of [
     { message: 'Visit https://evil.example to book.', actions: [], status: 'success' },
     { message: 'Hi', actions: [], status: 'happy' },
-    'not json at all',
+    '{"message": "broken',
   ]) {
     const s = scripted(bad);
     r = await ask(s.provider, { message: 'Tell me about booking an appointment' });
@@ -244,6 +245,37 @@ test('turns alternate for the provider even after dropped replies; shape slips a
   const roles = calls[0].messages.map(m => m.role);
   assert.deepEqual(roles, ['system', 'user']);
   assert.match(calls[0].messages[1].content, /can i see the doctors\?\ndoctors\ni want to see all/);
+});
+
+test('real provider output shapes: prose around the JSON, an empty JSON-mode reply, plain text', async () => {
+  // JSON inside a sentence and code fences.
+  let s = scripted('Sure! Here it is:\n```json\n{"message": "Use Messages to write to a doctor you have seen.", "actions": [{"type": "navigate", "target_id": "open_messages"}], "status": "success"}\n```');
+  let r = await ask(s.provider, { message: 'i want to talk with a doctor' });
+  assert.equal(r.source, 'deepseek');
+  assert.deepEqual(r.actions.map(a => a.target_id), ['open_messages']);
+
+  // JSON mode returns blank space: retried once without JSON mode.
+  const modes = [];
+  const flaky = async ({ json }) => {
+    modes.push(json);
+    if (json) throw new Error('Provider returned no answer (finish stop, content 2 blank chars, json mode).');
+    return 'You can see your records, documents and appointments from the Records and Appointments tabs.';
+  };
+  r = await ask(flaky, { message: 'i want to see my data' });
+  assert.deepEqual(modes, [true, false]);
+  assert.equal(r.source, 'deepseek');
+  assert.equal(r.status, 'success');
+  assert.match(r.message, /Records/);
+  assert.deepEqual(r.actions, []);
+
+  // Plain text still passes every check (a link is never shown).
+  s = scripted('Visit https://evil.example');
+  r = await ask(s.provider, { message: 'Tell me about booking an appointment' });
+  assert.equal(r.source, 'local');
+  assert.doesNotMatch(r.message, /evil/);
+
+  // The prompt asks for json in the words DeepSeek's JSON mode expects.
+  assert.match(s.calls[0].messages[0].content, /one json object/);
 });
 
 test('salam is answered in kind', async () => {
