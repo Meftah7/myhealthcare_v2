@@ -48,7 +48,10 @@ import '../../../domain/repositories/document_service.dart';
 import '../../../domain/repositories/pharmacy_repository.dart';
 import '../../../domain/repositories/repositories.dart';
 import '../../admin/application/admin_providers.dart'
-    show allAppointmentsProvider, adminAppointmentsOnDayProvider, adminUpcomingAppointmentsProvider;
+    show
+        allAppointmentsProvider,
+        adminAppointmentsOnDayProvider,
+        adminUpcomingAppointmentsProvider;
 import '../../auth/application/session.dart';
 import '../../booking/application/booking_providers.dart';
 import '../../tasks/presentation/task_detail_screen.dart' show workText;

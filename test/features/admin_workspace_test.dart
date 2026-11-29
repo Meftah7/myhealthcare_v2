@@ -58,16 +58,26 @@ void main() {
         await settle(t);
         c.read(routerProvider).go('/admin/dashboard');
         await settle(t);
-        final bar = t.widget<PatientBottomNavigation>(find.byType(PatientBottomNavigation));
-        final labels = AppLocalizations.of(t.element(find.byType(PatientBottomNavigation)))!;
+        final bar = t.widget<PatientBottomNavigation>(
+          find.byType(PatientBottomNavigation),
+        );
+        final labels = AppLocalizations.of(
+          t.element(find.byType(PatientBottomNavigation)),
+        )!;
         final destinations = [
           (labels.navHome, AppRoutes.adminDashboard),
           (locale == 'ar' ? 'الطلبات' : 'Requests', AppRoutes.adminRequests),
-          (locale == 'ar' ? 'المواعيد' : 'Appointments', AppRoutes.adminAppointments),
+          (
+            locale == 'ar' ? 'المواعيد' : 'Appointments',
+            AppRoutes.adminAppointments,
+          ),
           (labels.paymentsTitle, AppRoutes.adminBilling),
           (locale == 'ar' ? 'الإعدادات' : 'Settings', AppRoutes.adminProfile),
         ];
-        expect(bar.destinations.map((d) => d.label), destinations.map((entry) => entry.$1));
+        expect(
+          bar.destinations.map((d) => d.label),
+          destinations.map((entry) => entry.$1),
+        );
         for (final (label, route) in destinations) {
           await t.tap(
             find

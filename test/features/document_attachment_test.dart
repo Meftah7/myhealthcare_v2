@@ -91,6 +91,23 @@ List<AttachmentStatus> _track(ProviderContainer c) {
   return seen;
 }
 
+/// Pumps with real time passing until [done] holds, or fails after [limit].
+Future<void> _waitUntil(
+  WidgetTester tester,
+  bool Function() done, {
+  Duration limit = const Duration(seconds: 10),
+}) async {
+  final end = DateTime.now().add(limit);
+  while (!done()) {
+    if (DateTime.now().isAfter(end))
+      fail('Timed out after ${limit.inSeconds}s');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   test('picking reads the file but never asks for a summary', () async {
     final fake = FakeReportAiClient();
@@ -510,15 +527,13 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('assistant-attach')));
         await Future<void>.delayed(const Duration(milliseconds: 200));
       });
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 80));
-      }
+      final summarize = find.byKey(const ValueKey('attachment-summarize'));
+      await _waitUntil(tester, () => summarize.evaluate().isNotEmpty);
       expect(
         find.byKey(const ValueKey('assistant-attachment')),
         findsOneWidget,
       );
       expect(find.text('synthetic-report.pdf'), findsOneWidget);
-      final summarize = find.byKey(const ValueKey('attachment-summarize'));
       expect(summarize, findsOneWidget);
       expect(tester.takeException(), isNull);
       if (locale == 'ar') {
@@ -532,7 +547,16 @@ void main() {
         await tester.tap(summarize);
         await Future<void>.delayed(const Duration(milliseconds: 200));
       });
-      for (var i = 0; i < 10; i++) {
+      await _waitUntil(
+        tester,
+        () =>
+            requests.isNotEmpty &&
+            find
+                .byKey(const ValueKey('assistant-attachment'))
+                .evaluate()
+                .isEmpty,
+      );
+      for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 80));
       }
       expect(requests.single.path, '/v1/care-guide');
