@@ -27,6 +27,7 @@ import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { gatewayEnvironment, isInstallToken } from './config.mjs';
+import { medicalContentIn } from './medical_policy.mjs';
 import {
   DEFAULT_DEEPSEEK_MODEL, InvalidReplyError, LIMITS, ProviderError, answerChat, answerQuestion,
   deepseekProvider, explainReport, summarizeDocument,
@@ -39,6 +40,19 @@ const PER_MINUTE = 30;
 const SUMMARIES_PER_MINUTE = 6;
 const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
 const IDEMPOTENCY_MAX = 200;
+const CARE_GUIDE_REVISION = 'myhealth-patient-v1';
+const CARE_GUIDE_TOPICS = new Map([
+  ['bookAppointment', 'Booking an appointment. Verified MyHealth steps: open the booking screen, choose a department and clinician, choose an available time, then review and confirm.'],
+  ['manageAppointment', 'Changing an appointment. Verified MyHealth steps: open appointment history, select the visit, and use Reschedule if that action is available. Select an available time and confirm.'],
+  ['viewRecords', 'Finding health records. Verified MyHealth steps: open Records and use its filters to find a saved record.'],
+  ['messageCareTeam', 'Messaging the care team. Verified MyHealth steps: open Messages and choose a clinician you have seen. This is for non-urgent questions.'],
+  ['viewPayments', 'Viewing bills. The MyHealth Billing screen shows invoices and supported payment actions. Never claim a payment was made.'],
+  ['viewDocuments', 'Finding clinic documents. The MyHealth Documents screen shows available clinic documents such as sick-leave certificates.'],
+  ['hemoglobin', 'Define what a hemoglobin test measures in one plain-language sentence.'],
+  ['hba1c', 'Define what an HbA1c test measures in one plain-language sentence.'],
+  ['glucose', 'Define what a blood glucose test measures in one plain-language sentence.'],
+  ['creatinine', 'Define what a creatinine test measures in one plain-language sentence.'],
+]);
 
 /** `code` lets the app tell failures apart; `error` is a plain sentence. */
 class GatewayError extends Error {
@@ -62,10 +76,11 @@ function providerFailure(error) {
   return new GatewayError(502, 'provider_failed', 'The AI service could not answer. Try again.');
 }
 
-export function createGateway({ tokenHashes, origins = [], provider, now = () => Date.now() }) {
+export function createGateway({ tokenHashes, origins = [], provider, now = () => Date.now(), allowLegacyText = false }) {
   const hashes = (tokenHashes ?? []).map(h => Buffer.from(h, 'hex'));
   const buckets = new Map();
   const results = new Map(); // idempotency: key -> { at, promise }
+  const careGuideCache = new Map();
 
   function authorize(req) {
     const raw = req.headers.authorization;
@@ -135,8 +150,43 @@ export function createGateway({ tokenHashes, origins = [], provider, now = () =>
       // Readiness: this client is authorized and a provider is configured.
       // It is not proof that a provider call will succeed.
       const configured = typeof provider === 'function';
-      return { ready: configured, chat: configured, summarize: configured, explain: configured, provider: 'deepseek' };
+      const legacy = configured && allowLegacyText;
+      return { ready: configured, careGuide: configured, chat: legacy, summarize: legacy, explain: legacy, provider: 'deepseek' };
     }
+    if (path === '/v1/care-guide' && req.method === 'POST') {
+      const body = await readJson(req, 512);
+      onlyFields(body, ['topic', 'lang']);
+      const topic = CARE_GUIDE_TOPICS.get(body.topic);
+      if (!topic || !['en', 'ar'].includes(body.lang)) {
+        throw new GatewayError(400, 'invalid', 'Choose a supported topic and language.');
+      }
+      limit(client);
+      const key = `${CARE_GUIDE_REVISION}:patient:${body.lang}:${body.topic}`;
+      const cached = careGuideCache.get(key);
+      if (cached !== undefined) return { answer: cached, source: 'cache' };
+      requireProvider();
+      const answer = await run(async () => {
+        const raw = await provider({
+          messages: [
+            { role: 'system', content: 'Explain only the supplied MyHealth facts or generic test definition. Do not give medical advice, interpret results, add URLs, or invent features. Return JSON with exactly one string field named answer.' },
+            { role: 'user', content: `Reply in ${body.lang === 'ar' ? 'Arabic' : 'English'}. ${topic}` },
+          ],
+          maxTokens: 180,
+          signal,
+        });
+        let value;
+        try { value = JSON.parse(raw)?.answer; } catch { throw new InvalidReplyError('Expected JSON.'); }
+        if (typeof value !== 'string' || !value.trim() || value.length > 750 ||
+            /https?:\/\/|\b\d+(?:\.\d+)?\s*(?:mg|mcg|tablets?)\b/i.test(value) ||
+            medicalContentIn(value, topic).length) {
+          throw new InvalidReplyError('Invalid guide answer.');
+        }
+        return value.trim();
+      });
+      careGuideCache.set(key, answer);
+      return { answer, source: 'deepseek' };
+    }
+    if (!allowLegacyText) throw new GatewayError(404, 'not_found', 'Endpoint unavailable.');
     if (path === '/v1/chat' && req.method === 'POST') {
       const body = await readJson(req);
       onlyFields(body, ['message', 'history']);

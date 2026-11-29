@@ -232,7 +232,7 @@ test('action ids are an allowlist', () => {
 
 async function gateway(t, options = {}) {
   const token = randomBytes(24).toString('base64url');
-  const server = createGateway({ tokenHashes: hashTokens(token), origins: ['http://localhost:8080'], ...options });
+  const server = createGateway({ tokenHashes: hashTokens(token), origins: ['http://localhost:8080'], allowLegacyText: true, ...options });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => new Promise(r => { server.close(r); server.closeAllConnections(); }));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -255,7 +255,7 @@ test('gateway: readiness needs the client token and reports configuration only',
   assert.equal(missing.body.code, 'unauthorized');
   assert.equal((await g.call('/v1/health', null, { auth: 'x'.repeat(40) })).status, 401);
   const health = await g.call('/v1/health');
-  assert.deepEqual(health.body, { ready: true, chat: true, summarize: true, explain: true, provider: 'deepseek' });
+  assert.deepEqual(health.body, { ready: true, careGuide: true, chat: true, summarize: true, explain: true, provider: 'deepseek' });
   assert.equal(health.headers.get('cache-control'), 'no-store');
   const none = await gateway(t, {});
   assert.equal((await none.call('/v1/health')).body.ready, false);
