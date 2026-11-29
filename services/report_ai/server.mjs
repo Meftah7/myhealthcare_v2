@@ -104,6 +104,7 @@ function providerFailure(error) {
 export function createGateway({
   tokenHashes, origins = [], provider, now = () => Date.now(), allowLegacyText = false,
   demoSamples = loadDemoSamples(), demoTimeoutMs, knowledge = loadKnowledge(), trustProxy = false,
+  log = console,
 }) {
   const hashes = (tokenHashes ?? []).map(h => Buffer.from(h, 'hex'));
   const buckets = new Map();
@@ -197,7 +198,13 @@ export function createGateway({
       const body = await readJson(req, MAX_ASSISTANT_BODY);
       limit(client, 'assistant', ASSISTANT_CLIENT_PER_MINUTE);
       limit(`${client}:${address(req)}`, 'assistant', ASSISTANT_PER_MINUTE);
-      const result = await run(() => answerAssistant(provider, body, { index: knowledgeIndex, cache: assistantCache, signal }));
+      // Why a provider attempt failed — the kind and the provider's status
+      // only (e.g. "failed: Provider returned 400."), never message text.
+      const onFailure = error => log.warn?.(`[assistant] provider attempt failed: ${
+        error instanceof ProviderError ? `${error.kind}: ${error.message}`
+          : error instanceof InvalidReplyError ? `invalid reply: ${error.message}`
+            : 'unexpected error'}`);
+      const result = await run(() => answerAssistant(provider, body, { index: knowledgeIndex, cache: assistantCache, signal, onFailure }));
       if (result === null) requireProvider();
       return result;
     }

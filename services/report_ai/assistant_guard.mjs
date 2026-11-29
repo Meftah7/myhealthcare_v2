@@ -120,7 +120,7 @@ export const isOutOfScope = text => OUT_OF_SCOPE.some(p => p.test(String(text)))
 
 // --- Small talk and short follow-ups ----------------------------------------------
 
-const GREETING = /^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening)|greetings|salam|salaam|assalamu? ?alaikum|مرحبا|مرحباً|اهلا|أهلا|أهلاً|السلام عليكم|هلا|صباح الخير|مساء الخير)( there| myhealth( ai)?)?[\s!.,؟?]*$/i;
+const GREETING = /^\s*(hi+|hello+|hey+|hiya|yo|good (morning|afternoon|evening)|greetings|salam|salaam|assalamu? ?alaikum|مرحبا|مرحباً|اهلا|أهلا|أهلاً|اهلين|هلا|هاي|سلام|السلام|السلام عليكم|السلام عليكم ورحمة الله( وبركاته)?|صباح الخير|مساء الخير|صباح النور|مساء النور)( there| myhealth( ai)?)?[\s!.,؟?]*$/i;
 const THANKS = /^\s*(thanks|thank you|thx|ty|cheers|great,? thanks|ok,? thanks|شكرا|شكراً|مشكور|يعطيك العافية|جزاك الله خير(ا)?)[\s!.,]*$/i;
 const ACCEPT = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|yes please|go ahead|take me( there)?|take me to it|open it|show me|do it|let'?s go|نعم|ايوه|أيوه|ايوا|اي|إي|تمام|حسنا|حسناً|طيب|خذني( إليها| اليها| هناك)?|افتحها|افتحه|ودني)[\s!.,؟?]*$/i;
 

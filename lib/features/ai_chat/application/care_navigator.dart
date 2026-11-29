@@ -470,9 +470,19 @@ class CareNavigator extends Notifier<CareNavigatorState> {
         _append(
           ChatMessage(
             ChatRole.model,
+            // Say why, so "try again" vs "wait a minute" is clear.
             arabic
-                ? 'لم يتمكن مساعد ماي هيلث الذكي من الرد الآن. حاول مرة أخرى.'
-                : "MyHealth AI couldn't answer just now. Try again.",
+                ? switch (error.kind) {
+                    ReportAiFailureKind.rateLimited =>
+                      'طلبات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مرة أخرى.',
+                    ReportAiFailureKind.timeout =>
+                      'استغرق مساعد ماي هيلث الذكي وقتًا طويلًا للرد. حاول مرة أخرى.',
+                    ReportAiFailureKind.rejected =>
+                      'تعذر إرسال هذه الرسالة (قد تكون طويلة جدًا).',
+                    _ =>
+                      'لم يتمكن مساعد ماي هيلث الذكي من الرد الآن. حاول مرة أخرى.',
+                  }
+                : reportAiFailureMessage(error.kind),
             kind: ChatKind.error,
             arabic: arabic,
             retryQuestion: text,

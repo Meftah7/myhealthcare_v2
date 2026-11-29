@@ -61,6 +61,7 @@ export const ASSISTANT_MESSAGES = Object.freeze({
     thanks: "You're welcome! Is there anything else I can help you with in MyHealth?",
     accept: 'Sure. You can open it with the button below.',
     nothingOffered: 'Which part of MyHealth would you like to open? For example appointments, records or settings.',
+    notSure: "I'm not sure I understood. Which part of MyHealth do you need? For example appointments, doctors, records, messages or settings.",
     open: name => `You can open ${name} with the button below.`,
     greeting: {
       guest: "Hi! I'm MyHealth AI. I can help you sign in, create a patient account or read our policies. What would you like to do?",
@@ -79,6 +80,7 @@ export const ASSISTANT_MESSAGES = Object.freeze({
     thanks: 'على الرحب والسعة! هل هناك شيء آخر يمكنني مساعدتك به في ماي هيلث؟',
     accept: 'بالتأكيد. يمكنك فتحها من الزر أدناه.',
     nothingOffered: 'أي جزء من ماي هيلث تريد فتحه؟ مثلًا المواعيد أو السجلات أو الإعدادات.',
+    notSure: 'لست متأكدًا أنني فهمت. أي جزء من ماي هيلث تحتاج؟ مثلًا المواعيد أو الأطباء أو السجلات أو الرسائل أو الإعدادات.',
     open: name => `يمكنك فتح ${name} من الزر أدناه.`,
     greeting: {
       guest: 'مرحبًا! أنا مساعد ماي هيلث الذكي. يمكنني مساعدتك في تسجيل الدخول أو إنشاء حساب مريض أو قراءة سياساتنا. ماذا تريد أن تفعل؟',
@@ -156,6 +158,10 @@ function buttons(ids, req, index) {
 export function validateModelReply(raw, req, index, groundText) {
   const m = ASSISTANT_MESSAGES[req.reply];
   const data = parseReply(raw);
+  // Tolerate the usual shape slips (a missing status, "reply" or "answer"
+  // for "message"); every safety check below still applies.
+  if (typeof data.message !== 'string') data.message = typeof data.reply === 'string' ? data.reply : data.answer;
+  if (data.status === undefined && typeof data.message === 'string') data.status = 'success';
   if (!STATUSES.includes(data.status)) throw new InvalidReplyError('Unknown status.');
   if (data.status === 'out_of_scope') return reply('out_of_scope', m.outOfScope);
   if (data.status === 'security_rejection') return reply('security_rejection', m.security);
@@ -176,7 +182,9 @@ export function validateModelReply(raw, req, index, groundText) {
   if (!Array.isArray(raws)) throw new InvalidReplyError('Actions must be a list.');
   const ids = [];
   let restricted = false;
-  for (const a of raws.slice(0, 6)) {
+  for (const item of raws.slice(0, 6)) {
+    // A bare target id means "navigate there".
+    const a = typeof item === 'string' ? { type: 'navigate', target_id: item } : item;
     // Only navigation exists. Anything else (call, delete, open_url…) is
     // rejected rather than guessed at.
     if (!a || typeof a !== 'object' || a.type !== 'navigate' || typeof a.target_id !== 'string') continue;
@@ -272,13 +280,22 @@ export function buildPrompt(req, index) {
     `APP KNOWLEDGE (most relevant entries):\n${JSON.stringify(compact(found, req, index))}`,
     `CONVERSATION SUMMARY: ${summarize(older, req, index)}${req.hasDocument ? ' A document is attached in the chat; its content is handled on the device and is not available to you.' : ''}`,
   ].join('\n');
-  const messages = [{ role: 'system', content: system }];
-  for (const t of recent) {
+  // Strict alternation: turns the app dropped (failed replies, private
+  // answers) can leave two user turns in a row, which the provider may
+  // reject — so same-role neighbours are merged, and the turns start with
+  // the person.
+  const turns = [];
+  for (const t of [...recent, { role: 'user', text: req.message, targets: [] }]) {
     const offered = t.role === 'assistant' && t.targets.length ? `\n[buttons offered: ${t.targets.join(', ')}]` : '';
-    messages.push({ role: t.role, content: t.text + offered });
+    const content = t.text + offered;
+    const last = turns.at(-1);
+    if (last && last.role === t.role) last.content += `\n${content}`;
+    else if (turns.length || t.role === 'user') turns.push({ role: t.role, content });
   }
-  messages.push({ role: 'user', content: req.message });
-  return { messages, groundText: [req.message, JSON.stringify(compact(found, req, index))].join('\n') };
+  return {
+    messages: [{ role: 'system', content: system }, ...turns],
+    groundText: [req.message, JSON.stringify(compact(found, req, index))].join('\n'),
+  };
 }
 
 // --- Conversation --------------------------------------------------------------
@@ -302,10 +319,31 @@ export function createAnswerCache(max = ASSISTANT_LIMITS.cacheEntries) {
 }
 
 /**
+ * The best answer the knowledge base itself gives — used when the provider
+ * cannot answer, so an ordinary app question still gets the right page
+ * (labelled as not AI by `source: "local"`) instead of a dead end.
+ */
+export function knowledgeAnswer(req, index) {
+  const m = ASSISTANT_MESSAGES[req.reply];
+  const context = [req.message, ...req.history.slice(-2).map(t => t.text)].join(' \n ');
+  const found = index.retrieve(req.message, req.role, req.staffRole, 4);
+  const pool = found.length ? found : index.retrieve(context, req.role, req.staffRole, 4);
+  const best = pool.find(r => r.entry.navigation_target && index.allowed(r.entry.navigation_target, req.role, req.staffRole));
+  if (!best) return reply('clarification_required', m.notSure);
+  const e = best.entry;
+  const ids = [e.navigation_target, ...pool.map(r => r.entry.navigation_target)].filter(Boolean);
+  const text = req.reply === 'ar'
+    ? (e.steps?.ar ? `${e.name.ar}: ${e.steps.ar.join(' ')}` : m.open(e.name.ar))
+    : `${e.name.en}: ${e.description}`;
+  return reply('success', text.length > ASSISTANT_LIMITS.replyChars ? m.open(e.name[req.reply]) : text, buttons(ids.slice(0, 2), req, index));
+}
+
+/**
  * One turn of the in-app assistant: `{message, actions, status, source}`.
  * Returns null only when the provider is needed but not configured.
+ * [onFailure] hears why a provider attempt failed (kind only, no content).
  */
-export async function answerAssistant(provider, body, { index, cache, signal } = {}) {
+export async function answerAssistant(provider, body, { index, cache, signal, onFailure } = {}) {
   const valid = validateAssistantRequest(body, index);
   const message = redactPersonal(valid.message);
   const history = valid.history.map(t => ({ ...t, text: redactPersonal(t.text).text }));
@@ -326,7 +364,12 @@ export async function answerAssistant(provider, body, { index, cache, signal } =
     return local(reply('out_of_scope', m.medical, buttons(MEDICAL_TARGETS[req.role] ?? [], req, index), { medical: true }));
   }
   if (isOutOfScope(valid.message)) return local(reply('out_of_scope', m.outOfScope));
-  if (isGreeting(valid.message)) return local(reply('success', m.greeting[req.role]));
+  if (isGreeting(valid.message)) {
+    // "السلام عليكم" is answered with "وعليكم السلام".
+    const salam = /سلام|salaa?m|alaikum/i.test(valid.message);
+    const greeting = salam ? m.greeting[req.role].replace(/^(Hi!|مرحبًا!)/, req.reply === 'ar' ? 'وعليكم السلام!' : 'Wa alaikum assalam!') : m.greeting[req.role];
+    return local(reply('success', greeting));
+  }
   if (isThanks(valid.message)) return local(reply('success', m.thanks));
   if (isIdentityQuestion(valid.message)) return local(reply('success', m.identity));
   if (isAcceptance(valid.message)) {
@@ -354,8 +397,19 @@ export async function answerAssistant(provider, body, { index, cache, signal } =
   if (typeof provider !== 'function') return null;
 
   const { messages, groundText } = buildPrompt(req, index);
-  const raw = await provider({ messages, maxTokens: 450, signal });
-  const result = validateModelReply(raw, req, index, groundText);
-  if (cacheable && ['success', 'clarification_required', 'information_unavailable'].includes(result.status)) cache.set(key, result);
-  return { ...result, source: 'deepseek' };
+  // One retry for an unusable reply; any other failure (timeout, busy,
+  // provider error) goes straight to the knowledge answer.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const raw = await provider({ messages, maxTokens: 600, signal });
+      const result = validateModelReply(raw, req, index, groundText);
+      if (cacheable && ['success', 'clarification_required', 'information_unavailable'].includes(result.status)) cache.set(key, result);
+      return { ...result, source: 'deepseek' };
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      onFailure?.(error);
+      if (!(error instanceof InvalidReplyError) || attempt === 2) break;
+    }
+  }
+  return { ...knowledgeAnswer(req, index), source: 'local' };
 }

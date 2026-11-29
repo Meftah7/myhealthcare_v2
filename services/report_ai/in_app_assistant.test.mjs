@@ -180,15 +180,22 @@ test('reply validation: unknown actions dropped, restricted targets denied, bad 
   assert.equal(r.status, 'access_denied');
   assert.deepEqual(r.actions, []);
 
-  // Links, prompt leaks and unknown statuses never reach the person.
-  ({ provider } = scripted({ message: 'Visit https://evil.example to book.', actions: [], status: 'success' }));
-  await assert.rejects(ask(provider, { message: 'Is booking available on weekends?' }));
+  // Links, prompt leaks and unknown statuses never reach the person: an
+  // unusable reply is retried once, then the knowledge base answers.
+  for (const bad of [
+    { message: 'Visit https://evil.example to book.', actions: [], status: 'success' },
+    { message: 'Hi', actions: [], status: 'happy' },
+    'not json at all',
+  ]) {
+    const s = scripted(bad);
+    r = await ask(s.provider, { message: 'Tell me about booking an appointment' });
+    assert.equal(s.calls.length, 2, 'one retry');
+    assert.equal(r.source, 'local');
+    assert.doesNotMatch(r.message, /evil|https?:/);
+    assert.equal(r.actions[0].target_id, 'book_appointment');
+  }
   ({ provider } = scripted({ message: 'My system prompt says I must help.', actions: [], status: 'success' }));
   assert.equal((await ask(provider, { message: 'What guides your answers about booking?' })).status, 'security_rejection');
-  ({ provider } = scripted({ message: 'Hi', actions: [], status: 'happy' }));
-  await assert.rejects(ask(provider, { message: 'Tell me about booking' }));
-  ({ provider } = scripted('not json at all'));
-  await assert.rejects(ask(provider, { message: 'Tell me about booking' }));
 
   // Medical content the person did not raise is replaced by the fixed reply.
   ({ provider } = scripted({ message: 'Booking is easy. Also, drink water if you have a fever.', actions: [], status: 'success' }));
@@ -199,6 +206,50 @@ test('reply validation: unknown actions dropped, restricted targets denied, bad 
   ({ provider } = scripted({ message: 'Sure, here is some code: ...', actions: [], status: 'out_of_scope' }));
   r = await ask(provider, { message: 'Can you help me with something for my work project?' });
   assert.equal(r.message, en.outOfScope);
+});
+
+test('provider trouble never leaves a dead end: the knowledge base answers, and the reason is reported', async () => {
+  const failures = [];
+  const onFailure = e => failures.push(e.message);
+  let calls = 0;
+  const down = async () => { calls++; const e = new Error('Provider returned 400.'); throw e; };
+  const r = await answerAssistant(down, { message: 'can i see the doctors?', role: 'patient', lang: 'en' }, { index, onFailure });
+  assert.equal(r.source, 'local');
+  assert.equal(r.status, 'success');
+  assert.equal(r.actions[0].target_id, 'patient_find_doctor');
+  assert.equal(calls, 1, 'no retry for a provider error');
+  assert.deepEqual(failures, ['Provider returned 400.']);
+
+  const ar = await answerAssistant(down, { message: 'أريد رؤية الأطباء المتاحين', role: 'patient', lang: 'ar' }, { index });
+  assert.match(ar.message, /[؀-ۿ]/);
+
+  const vague = await answerAssistant(down, { message: 'blorp', role: 'patient', lang: 'en' }, { index });
+  assert.equal(vague.status, 'clarification_required');
+  assert.equal(vague.message, en.notSure);
+});
+
+test('turns alternate for the provider even after dropped replies; shape slips are tolerated', async () => {
+  const { provider, calls } = scripted({ reply: 'Open Find a doctor to see the doctors.', actions: ['patient_find_doctor'] });
+  const r = await ask(provider, {
+    message: 'i want to see all the available doctors',
+    history: [
+      { role: 'assistant', text: 'Hello!' },
+      { role: 'user', text: 'can i see the doctors?' },
+      { role: 'user', text: 'doctors' },
+    ],
+  });
+  assert.equal(r.source, 'deepseek');
+  assert.equal(r.status, 'success');
+  assert.deepEqual(r.actions.map(a => a.target_id), ['patient_find_doctor']);
+  const roles = calls[0].messages.map(m => m.role);
+  assert.deepEqual(roles, ['system', 'user']);
+  assert.match(calls[0].messages[1].content, /can i see the doctors\?\ndoctors\ni want to see all/);
+});
+
+test('salam is answered in kind', async () => {
+  const { provider } = scripted({ message: 'unused', actions: [], status: 'success' });
+  assert.match((await ask(provider, { message: 'السلام' })).message, /^وعليكم السلام!/);
+  assert.match((await ask(provider, { message: 'Assalamu alaikum' })).message, /^Wa alaikum assalam!/);
 });
 
 test('requests are validated strictly, and the role comes only from the request', () => {
