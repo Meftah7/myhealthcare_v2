@@ -83,6 +83,15 @@ export async function checkReportAiGateway({
       throw new Error('The scoped endpoint returned an invalid explanation.');
     }
   }
+  // The public website's sample-report endpoint, when this gateway has it.
+  if (health.demoSample === true) {
+    const sample = await json('/v1/demo/sample-answer', { sampleId: 'myhealth-sample-lab-report', intent: 'summary', lang: 'en' });
+    if (typeof sample?.answer !== 'string' || !sample.answer.trim() || !['deepseek', 'cache'].includes(sample.source) ||
+        !Array.isArray(sample.citations) || !sample.citations.length ||
+        sample.citations.some(c => !Number.isInteger(c?.page) || c.page < 1)) {
+      throw new Error('The demo sample endpoint returned an invalid answer.');
+    }
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

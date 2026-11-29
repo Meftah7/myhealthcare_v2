@@ -476,8 +476,20 @@ String? _guard(Ref ref, GoRouterState state, _LaunchState launch) {
   final bootstrap = ref.read(appBootstrapProvider);
   final booting = bootstrap.isLoading || bootstrap.hasError;
   if (booting || session.isRestoring) {
-    return loc == onSplash ? null : onSplash;
+    if (loc == onSplash) return null;
+    // A deep link opened at launch (e.g. from the MyHealth website) waits on
+    // the splash as `from`, so start-up does not drop the destination.
+    final link = state.uri.toString();
+    return !launch.sawSignedInUser && isSafeReturnRoute(link)
+        ? Uri(path: onSplash, queryParameters: {'from': link}).toString()
+        : onSplash;
   }
+
+  // The destination of a launch deep link: the location itself, or the one
+  // held on the splash while the app started.
+  final pending = loc == onSplash
+      ? state.uri.queryParameters['from']
+      : state.uri.toString();
 
   final user = session.user;
   if (user == null) {
@@ -487,11 +499,11 @@ String? _guard(Ref ref, GoRouterState state, _LaunchState launch) {
     if (onAuthScreen || isPublicInfoRoute(loc)) return null;
     if (!launch.sawSignedInUser &&
         !session.endedByInactivity &&
-        loc != onSplash &&
-        isSafeReturnRoute(state.uri.toString())) {
+        pending != null &&
+        isSafeReturnRoute(pending)) {
       return Uri(
         path: AppRoutes.login,
-        queryParameters: {'from': state.uri.toString()},
+        queryParameters: {'from': pending},
       ).toString();
     }
     return AppRoutes.login;
@@ -504,9 +516,10 @@ String? _guard(Ref ref, GoRouterState state, _LaunchState launch) {
   // in after an idle timeout returns to where it was (the session only
   // carries that location for the account that timed out).
   if (loc == onSplash || onAuthScreen) {
+    // From sign-in, or a launch deep link held on the splash while a saved
+    // session was restored.
     final from = state.uri.queryParameters['from'];
-    if (onAuthScreen &&
-        from != null &&
+    if (from != null &&
         isSafeReturnRoute(from) &&
         _canAccess(Uri.parse(from).path, user.role)) {
       return from;

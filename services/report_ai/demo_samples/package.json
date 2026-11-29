@@ -1,0 +1,9 @@
+{
+  "name": "myhealth-demo-sample-fixtures",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PDF reader used only to build and check the gateway's fictional sample fixtures (same pdfjs-dist version as tools/ocr).",
+  "dependencies": {
+    "pdfjs-dist": "4.10.38"
+  }
+}

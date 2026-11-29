@@ -219,6 +219,52 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('a deep link opened during start-up survives to sign-in', (
+    tester,
+  ) async {
+    // The MyHealth website opens app destinations such as booking directly;
+    // the link arrives while the app is still starting.
+    final db = newTestDatabase();
+    await Seeder(db).run();
+    SharedPreferences.setMockInitialValues({'ui.hasSeenOnboarding': true});
+    final sp = await SharedPreferences.getInstance();
+    final ready = Completer<void>();
+    final c = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(sp),
+        appDatabaseProvider.overrideWith((ref) {
+          ref.onDispose(db.close);
+          return db;
+        }),
+        appBootstrapProvider.overrideWith((ref) => ready.future),
+      ],
+    );
+    addTearDown(c.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: c, child: const MyHealthCareApp()),
+    );
+    await _settle(tester);
+
+    c.read(routerProvider).go(AppRoutes.patientBookLanding);
+    await _settle(tester);
+    expect(_location(c), startsWith('/?from='));
+
+    ready.complete();
+    await _pumpPastSplash(tester);
+    await _settle(tester);
+    expect(_location(c), startsWith(AppRoutes.login));
+    expect(
+      Uri.parse(_location(c)).queryParameters['from'],
+      AppRoutes.patientBookLanding,
+    );
+
+    await _signIn(tester, 'patient1@myhealth.demo');
+    expect(_location(c), AppRoutes.patientBookLanding);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('a stalled startup offers a retry instead of spinning forever', (
     tester,
   ) async {

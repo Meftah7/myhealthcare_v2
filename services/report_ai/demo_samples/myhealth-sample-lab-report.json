@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "parser": 1,
+  "sampleId": "myhealth-sample-lab-report",
+  "file": "myhealth-sample-lab-report.pdf",
+  "sha256": "b53854614dcb4852f2233f2f46ccd43898fc37478c24b6367d9711e2ecb35d8f",
+  "fictional": true,
+  "pageCount": 1,
+  "pages": [
+    {
+      "page": 1,
+      "lines": [
+        "MYHEALTH DEMO",
+        "Sample lab report",
+        "Synthetic data for the public chatbot demo",
+        "Report date: 18 November 2026",
+        "Sample ID: DEMO-017",
+        "Test Result",
+        "Hemoglobin 13.8 g/dL",
+        "Platelet count 245 x 10^9/L",
+        "Report note",
+        "No reference ranges are listed in this sample.",
+        "MyHealth Care | Fictional demonstration report Page 1 of 1"
+      ]
+    }
+  ],
+  "report": {
+    "title": {
+      "value": "Sample lab report",
+      "page": 1
+    },
+    "subtitle": {
+      "value": "Synthetic data for the public chatbot demo",
+      "page": 1
+    },
+    "reportDate": {
+      "value": "18 November 2026",
+      "page": 1
+    },
+    "sampleCode": {
+      "value": "DEMO-017",
+      "page": 1
+    },
+    "results": [
+      {
+        "key": "hemoglobin",
+        "label": "Hemoglobin",
+        "value": "13.8",
+        "unit": "g/dL",
+        "text": "13.8 g/dL",
+        "page": 1
+      },
+      {
+        "key": "platelet_count",
+        "label": "Platelet count",
+        "value": "245",
+        "unit": "x 10^9/L",
+        "text": "245 x 10^9/L",
+        "page": 1
+      }
+    ],
+    "notes": [
+      {
+        "text": "No reference ranges are listed in this sample.",
+        "page": 1
+      }
+    ],
+    "pageCount": 1
+  }
+}

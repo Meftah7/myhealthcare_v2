@@ -71,6 +71,7 @@ tools/ml/__pycache__/
 # Local browser/test profiles
 .tmp/
 /tools/ocr/node_modules/
+/services/report_ai/demo_samples/node_modules/
 /web/ocr-assets/
 
 # Shared server runtime data and encrypted archives belong outside source control.

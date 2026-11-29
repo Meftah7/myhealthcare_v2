@@ -12,6 +12,8 @@
 //                                 never leave the device)
 //   POST /v1/reports/chat         factual lookup in that document
 //   POST /v1/reports/explain      earlier explain contract (now a summary)
+//   POST /v1/demo/sample-answer   public website demo: {sampleId, intent, lang}
+//                                 about a bundled FICTIONAL sample report only
 //
 // Boundary: the gateway authenticates the client installation (a configured
 // client token, compared by hash), not the patient — a token in a public web
@@ -32,6 +34,7 @@ import {
   DEFAULT_DEEPSEEK_MODEL, InvalidReplyError, LIMITS, ProviderError, answerChat, answerQuestion,
   deepseekProvider, explainReport, summarizeDocument,
 } from './assistant.mjs';
+import { answerSample, loadDemoSamples } from './demo_sample.mjs';
 
 const MAX_BODY = 192 * 1024;
 /** Document text up to LIMITS.summaryTextChars, in UTF-8 (Arabic: 2 bytes). */
@@ -87,11 +90,15 @@ function providerFailure(error) {
   return new GatewayError(502, 'provider_failed', 'The AI service could not answer. Try again.');
 }
 
-export function createGateway({ tokenHashes, origins = [], provider, now = () => Date.now(), allowLegacyText = false }) {
+export function createGateway({
+  tokenHashes, origins = [], provider, now = () => Date.now(), allowLegacyText = false,
+  demoSamples = loadDemoSamples(), demoTimeoutMs,
+}) {
   const hashes = (tokenHashes ?? []).map(h => Buffer.from(h, 'hex'));
   const buckets = new Map();
   const results = new Map(); // idempotency: key -> { at, promise }
   const careGuideCache = new Map();
+  const demoCache = new Map();
 
   function authorize(req) {
     const raw = req.headers.authorization;
@@ -162,7 +169,7 @@ export function createGateway({ tokenHashes, origins = [], provider, now = () =>
       // It is not proof that a provider call will succeed.
       const configured = typeof provider === 'function';
       const legacy = configured && allowLegacyText;
-      return { ready: configured, careGuide: configured, chat: legacy, summarize: legacy, explain: legacy, provider: 'deepseek' };
+      return { ready: configured, careGuide: configured, demoSample: configured && demoSamples.size > 0, chat: legacy, summarize: legacy, explain: legacy, provider: 'deepseek' };
     }
     if (path === '/v1/care-guide' && req.method === 'POST') {
       const body = await readJson(req, 512);
@@ -197,6 +204,26 @@ export function createGateway({ tokenHashes, origins = [], provider, now = () =>
       });
       careGuideCache.set(key, answer);
       return { answer, source: 'deepseek' };
+    }
+    if (path === '/v1/demo/sample-answer' && req.method === 'POST') {
+      // Only a known sample, an allowlisted intent and a language: no visitor
+      // text, history, PDF bytes or report text is accepted.
+      const body = await readJson(req, 256);
+      onlyFields(body, ['sampleId', 'intent', 'lang']);
+      const sample = typeof body.sampleId === 'string' ? demoSamples.get(body.sampleId) : undefined;
+      if (!sample) throw new GatewayError(400, 'unknown_sample', 'Choose a supported sample report.');
+      if (typeof body.intent !== 'string' || !sample.intents.has(body.intent) || !['en', 'ar'].includes(body.lang)) {
+        throw new GatewayError(400, 'invalid', 'Choose a supported question and language.');
+      }
+      limit(client, 'demo');
+      const reply = { sampleId: sample.id, sha256: sample.sha256, intent: body.intent, lang: body.lang };
+      const key = `${sample.sha256}:${body.lang}:${body.intent}`;
+      const cached = demoCache.get(key);
+      if (cached) return { ...reply, ...cached, source: 'cache' };
+      requireProvider();
+      const answer = await run(() => answerSample(provider, sample, body.intent, body.lang, { signal, timeoutMs: demoTimeoutMs }));
+      demoCache.set(key, answer);
+      return { ...reply, ...answer, source: 'deepseek' };
     }
     if (!allowLegacyText) throw new GatewayError(404, 'not_found', 'Endpoint unavailable.');
     if (path === '/v1/chat' && req.method === 'POST') {

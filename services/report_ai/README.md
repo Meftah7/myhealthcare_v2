@@ -20,12 +20,46 @@ listed in `REPORT_AI_ORIGINS`.
 | --- | --- | --- |
 | `GET /v1/health` | — | `{ready, careGuide, provider}` plus legacy flags |
 | `POST /v1/care-guide` | `{topic, lang}` | `{answer, source}` |
+| `POST /v1/demo/sample-answer` | `{sampleId, intent, lang}` | `{answer, citations, source, sha256, …}` |
 
 The gateway rejects unknown topics, languages and request fields. It rate-limits
 client builds, suppresses request and response bodies in logs, and returns
 `Cache-Control: no-store`. The public installation token identifies a client
 build for revocation and rate limiting. The app or shared API checks access to
 patient records.
+
+## Public website demo (fictional sample report)
+
+The MyHealth website (https://myhealthbh.online) lets visitors ask about one
+bundled **fictional** lab report. The browser reads the PDF itself and sends
+only `{sampleId, intent, lang}`: a known sample ID, an allowlisted question
+(`summary`, `results`, `report_date`, `sample_code`, `notes`, `result:<test>`)
+and `en` or `ar`. No typed message, history, PDF bytes or report text is
+accepted.
+
+- `demo_samples/<sampleId>.pdf` is the sample and `demo_samples/<sampleId>.json`
+  its text fixture with page references. Regenerate it with
+  `npm ci --prefix services/report_ai/demo_samples --ignore-scripts --omit=optional`
+  and `node tools/generate_demo_sample.mjs`. `--check` fails when the fixture
+  no longer matches the PDF; CI and the Docker build run it.
+- DeepSeek receives the fixture text only. A reply is rejected unless each
+  required value appears exactly as printed, every number comes from the
+  report, cited facts and pages exist, and nothing judges a result or gives
+  advice. Provider calls time out after 25 seconds. Validated answers are
+  cached per sample, question and language (`source: "cache"`).
+- `sha256` in each reply lets the website confirm that the answer describes
+  the same PDF it shows.
+
+On Render, list the website origin in `REPORT_AI_ORIGINS`
+(`https://meftah7.github.io,https://myhealthbh.online`) and its installation
+token in `REPORT_AI_CLIENT_TOKENS`. For a native Node service, use this build
+command so each deploy also checks the fixture:
+
+```sh
+npm ci --prefix services/report_ai/demo_samples --ignore-scripts --omit=optional --no-audit --no-fund && node tools/generate_demo_sample.mjs --check
+```
+
+Start command: `node services/report_ai/server.mjs`, with `HOST=0.0.0.0`.
 
 The legacy free-text routes are disabled in the running gateway. The isolated
 evaluation suite still exercises those handlers with synthetic fixtures.

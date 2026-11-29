@@ -123,6 +123,10 @@ jobs:
      - name: Test Care Navigator browser file picker
        timeout-minutes: 5
        run: flutter test --no-pub --platform chrome --reporter expanded test/features/assistant_document_picker_web_test.dart
+     - name: Demo sample fixture matches its PDF
+       run: |
+         npm ci --prefix services/report_ai/demo_samples --ignore-scripts --omit=optional --no-audit --no-fund
+         node tools/generate_demo_sample.mjs --check
      - name: Test shared server and verification
        run: node --test tools/serve_local.test.mjs services/shared_api/*.test.mjs services/shared_api/load.mjs services/document_verification/server.test.mjs services/report_ai/*.test.mjs tools/set_csp_connect.test.mjs
 
