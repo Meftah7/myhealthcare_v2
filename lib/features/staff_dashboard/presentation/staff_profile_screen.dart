@@ -1,8 +1,7 @@
 /// Staff Settings (the fifth tab) — the patient Profile / settings screen's
-/// rows and spacing: who is signed in (name, role, department), the shared
-/// preference controls (appearance, language, text size, notifications,
-/// accessibility — stored by the app's settings providers, so a change
-/// applies everywhere and survives a restart), account pages, and sign out.
+/// rows and spacing: who is signed in (name, role, department), a Preferences
+/// row first (opening the shared preference controls on their own page),
+/// account pages, and sign out.
 library;
 
 import 'dart:async';
@@ -24,7 +23,6 @@ import '../../auth/application/session.dart';
 import '../../feedback/presentation/feedback_sheet.dart';
 import '../application/staff_providers.dart';
 import '../../admin/presentation/verify_document_screen.dart';
-import '../../settings/presentation/preferences_section.dart';
 import '../../tasks/presentation/task_detail_screen.dart' show workText;
 import 'staff_navigation.dart';
 import 'staff_top_actions.dart';
@@ -90,7 +88,18 @@ class StaffProfileScreen extends ConsumerWidget {
               elevated: false,
             ),
             SectionHeader(t.preferences, overline: true),
-            const PreferencesSection(showHeader: false),
+            ProfileNavigationGroup(
+              items: [
+                ProfileNavigationItem(
+                  icon: Icons.tune,
+                  label: t.preferences,
+                  subtitle: t.preferencesSubtitle,
+                  onTap: () => unawaited(
+                    context.push(AppRoutes.staffProfilePreferences),
+                  ),
+                ),
+              ],
+            ),
             SectionHeader(t.accountSection, overline: true),
             ProfileNavigationGroup(
               items: [

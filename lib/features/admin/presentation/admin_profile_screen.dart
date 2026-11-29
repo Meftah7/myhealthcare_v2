@@ -19,7 +19,6 @@ import '../../../core/presentation/profile_navigation.dart';
 import '../../../core/presentation/states.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../auth/application/session.dart';
-import '../../settings/presentation/preferences_section.dart';
 import 'admin_workspace_shared.dart';
 
 class AdminProfileScreen extends ConsumerWidget {
@@ -113,11 +112,20 @@ class AdminProfileScreen extends ConsumerWidget {
                 avatarPath: user.avatarPath,
                 avatarSize: 52,
               ),
-              SectionHeader(
-                adminText(context, 'My preferences', 'تفضيلاتي'),
-                overline: true,
+              SectionHeader(t.preferences, overline: true),
+              ProfileNavigationGroup(
+                items: [
+                  ProfileNavigationItem(
+                    icon: Icons.tune,
+                    label: t.preferences,
+                    subtitle: t.preferencesSubtitle,
+                    onTap: () => unawaited(
+                      context.push(AppRoutes.adminProfilePreferences),
+                    ),
+                  ),
+                ],
               ),
-              const PreferencesSection(showHeader: false),
+              SectionHeader(t.accountSection, overline: true),
               ProfileNavigationGroup(
                 items: [
                   ProfileNavigationItem(
