@@ -53,6 +53,17 @@ const CARE_GUIDE_TOPICS = new Map([
   ['glucose', 'Define what a blood glucose test measures in one plain-language sentence.'],
   ['creatinine', 'Define what a creatinine test measures in one plain-language sentence.'],
 ]);
+// Generic definition vocabulary each lab topic may use (English and Arabic).
+// Any other medical term in a reply is still rejected.
+const CARE_GUIDE_VOCABULARY = new Map([
+  ['hemoglobin', 'hemoglobin haemoglobin protein red blood cells oxygen blood هيموغلوبين الهيموغلوبين بروتين خلايا الدم الحمراء الأكسجين أكسجين الدم دم'],
+  ['hba1c', 'HbA1c glycated hemoglobin haemoglobin glucose blood sugar red blood cells average months الهيموغلوبين السكري هيموغلوبين سكري السكر سكر الجلوكوز جلوكوز الغلوكوز غلوكوز الدم دم خلايا الدم الحمراء'],
+  ['glucose', 'glucose blood sugar energy الجلوكوز جلوكوز الغلوكوز غلوكوز السكر سكر الدم دم طاقة'],
+  ['creatinine', 'creatinine waste product muscle muscles kidney kidneys filter blood الكرياتينين كرياتينين فضلات العضلات عضلات الكلى كلى الدم دم'],
+]);
+
+// Lab topics define what a test measures; they never interpret a level.
+const RESULT_INTERPRETATION = /\b(?:high|higher|low|lower|elevated|raised|abnormal|normal|range|fail\w*|risk)\b|مرتفع|منخفض|ارتفاع|انخفاض|طبيعي|خطر|فشل/i;
 
 /** `code` lets the app tell failures apart; `error` is a plain sentence. */
 class GatewayError extends Error {
@@ -178,7 +189,8 @@ export function createGateway({ tokenHashes, origins = [], provider, now = () =>
         try { value = JSON.parse(raw)?.answer; } catch { throw new InvalidReplyError('Expected JSON.'); }
         if (typeof value !== 'string' || !value.trim() || value.length > 750 ||
             /https?:\/\/|\b\d+(?:\.\d+)?\s*(?:mg|mcg|tablets?)\b/i.test(value) ||
-            medicalContentIn(value, topic).length) {
+            (CARE_GUIDE_VOCABULARY.has(body.topic) && RESULT_INTERPRETATION.test(value)) ||
+            medicalContentIn(value, `${topic} ${CARE_GUIDE_VOCABULARY.get(body.topic) ?? ''}`).length) {
           throw new InvalidReplyError('Invalid guide answer.');
         }
         return value.trim();

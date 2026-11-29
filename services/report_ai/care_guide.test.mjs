@@ -57,3 +57,32 @@ test('Care Navigator sends fixed topics, rejects extra input, and caches by lang
   assert.match(outbound[2].messages[1].content, /appointment history/);
   assert.equal((await post({ topic: 'creatinine', lang: 'en' })).status, 502);
 });
+
+test('Lab topics accept generic definitions in English and Arabic but not interpretations or advice', async (t) => {
+  let reply = '';
+  const server = createGateway({ tokenHashes: hashTokens(token), provider: async () => JSON.stringify({ answer: reply }) });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const url = `http://127.0.0.1:${server.address().port}/v1/care-guide`;
+  const ask = async (topic, lang, answer) => {
+    reply = answer;
+    return (await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic, lang }),
+    })).status;
+  };
+  // Rejected replies are not cached, so each topic can be asked again.
+  assert.equal(await ask('hba1c', 'en', 'HbA1c helps diagnose diabetes.'), 502);
+  assert.equal(await ask('creatinine', 'en', 'High creatinine can mean your kidneys are failing.'), 502);
+  assert.equal(await ask('glucose', 'ar', 'ارتفاع السكر في الدم يحتاج إلى علاج.'), 502);
+  assert.equal(await ask('glucose', 'en', 'Low glucose means you need insulin.'), 502);
+  for (const [topic, lang, answer] of [
+    ['hba1c', 'en', 'An HbA1c test measures the share of hemoglobin in red blood cells with glucose attached, reflecting average blood sugar over about three months.'],
+    ['creatinine', 'en', 'A creatinine test measures creatinine, a waste product from muscles, in your blood to show how well your kidneys filter it.'],
+    ['hba1c', 'ar', 'يقيس اختبار الهيموغلوبين السكري متوسط مستوى السكر في الدم خلال الأشهر الثلاثة الماضية.'],
+    ['hemoglobin', 'ar', 'يقيس اختبار الهيموغلوبين كمية البروتين الذي ينقل الأكسجين في خلايا الدم الحمراء.'],
+    ['glucose', 'ar', 'يقيس اختبار الجلوكوز كمية السكر في الدم.'],
+    ['creatinine', 'ar', 'يقيس اختبار الكرياتينين مستوى الكرياتينين في الدم، وهو من فضلات العضلات تصفيه الكلى.'],
+  ]) assert.equal(await ask(topic, lang, answer), 200, `${topic}/${lang}`);
+});
