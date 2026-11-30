@@ -508,9 +508,9 @@ Future<Uint8List> issuedVisitReportPdf({
 
   return ClinicPdf.build(
     title: title,
-    subtitle: visitDate == null
-        ? s.issuedOn(day(issuedAt))
-        : pdfStamp(visitDate.toLocal(), arabic: arabic),
+    // As on the sick-leave certificate: "Issued <date>" under the title;
+    // the visit's own date is in the Visit section.
+    subtitle: s.issuedOn(day(issuedAt)),
     patient: PdfIdentity(name: patientName, patientId: patientId),
     arabic: arabic,
     provenance: DocumentProvenance(
