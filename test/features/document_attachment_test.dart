@@ -476,7 +476,22 @@ void main() {
                   Response(
                     requestOptions: request,
                     statusCode: 200,
-                    data: request.path == '/v1/assistant'
+                    data: request.path == '/v1/assistant/document/summarize'
+                        ? {
+                            'overview': 'A laboratory report.',
+                            'points': [
+                              'The document lists HbA1c 7.9 % as High.',
+                            ],
+                            'quotes': ['HbA1c 7.9 % High'],
+                            'readable': true,
+                            'coverage': {
+                              'sourceChars': 40,
+                              'processedChars': 40,
+                              'complete': true,
+                            },
+                            'source': 'deepseek',
+                          }
+                        : request.path == '/v1/assistant'
                         ? {
                             'message': 'You can book from Book Appointment.',
                             'actions': [
@@ -562,7 +577,7 @@ void main() {
       await _waitUntil(
         tester,
         () =>
-            requests.isNotEmpty &&
+            requests.length >= 2 &&
             find
                 .byKey(const ValueKey('assistant-attachment'))
                 .evaluate()
@@ -571,8 +586,18 @@ void main() {
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 80));
       }
-      expect(requests.single.path, '/v1/care-guide');
-      expect(requests.single.body, {'topic': 'hba1c', 'lang': locale});
+      // MyHealth AI summarizes the document from its text with identifiers
+      // removed (the CPR here); the original file is never sent. Then the
+      // generic HbA1c definition is asked for by topic only.
+      expect(requests.map((r) => r.path), [
+        '/v1/assistant/document/summarize',
+        '/v1/care-guide',
+      ]);
+      final summarized = jsonEncode(requests.first.body);
+      expect(summarized, isNot(contains('998877')));
+      expect(summarized, contains('HbA1c 7.9 % High'));
+      expect(requests.last.body, {'topic': 'hba1c', 'lang': locale});
+      expect(find.textContaining('A laboratory report.'), findsOneWidget);
       expect(find.byKey(const ValueKey('assistant-attachment')), findsNothing);
       expect(
         find.textContaining(
@@ -590,7 +615,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('assistant-send')));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(requests, hasLength(2));
+      expect(requests, hasLength(3));
       // An app question goes to MyHealth AI: the typed CPR is redacted, and
       // nothing from the attached document (or the question asked about
       // it) is sent — only that a document is attached.

@@ -197,11 +197,47 @@ export function deepseekProvider({ apiKey, model = DEFAULT_DEEPSEEK_MODEL, fetch
 
 // --- Validation ----------------------------------------------------------------
 
-function parseJson(raw) {
+const asJsonObject = text => {
   try {
-    const data = JSON.parse(String(raw).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
-    if (data && typeof data === 'object' && !Array.isArray(data)) return data;
-  } catch { /* fall through */ }
+    const data = JSON.parse(text);
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The whole [text] as a JSON object, else the first balanced {...} inside
+ * it that parses (models sometimes add code fences or a sentence around
+ * the JSON), else null.
+ */
+export function extractJsonObject(raw) {
+  const text = String(raw).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  const whole = asJsonObject(text);
+  if (whole) return whole;
+  for (let start = text.indexOf('{'); start !== -1; start = text.indexOf('{', start + 1)) {
+    let depth = 0;
+    let inString = false;
+    for (let i = start; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (ch === '\\') i++;
+        else if (ch === '"') inString = false;
+      } else if (ch === '"') inString = true;
+      else if (ch === '{') depth++;
+      else if (ch === '}' && --depth === 0) {
+        const found = asJsonObject(text.slice(start, i + 1));
+        if (found) return found;
+        break;
+      }
+    }
+  }
+  return null;
+}
+
+function parseJson(raw) {
+  const data = extractJsonObject(raw);
+  if (data) return data;
   throw new InvalidReplyError('Provider returned an unreadable answer.');
 }
 

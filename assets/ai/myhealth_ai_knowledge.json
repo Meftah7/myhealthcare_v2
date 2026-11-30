@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "2026-11-29.2",
+  "revision": "2026-11-29.3",
   "application": {
     "name": "MyHealth",
     "category": "Healthcare Management",
@@ -799,7 +799,7 @@
     },
     {
       "id": "report_summary", "name": { "en": "Explain a report", "ar": "شرح تقرير" },
-      "description": "Attach a PDF, Word or text file in this assistant to get a short summary of what it says. The file is read on the device; the summary repeats what is written and never interprets it.",
+      "description": "Attach a PDF, Word or text file in this assistant to get a short summary of what it says, made by MyHealth AI from the text with personal identifiers removed (or on the device when the AI is unavailable). The summary repeats what is written and never interprets it.",
       "keywords": ["explain report", "summarize", "summary", "attach", "upload", "pdf", "شرح تقرير", "تلخيص", "إرفاق"],
       "allowed_roles": ["patient"], "route": "/patient/timeline", "navigation_target": "open_records",
       "available_actions": ["open_records"],
@@ -944,7 +944,7 @@
     "allow_diagnosis": false,
     "allow_treatment_recommendation": false,
     "remove_personal_identifiers": true,
-    "processing": "Attached files are read and summarized on the device. Document text is never sent to the AI provider by the conversation endpoint.",
+    "processing": "Attached files are read on the device. For an AI summary or answer, names, ID numbers, phone numbers, emails, addresses, dates and labelled identity lines are removed on the device and again on the server, and only that text is sent to the AI provider; the original file is never sent. If the AI is unavailable the summary is made on the device.",
     "allowed": ["Summarize what the report says", "Repeat values, dates and labels exactly as written", "Answer follow-up questions about what the report states", "Open Records or Book an appointment"],
     "forbidden": ["Diagnose", "Recommend medicines or treatments", "Give doses", "Predict conditions", "Say whether a value is normal or dangerous", "Make medical decisions"]
   },

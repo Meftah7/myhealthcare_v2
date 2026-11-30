@@ -1,15 +1,18 @@
 # Care Navigator gateway
 
-Care Navigator sends an approved MyHealth topic and the reply language to this
-Node service. The service holds the DeepSeek API key and builds the prompt from
-verified app instructions or a general definition of a test. The browser or app
-reads files and prepares report summaries locally. Typed messages, history,
-filenames, PDF bytes, OCR text and patient results stay on the device.
+This Node service is the only place the DeepSeek API key lives. It serves
+MyHealth AI (the in-app assistant, `/v1/assistant`), AI summaries of and answers
+about an attached document (`/v1/assistant/document/*`), scoped topic
+explanations (`/v1/care-guide`) and the public website's fictional sample.
 
-Navigation uses the app's authorized routes. The app handles medical decisions,
-emergencies and privacy questions locally. Only generic explanations are cached,
-keyed by topic, language, role and app facts revision. The reply identifies the
-source as DeepSeek or a saved general explanation.
+What reaches the provider is minimised: typed messages and history have
+personal identifiers removed in the app and again here; document text is sent
+only with identifiers removed, never the original file; questions about the
+person's own data (appointments, messages, notifications) are answered in the
+app and never sent. Navigation uses the app's authorized routes, re-checked by
+the app on tap. Emergencies, attacks, medical questions and unrelated requests
+get fixed replies before the provider. Only general first-turn answers are
+cached, keyed by knowledge revision, role and language.
 
 ## Endpoints
 
@@ -20,6 +23,8 @@ listed in `REPORT_AI_ORIGINS`.
 | --- | --- | --- |
 | `GET /v1/health` | — | `{ready, careGuide, assistant, knowledgeRevision, provider}` plus legacy flags |
 | `POST /v1/assistant` | `{message, history?, role, staffRole?, lang?, context?}` | `{message, actions, status, source}` |
+| `POST /v1/assistant/document/summarize` | `{text, lang?, sourceChars?, extractionComplete?}` (identifiers removed) | `{overview, points, quotes, coverage, source}` |
+| `POST /v1/assistant/document/ask` | `{text, question, history?}` (identifiers removed) | `{answer, supported, quotes, refusal, source}` |
 | `POST /v1/care-guide` | `{topic, lang}` | `{answer, source}` |
 
 ## MyHealth AI (`POST /v1/assistant`)
@@ -59,6 +64,20 @@ again before it opens a page.
   Limits: 20 requests a minute per person (client token + address) and 600
   per client build. Behind a proxy set `REPORT_AI_TRUST_PROXY=true` so the
   address is the caller's, not the proxy's.
+
+### Attached documents (`/v1/assistant/document/*`)
+
+The app reads the file on the device and removes identifiers before sending:
+labelled identity lines (patient name, CPR/ID, date of birth, age, address,
+phone, email, clinicians' names), the signed-in patient's own name anywhere,
+and any email, phone, long number, date, link or self-stated name.
+`document_assistant.mjs` removes them again before the provider sees the text.
+The original file is never sent. Summaries and answers come from
+`summarizeDocument` / `answerQuestion`: medical questions get the fixed refusal
+before the provider, numbers must appear in the document, quotes must be
+verbatim. Removing names does not make a medical document anonymous, so the
+app's "How this answer was made" says what was sent. When the AI cannot answer,
+the app summarizes on the device instead.
 | `POST /v1/demo/sample-answer` | `{sampleId, intent, lang}` | `{answer, citations, source, sha256, …}` |
 
 The gateway rejects unknown topics, languages and request fields. It rate-limits

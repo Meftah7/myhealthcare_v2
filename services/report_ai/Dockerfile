@@ -12,7 +12,7 @@ RUN node tools/generate_demo_sample.mjs --check && \
 
 FROM node:24.13.0-alpine
 WORKDIR /app
-COPY --chown=node:node services/report_ai/server.mjs services/report_ai/assistant.mjs services/report_ai/medical_policy.mjs services/report_ai/config.mjs services/report_ai/demo_sample.mjs services/report_ai/in_app_assistant.mjs services/report_ai/assistant_guard.mjs services/report_ai/knowledge.mjs ./report_ai/
+COPY --chown=node:node services/report_ai/server.mjs services/report_ai/assistant.mjs services/report_ai/medical_policy.mjs services/report_ai/config.mjs services/report_ai/demo_sample.mjs services/report_ai/in_app_assistant.mjs services/report_ai/assistant_guard.mjs services/report_ai/knowledge.mjs services/report_ai/document_assistant.mjs ./report_ai/
 # The assistant's knowledge base, the same file the app bundles.
 COPY --chown=node:node assets/ai/myhealth_ai_knowledge.json ./assets/ai/
 COPY --chown=node:node --from=demo-fixture /verified/ ./report_ai/demo_samples/

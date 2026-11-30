@@ -24,6 +24,7 @@ import 'package:myhealthcare/features/ai_chat/application/assistant_knowledge.da
 import 'package:myhealthcare/features/ai_chat/application/assistant_privacy.dart';
 import 'package:myhealthcare/features/ai_chat/application/care_navigator.dart';
 import 'package:myhealthcare/features/ai_chat/presentation/care_navigator_panel.dart';
+import 'package:myhealthcare/features/auth/application/session.dart';
 import 'package:myhealthcare/features/staff_dashboard/application/staff_providers.dart';
 import 'package:myhealthcare/services/ai/report_ai_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,6 +78,60 @@ class FakeAssistantClient extends FakeReportAiClient
             source: AssistantSource.deepseek,
           )
         : replies.removeAt(0);
+  }
+}
+
+/// [FakeAssistantClient] that also summarizes and answers about documents.
+class FakeDocumentClient extends FakeAssistantClient
+    implements DocumentAssistantClient {
+  final summarized = <String>[];
+  final askedAbout = <({String text, String question})>[];
+  ReportAiException? failDocument;
+
+  @override
+  Future<DocumentSummary> summarizeRedacted({
+    required String text,
+    required bool arabic,
+    required int sourceChars,
+    required bool extractionComplete,
+    required String idempotencyKey,
+    CancelToken? cancelToken,
+  }) async {
+    summarized.add(text);
+    if (failDocument case final e?) {
+      failDocument = null;
+      throw e;
+    }
+    return const DocumentSummary(
+      overview: 'A laboratory report.',
+      points: ['The document lists hemoglobin 10.4 g/dL as Low.'],
+      quotes: ['Hemoglobin 10.4 g/dL Low'],
+      coverage: SummaryCoverage(
+        sourceChars: 40,
+        processedChars: 40,
+        complete: true,
+      ),
+    );
+  }
+
+  @override
+  Future<ReportAnswer> askRedacted({
+    required String text,
+    required String question,
+    required List<ReportTurn> history,
+    CancelToken? cancelToken,
+  }) async {
+    askedAbout.add((text: text, question: question));
+    return const ReportAnswer(
+      answer: 'The document lists hemoglobin 10.4 g/dL.',
+      supported: true,
+      quotes: ['Hemoglobin 10.4 g/dL Low'],
+      coverage: ReportCoverage(
+        explainedChars: 40,
+        totalChars: 40,
+        complete: true,
+      ),
+    );
   }
 }
 
@@ -321,6 +376,63 @@ void main() {
         expect(written.kind, ChatKind.live);
       },
     );
+
+    test('a document is summarized and answered by MyHealth AI from '
+        'redacted text; on-device when the AI is away', () async {
+      final fake = FakeDocumentClient();
+      final c = await _as('patient3@myhealth.demo', fake);
+      final name = c.read(currentUserProvider)!.fullName;
+      final nav = c.read(careNavigatorProvider.notifier);
+      await nav.showLocalAttachment(
+        id: 'synthetic',
+        title: 'Synthetic report',
+        text:
+            'Patient Name: $name\nCPR: 990112345\nSeen by ${name.split(' ').first}\n'
+            'Hemoglobin 10.4 g/dL Low',
+        partial: false,
+      );
+      await _settle();
+      final sent = fake.summarized.single;
+      expect(sent, contains('Hemoglobin 10.4 g/dL Low'));
+      for (final private in ['990112345', ...name.split(' ')]) {
+        expect(sent, isNot(contains(private)), reason: private);
+      }
+      final summary = c
+          .read(careNavigatorProvider)
+          .messages
+          .firstWhere((m) => m.text.startsWith('A laboratory report.'));
+      expect(summary.kind, ChatKind.live);
+      expect(summary.processing, contains('removed names'));
+
+      final answer = await _say(c, 'What value does it list for hemoglobin?');
+      expect(answer.kind, ChatKind.live);
+      expect(answer.quotes, ['Hemoglobin 10.4 g/dL Low']);
+      expect(fake.askedAbout.single.text, isNot(contains('990112345')));
+
+      // Medical questions are refused on the device, never sent.
+      final medical = await _say(c, 'Is my hemoglobin dangerous?');
+      expect(medical.isMedicalRefusal, isTrue);
+      expect(fake.askedAbout, hasLength(1));
+
+      // The AI unavailable: the on-device summary instead.
+      fake.failDocument = const ReportAiException(
+        ReportAiFailureKind.providerUnavailable,
+      );
+      await nav.showLocalAttachment(
+        id: 'synthetic-2',
+        title: 'Synthetic report 2',
+        text: 'Hemoglobin 10.4 g/dL Low',
+        partial: false,
+      );
+      await _settle();
+      expect(
+        c
+            .read(careNavigatorProvider)
+            .messages
+            .where((m) => m.kind == ChatKind.summary),
+        isNotEmpty,
+      );
+    });
 
     test('signing out clears the conversation', () async {
       final fake = FakeAssistantClient();

@@ -41,6 +41,7 @@ import {
 } from './assistant.mjs';
 import { answerSample, loadDemoSamples } from './demo_sample.mjs';
 import { answerAssistant, createAnswerCache } from './in_app_assistant.mjs';
+import { askRedacted, summarizeRedacted } from './document_assistant.mjs';
 import { createKnowledgeIndex, loadKnowledge } from './knowledge.mjs';
 
 const MAX_BODY = 192 * 1024;
@@ -113,6 +114,11 @@ export function createGateway({
   const demoCache = new Map();
   const knowledgeIndex = createKnowledgeIndex(knowledge);
   const assistantCache = createAnswerCache();
+
+  /** Why a document request's first provider attempt failed (kind only). */
+  const documentFailure = error => log.warn?.(`[assistant-document] provider attempt failed: ${
+    error instanceof ProviderError ? `${error.kind}: ${error.message}`
+      : error instanceof InvalidReplyError ? `invalid reply: ${error.message}` : 'unexpected error'}`);
 
   /** The caller's address, for per-person limits (first proxy hop when trusted). */
   function address(req) {
@@ -189,7 +195,7 @@ export function createGateway({
       // It is not proof that a provider call will succeed.
       const configured = typeof provider === 'function';
       const legacy = configured && allowLegacyText;
-      return { ready: configured, careGuide: configured, assistant: configured, knowledgeRevision: knowledgeIndex.revision, demoSample: configured && demoSamples.size > 0, chat: legacy, summarize: legacy, explain: legacy, provider: 'deepseek' };
+      return { ready: configured, careGuide: configured, assistant: configured, assistantDocuments: configured, knowledgeRevision: knowledgeIndex.revision, demoSample: configured && demoSamples.size > 0, chat: legacy, summarize: legacy, explain: legacy, provider: 'deepseek' };
     }
     if (path === '/v1/assistant' && req.method === 'POST') {
       // Open conversation about MyHealth (in_app_assistant.mjs): strict
@@ -205,6 +211,23 @@ export function createGateway({
           : error instanceof InvalidReplyError ? `invalid reply: ${error.message}`
             : 'unexpected error'}`);
       const result = await run(() => answerAssistant(provider, body, { index: knowledgeIndex, cache: assistantCache, signal, onFailure }));
+      if (result === null) requireProvider();
+      return result;
+    }
+    if (path === '/v1/assistant/document/summarize' && req.method === 'POST') {
+      // An attached document's text with identifiers removed (again, here)
+      // before the provider sees it (document_assistant.mjs).
+      const body = await readJson(req, MAX_SUMMARY_BODY);
+      requireProvider();
+      return once(client, req, async () => {
+        limit(`${client}:${address(req)}`, 'document-summary', SUMMARIES_PER_MINUTE);
+        return run(() => summarizeRedacted(provider, body, { signal, onFailure: documentFailure }));
+      });
+    }
+    if (path === '/v1/assistant/document/ask' && req.method === 'POST') {
+      const body = await readJson(req);
+      limit(`${client}:${address(req)}`, 'document-ask', ASSISTANT_PER_MINUTE);
+      const result = await run(() => askRedacted(provider, body, { signal, onFailure: documentFailure }));
       if (result === null) requireProvider();
       return result;
     }

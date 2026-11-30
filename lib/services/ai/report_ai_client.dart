@@ -389,6 +389,27 @@ abstract interface class InAppAssistantClient {
   });
 }
 
+/// MyHealth AI on an attached document, from text with identifiers removed
+/// (`/v1/assistant/document/*`). The caller redacts before calling; the
+/// gateway redacts again.
+abstract interface class DocumentAssistantClient {
+  Future<DocumentSummary> summarizeRedacted({
+    required String text,
+    required bool arabic,
+    required int sourceChars,
+    required bool extractionComplete,
+    required String idempotencyKey,
+    CancelToken? cancelToken,
+  });
+
+  Future<ReportAnswer> askRedacted({
+    required String text,
+    required String question,
+    required List<ReportTurn> history,
+    CancelToken? cancelToken,
+  });
+}
+
 /// Bounds the app applies before sending (the gateway enforces them too).
 abstract final class AssistantLimits {
   static const maxHistoryTurns = 20;
@@ -397,7 +418,11 @@ abstract final class AssistantLimits {
 }
 
 class GatewayReportAiClient
-    implements ReportAiClient, CareGuideClient, InAppAssistantClient {
+    implements
+        ReportAiClient,
+        CareGuideClient,
+        InAppAssistantClient,
+        DocumentAssistantClient {
   GatewayReportAiClient({
     required String origin,
     required String token,
@@ -519,6 +544,78 @@ class GatewayReportAiClient
       emergency: data['emergency'] == true,
       medical: data['medical'] == true,
       fixed: data['fixed'] == true,
+    );
+  }
+
+  @override
+  Future<DocumentSummary> summarizeRedacted({
+    required String text,
+    required bool arabic,
+    required int sourceChars,
+    required bool extractionComplete,
+    required String idempotencyKey,
+    CancelToken? cancelToken,
+  }) async {
+    final sent = _bounded(text, ReportAiLimits.maxSummaryChars);
+    final data = await _send(
+      'POST',
+      '/v1/assistant/document/summarize',
+      body: {
+        'text': sent,
+        'lang': arabic ? 'ar' : 'en',
+        'sourceChars': sourceChars < sent.length ? sent.length : sourceChars,
+        'extractionComplete': extractionComplete && sent.length == text.length,
+      },
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      cancelToken: cancelToken,
+    );
+    final overview = data['overview'];
+    if (overview is! String || overview.trim().isEmpty) {
+      throw const ReportAiException(ReportAiFailureKind.invalidResponse);
+    }
+    return DocumentSummary(
+      overview: overview.trim(),
+      points: _strings(data['points']),
+      quotes: _strings(data['quotes']),
+      readable: data['readable'] != false,
+      coverage: SummaryCoverage.fromJson(
+        (data['coverage'] as Map?)?.cast<String, dynamic>(),
+      ),
+    );
+  }
+
+  @override
+  Future<ReportAnswer> askRedacted({
+    required String text,
+    required String question,
+    required List<ReportTurn> history,
+    CancelToken? cancelToken,
+  }) async {
+    final data = await _send(
+      'POST',
+      '/v1/assistant/document/ask',
+      body: {
+        'text': _bounded(text, ReportAiLimits.maxTextChars),
+        'question': _bounded(question, ReportAiLimits.maxQuestionChars),
+        'history': _turns(history),
+      },
+      cancelToken: cancelToken,
+    );
+    final answer = data['answer'];
+    if (answer is! String || answer.trim().isEmpty) {
+      throw const ReportAiException(ReportAiFailureKind.invalidResponse);
+    }
+    final action = data['action'];
+    return ReportAnswer(
+      answer: answer.trim(),
+      supported: data['supported'] == true,
+      quotes: _strings(data['quotes']),
+      action: action is String ? action : null,
+      actions: _strings(data['actions']),
+      refusal: data['refusal'] == true || data['medical'] == true,
+      coverage: ReportCoverage.fromJson(
+        (data['coverage'] as Map?)?.cast<String, dynamic>(),
+      ),
     );
   }
 

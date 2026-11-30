@@ -216,9 +216,14 @@ class CareNavigator extends Notifier<CareNavigatorState> {
     return const CareNavigatorState(messages: [_greeting]);
   }
 
+  /// The last document answer was made by MyHealth AI from the document's
+  /// text with identifiers removed (for "How this answer was made").
+  bool _documentSentRedacted = false;
+
   void _invalidate() {
     _generation++;
     _processing = null;
+    _documentSentRedacted = false;
     _cancel?.cancel();
     _cancel = null;
   }
@@ -357,6 +362,7 @@ class CareNavigator extends Notifier<CareNavigatorState> {
       if (isSummaryRequest(text)) {
         await _summarize(report, text, arabic: arabic);
       } else {
+        if (await _askDocumentWithAi(report, text, arabic: arabic)) return;
         _processing = (topic: null, kind: ChatKind.summary, document: true);
         _append(_answerOnDevice(report, text));
       }
@@ -550,6 +556,153 @@ class CareNavigator extends Notifier<CareNavigatorState> {
     _log(live: false);
   }
 
+  /// The document client, when this build has one.
+  DocumentAssistantClient? get _documentClient {
+    final client = ref.read(reportAiClientProvider);
+    return client is DocumentAssistantClient && client.isConfigured
+        ? client as DocumentAssistantClient
+        : null;
+  }
+
+  /// The document's readable text, identifiers removed — all MyHealth AI
+  /// ever receives of it.
+  String _redactedDocument(ReportContext report) => redactDocumentText(
+    report.conceptText,
+    names: [?ref.read(currentUserProvider)?.fullName],
+  ).trim();
+
+  /// The earlier turns of this document conversation, identifiers removed.
+  List<ReportTurn> _documentHistory() {
+    final messages = state.messages;
+    final start = messages.lastIndexWhere((m) => m.isDocument) + 1;
+    final turns = <ReportTurn>[
+      for (final m in messages.sublist(start, messages.length - 1))
+        if (m.kind != ChatKind.error &&
+            m.kind != ChatKind.unavailable &&
+            !m.isGreeting &&
+            m.text.trim().isNotEmpty)
+          ReportTurn(
+            fromPatient: m.role == ChatRole.user,
+            text: redactPersonalText(m.text),
+          ),
+    ];
+    return turns.length > ReportAiLimits.maxHistoryTurns
+        ? turns.sublist(turns.length - ReportAiLimits.maxHistoryTurns)
+        : turns;
+  }
+
+  /// MyHealth AI's summary of the attached document. False (nothing
+  /// changed) when it cannot be made here, so the on-device summary runs.
+  Future<bool> _summarizeWithAi(
+    ReportContext report, {
+    required bool arabic,
+  }) async {
+    final client = _documentClient;
+    final text = _redactedDocument(report);
+    if (client == null || text.isEmpty) return false;
+    final generation = _generation;
+    final cancel = CancelToken();
+    _cancel = cancel;
+    state = state.copyWith(sending: true);
+    try {
+      final summary = await client.summarizeRedacted(
+        text: text,
+        arabic: arabic,
+        sourceChars: text.length,
+        extractionComplete: !report.extractionPartial,
+        idempotencyKey:
+            'summary${DateTime.now().microsecondsSinceEpoch}$generation',
+        cancelToken: cancel,
+      );
+      if (generation != _generation) return true;
+      if (!summary.readable) return false;
+      _documentSentRedacted = true;
+      _processing = (topic: null, kind: ChatKind.live, document: true);
+      _append(
+        ChatMessage(
+          ChatRole.model,
+          [summary.overview, for (final p in summary.points) '• $p'].join('\n'),
+          kind: ChatKind.live,
+          arabic: arabic,
+          quotes: summary.quotes,
+          note: summary.coverage.complete
+              ? null
+              : AssistantText.partial(arabic),
+          processing: _disclosure(arabic),
+        ),
+      );
+      _log(live: true);
+      return true;
+    } on ReportAiException catch (error) {
+      if (generation != _generation ||
+          error.kind == ReportAiFailureKind.cancelled) {
+        return true;
+      }
+      ref.read(assistantConnectionProvider.notifier).reportFailure(error.kind);
+      return false;
+    } finally {
+      if (generation == _generation) state = state.copyWith(sending: false);
+      if (identical(_cancel, cancel)) _cancel = null;
+    }
+  }
+
+  /// MyHealth AI's answer about what the attached document says. False
+  /// (nothing changed) when it cannot answer here, so the on-device lookup
+  /// runs.
+  Future<bool> _askDocumentWithAi(
+    ReportContext report,
+    String question, {
+    required bool arabic,
+  }) async {
+    final client = _documentClient;
+    final text = _redactedDocument(report);
+    if (client == null || text.isEmpty) return false;
+    final generation = _generation;
+    final cancel = CancelToken();
+    _cancel = cancel;
+    state = state.copyWith(sending: true);
+    try {
+      final answer = await client.askRedacted(
+        text: text,
+        question: redactPersonalText(question),
+        history: _documentHistory(),
+        cancelToken: cancel,
+      );
+      if (generation != _generation) return true;
+      _documentSentRedacted = !answer.refusal;
+      final kind = answer.refusal ? ChatKind.guide : ChatKind.live;
+      _processing = (topic: null, kind: kind, document: true);
+      _append(
+        ChatMessage(
+          ChatRole.model,
+          answer.answer,
+          kind: kind,
+          arabic: isArabicText(answer.answer),
+          quotes: answer.quotes,
+          supported: answer.supported,
+          isMedicalRefusal: answer.refusal,
+          actions: [
+            for (final id in {?answer.action, ...answer.actions})
+              ?AssistantAction.fromId(id),
+          ],
+          processing: answer.refusal ? null : _disclosure(arabic),
+        ),
+      );
+      _log(live: !answer.refusal);
+      return true;
+    } on ReportAiException catch (error) {
+      if (generation != _generation ||
+          error.kind == ReportAiFailureKind.cancelled) {
+        return true;
+      }
+      ref.read(assistantConnectionProvider.notifier).reportFailure(error.kind);
+      return false;
+    } finally {
+      if (generation == _generation) state = state.copyWith(sending: false);
+      if (identical(_cancel, cancel)) _cancel = null;
+    }
+  }
+
   /// Answers a question about the patient's own data from the app, with
   /// the page to check. Returns false when [text] is not such a question.
   Future<bool> _answerPersonal(String text, {required bool arabic}) async {
@@ -639,6 +792,21 @@ class CareNavigator extends Notifier<CareNavigatorState> {
                     ? 'حاول ماي هيلث قراءة المستند على جهازك. '
                     : 'MyHealth tried to read the document on your device. '))
         : '';
+    if (record?.document == true &&
+        record?.topic == null &&
+        record?.kind == ChatKind.live &&
+        _documentSentRedacted) {
+      return arabic
+          ? 'قرأ ماي هيلث المستند على جهازك، وحذف الأسماء وأرقام الهوية '
+                'والهواتف والبريد الإلكتروني والعناوين والتواريخ، ثم أرسل النص '
+                'المتبقي إلى DeepSeek لإعداد هذه الإجابة. لم يُرسل الملف الأصلي. '
+                'قد تبقى تفاصيل طبية في النص.'
+          : 'MyHealth read the document on your device, removed names, ID '
+                'numbers, phone numbers, emails, addresses and dates, and sent '
+                'the remaining text to DeepSeek to make this answer. The '
+                'original file was not sent. Medical details in the text may '
+                'remain.';
+    }
     final detail = switch (record?.kind) {
       ChatKind.live =>
         arabic
@@ -916,6 +1084,19 @@ class CareNavigator extends Notifier<CareNavigatorState> {
     String retryQuestion, {
     required bool arabic,
   }) async {
+    // MyHealth AI first (from the text with identifiers removed); the
+    // on-device summary when it is not available.
+    if (await _summarizeWithAi(report, arabic: arabic)) {
+      if (reportGuideTopic(report.conceptText) case final concept?) {
+        await _requestGuide(
+          concept,
+          retryQuestion,
+          arabic: arabic,
+          document: true,
+        );
+      }
+      return;
+    }
     final summary = summarizeDocumentOnDevice(report.text, title: report.title);
     final points = conservativeReportFindings(report.text, arabic: arabic);
     final excerpts = points.isEmpty
