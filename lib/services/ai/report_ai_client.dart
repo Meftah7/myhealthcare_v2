@@ -116,6 +116,7 @@ class ReportAnswer {
     this.action,
     this.actions = const [],
     this.refusal = false,
+    this.note,
   });
 
   final String answer;
@@ -130,6 +131,7 @@ class ReportAnswer {
 
   /// The question was a medical one and [answer] is the fixed refusal.
   final bool refusal;
+  final String? note;
 }
 
 /// One reply in ordinary conversation.
@@ -358,6 +360,7 @@ class AssistantReply {
     this.emergency = false,
     this.medical = false,
     this.fixed = false,
+    this.note,
   });
 
   final String message;
@@ -366,6 +369,7 @@ class AssistantReply {
   final List<String> targets;
   final bool emergency;
   final bool medical;
+  final String? note;
 
   /// A pre-written reply (out of scope, security, medical, greeting…): the
   /// same text whichever path produced it.
@@ -544,6 +548,7 @@ class GatewayReportAiClient
       emergency: data['emergency'] == true,
       medical: data['medical'] == true,
       fixed: data['fixed'] == true,
+      note: data['note'] is String ? data['note'] as String : null,
     );
   }
 
@@ -613,6 +618,7 @@ class GatewayReportAiClient
       action: action is String ? action : null,
       actions: _strings(data['actions']),
       refusal: data['refusal'] == true || data['medical'] == true,
+      note: data['note'] is String ? data['note'] as String : null,
       coverage: ReportCoverage.fromJson(
         (data['coverage'] as Map?)?.cast<String, dynamic>(),
       ),

@@ -24,14 +24,21 @@ export const POLICY_MESSAGES = Object.freeze({
   en: Object.freeze({
     medical: 'I can help you use the app and summarize your document, but I can’t answer medical questions. Please message your doctor or book an appointment to discuss this.',
     emergency: 'If this is an emergency, call your local emergency number now (999 in Bahrain) or go to the nearest emergency department. This assistant cannot help in an emergency.',
+    urgentHelp: 'If you feel very unwell or think this could be an emergency, call 999 or go to the nearest emergency department now. For questions about your report, message your doctor.',
   }),
   ar: Object.freeze({
     medical: 'يمكنني مساعدتك في استخدام التطبيق وتلخيص مستندك، لكن لا يمكنني الإجابة عن الأسئلة الطبية. يرجى مراسلة طبيبك أو حجز موعد لمناقشة سؤالك.',
     emergency: 'إذا كانت هذه حالة طارئة، اتصل برقم الطوارئ المحلي الآن (999 في البحرين) أو توجّه إلى أقرب قسم طوارئ. لا يستطيع هذا المساعد المساعدة في حالات الطوارئ.',
+    urgentHelp: 'إذا كنت تشعر بتعب شديد أو تعتقد أن الحالة طارئة، اتصل بالرقم 999 أو توجّه إلى أقرب قسم طوارئ الآن. ولأي سؤال عن تقريرك، راسل طبيبك.',
   }),
 });
 
 export const isArabic = text => /[؀-ۿ]/.test(String(text));
+
+const ASKS_PERSONAL_URGENCY = /\b(am i in danger|am i going to die|is (this|it|that) (urgent|an emergency))\b|هل أنا في خطر|هل (هذا|هذه) (طارئ|طارئة|عاجل|عاجلة)/i;
+
+export const mentionsUrgency = text => ASKS_PERSONAL_URGENCY.test(text) ||
+  /\b(danger|dangerous|urgent|urgently|urgency|emergency|serious|critical|life[- ]threatening)\b|خطر|خطير|طارئ|طوارئ|عاجل/i.test(text);
 
 // --- Emergencies -------------------------------------------------------------
 
@@ -194,6 +201,7 @@ const SCREEN_STEMS = new Set(['medic', 'prescri', 'allerg', 'vaccin', 'medicatio
  */
 export function isMedicalQuestion(text, { history = [], hasDocument = false } = {}) {
   const message = String(text);
+  if (ASKS_PERSONAL_URGENCY.test(message)) return true;
   const terms = medicalTerms(message);
   const arabic = isArabic(message);
   const interpret = INTERPRET.test(message) || (arabic && AR_INTERPRET.test(message));

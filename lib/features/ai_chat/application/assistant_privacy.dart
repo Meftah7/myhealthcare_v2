@@ -54,17 +54,102 @@ final _idLine = RegExp(
   unicode: true,
 );
 
-/// A document's text with its identity lines ("Patient Name: …", "CPR: …",
-/// "Date of Birth: …", clinicians' names…) blanked and every other
-/// identifier removed — the only form in which document text is sent to
-/// MyHealth AI. The gateway applies the same rules again.
+const _inlineLabels = [
+  'patient id', 'id', 'cpr', 'dob', 'date of birth', 'born', 'age', 'mrn', //
+  'verification code', 'licence no', 'license no', 'licence', 'license',
+  'issued by', 'signed by', 'clinician', 'doctor', 'physician', 'consultant',
+  'document reference', 'reference', 'document id',
+  'blood type', 'الرقم', 'الرقم الشخصي', 'تاريخ الميلاد', 'العمر', 'رمز التحقق',
+  'رقم الترخيص', 'صادرة عن', 'الطبيب', 'فصيلة الدم',
+  'المرجع', 'مرجع المستند', 'معرّف المستند',
+];
+
+/// The same identifiers without a colon, at a line start or after a "·"
+/// separator in the clinic PDF's patient strip.
+final _inline = RegExp(
+  '(^[ \\t]*|[·•|;][ \\t]*)(${_inlineLabels.map(RegExp.escape).join('|')})'
+  r'(?![ \t]+(?:(?:notes|summary)[ \t]*$|ranges?\b|intervals?\b))'
+  r'\.?[ \t:：]+(?![ \t:：])([^·•|;\r\n]+)',
+  multiLine: true,
+  caseSensitive: false,
+  unicode: true,
+);
+
+/// The PDF extractor can put these values on the line after their labels.
+final _splitField = RegExp(
+  r'^([ \t]*(?:PATIENT|المريض|(?:Licen[cs]e no\.?|Verification code|رقم الترخيص|رمز التحقق)[ \t:：]*)[ \t]*\r?\n)[^\r\n]+',
+  multiLine: true,
+  unicode: true,
+);
+final _noAllergies = RegExp(
+  r'^[ \t]*(?:No known allergies recorded\.?|لا توجد حساسية مسجلة\.?)[ \t]*$',
+  multiLine: true,
+  caseSensitive: false,
+  unicode: true,
+);
+
+const _profileLabels = [
+  'conditions', 'current medications', 'allergies', 'known allergies', //
+];
+
+/// A patient's profile printed on a clinic document (conditions, current
+/// medicines, allergies), up to a blank line or the next ALL-CAPS heading.
+final _profileVariants = [
+  for (final label in _profileLabels) ...[
+    label,
+    label.toUpperCase(),
+    '${label[0].toUpperCase()}${label.substring(1)}',
+  ],
+  'الحالات المزمنة',
+  'الحالات',
+  'الأمراض المزمنة',
+  'الأدوية الحالية',
+  'الحساسية',
+].map(RegExp.escape).join('|');
+final _profileEnd =
+    '[ \\t]*(?:$_profileVariants|عن هذه الوثيقة|Reason|From|To \\(inclusive\\)|'
+    r'Total|Reference|Issued by|Verification code)(?=[ \t:：]|\r?$)';
+final _profileBlock = RegExp(
+  '^([ \\t]*(?:$_profileVariants)(?:[ \\t:：]+|[ \\t]*\\r?\\n(?!$_profileEnd)))'
+  '(?![ \\t:：])[^\\r\\n]+(?:\\r?\\n(?![ \\t]*\\r?\$|$_profileEnd|'
+  r'[\p{Lu}\d &/]{4,}\r?$)[^\r\n]+)*',
+  multiLine: true,
+  unicode: true,
+);
+
+/// Identifier-shaped tokens: UUIDs, snake_case IDs, verification codes and
+/// licence numbers.
+final _idTokens = [
+  RegExp(
+    r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b',
+    caseSensitive: false,
+  ),
+  RegExp(r'\b[A-Za-z]+_[A-Za-z0-9_-]*\d[A-Za-z0-9_-]*\b'),
+  RegExp(r'\b[A-Z0-9]{4,}-[A-Z0-9]{4,}\b'),
+  RegExp(r'\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,}\b'),
+  RegExp(r'\b[A-Z]{1,4}-\d{3,}\b'),
+];
+
+final _doctor = RegExp(
+  r"\b(Dr|Doctor)\.?[ \t]+\p{Lu}[\p{L}'-]+(?:[ \t]+\p{Lu}[\p{L}'-]+){0,2}",
+  unicode: true,
+);
+
+/// Removes identifying fields and profile details before a document is sent
+/// to MyHealth AI. The gateway applies the same rules.
 ///
-/// [names] are names the app knows belong to people in the conversation
-/// (the signed-in patient's own name): removed wherever they appear, even
-/// without a label. Other unlabelled names cannot be recognised, which is
-/// why the chat tells the patient what was sent.
+/// The app also removes known [names] wherever they occur.
 String redactDocumentText(String text, {Iterable<String> names = const []}) {
-  var out = text.replaceAllMapped(_idLine, (m) => '${m[1]}[removed]');
+  var out = text
+      .replaceAllMapped(_idLine, (m) => '${m[1]}[removed]')
+      .replaceAllMapped(_splitField, (m) => '${m[1]}[removed]')
+      .replaceAll(_noAllergies, '[removed]')
+      .replaceAllMapped(_profileBlock, (m) => '${m[1]}[removed]')
+      .replaceAllMapped(_inline, (m) => '${m[1]}${m[2]} [removed]')
+      .replaceAllMapped(_doctor, (m) => '${m[1]} [name]');
+  for (final pattern in _idTokens) {
+    out = out.replaceAll(pattern, '[id]');
+  }
   for (final part in {
     for (final name in names)
       for (final word in name.split(RegExp(r'\s+')))

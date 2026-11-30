@@ -36,10 +36,55 @@ const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // the document still reads sensibly).
 const ID_LINE = new RegExp(`^(\\s*(?:${ID_LABELS.map(escape).join('|')})\\.?\\s*[:：\\-–]\\s*)(.+)$`, 'gimu');
 
+// The same identifiers written without a colon, at a line start or after a
+// "·" / "•" / "|" / ";" separator in the clinic PDF's patient strip.
+const INLINE_LABELS = [
+  'patient id', 'id', 'cpr', 'dob', 'date of birth', 'born', 'age', 'mrn', 'verification code', 'licence no', 'license no',
+  'licence', 'license', 'issued by', 'signed by', 'clinician', 'doctor', 'physician', 'consultant', 'blood type',
+  'document reference', 'reference', 'document id',
+  'الرقم', 'الرقم الشخصي', 'تاريخ الميلاد', 'العمر', 'رمز التحقق', 'رقم الترخيص', 'صادرة عن', 'الطبيب', 'فصيلة الدم',
+  'المرجع', 'مرجع المستند', 'معرّف المستند',
+];
+const INLINE = new RegExp(`(^[ \\t]*|[·•|;][ \\t]*)(${INLINE_LABELS.map(escape).join('|')})(?![ \\t]+(?:(?:notes|summary)[ \\t]*$|ranges?\\b|intervals?\\b))\\.?[ \\t:：]+(?![ \\t:：])([^·•|;\\r\\n]+)`, 'gimu');
+
+// The PDF extractor can place these values on the line after their labels.
+const SPLIT_FIELD = /^([ \t]*(?:PATIENT|المريض|(?:Licen[cs]e no\.?|Verification code|رقم الترخيص|رمز التحقق)[ \t:：]*)[ \t]*\r?\n)[^\r\n]+/gmu;
+const NO_ALLERGIES = /^[ \t]*(?:No known allergies recorded\.?|لا توجد حساسية مسجلة\.?)[ \t]*$/gimu;
+
+// A patient's profile printed on a clinic document (conditions, current
+// medicines, allergies) is not what the document is about. The block runs
+// on over wrapped lines until a blank line or the next ALL-CAPS heading.
+const PROFILE_LABELS = ['conditions', 'current medications', 'allergies', 'known allergies'];
+const PROFILE_VARIANTS = PROFILE_LABELS.flatMap(l => [l, l.toUpperCase(), l[0].toUpperCase() + l.slice(1)])
+  .concat(['الحالات المزمنة', 'الحالات', 'الأمراض المزمنة', 'الأدوية الحالية', 'الحساسية'])
+  .map(escape).join('|');
+const PROFILE_END = `[ \\t]*(?:${PROFILE_VARIANTS}|عن هذه الوثيقة|Reason|From|To \\(inclusive\\)|Total|Reference|Issued by|Verification code)(?=[ \\t:：]|\\r?$)`;
+const PROFILE_BLOCK = new RegExp(
+  `^([ \\t]*(?:${PROFILE_VARIANTS})(?:[ \\t:：]+|[ \\t]*\\r?\\n(?!${PROFILE_END})))(?![ \\t:：])[^\\r\\n]+(?:\\r?\\n(?![ \\t]*\\r?$|${PROFILE_END}|[\\p{Lu}\\d &/]{4,}\\r?$)[^\\r\\n]+)*`,
+  'gmu',
+);
+
+// Identifier-shaped tokens: UUIDs, snake_case IDs, verification codes and licence numbers.
+const ID_TOKENS = [
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+  /\b[A-Za-z]+_[A-Za-z0-9_-]*\d[A-Za-z0-9_-]*\b/g,
+  /\b[A-Z0-9]{4,}-[A-Z0-9]{4,}\b/g,
+  /\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,}\b/g,
+  /\b[A-Z]{1,4}-\d{3,}\b/g,
+];
+const DOCTOR = /\b(Dr|Doctor)\.?[ \t]+\p{Lu}[\p{L}'-]+(?:[ \t]+\p{Lu}[\p{L}'-]+){0,2}/gu;
+
 /** [text] with identity lines and any identifiers removed. */
 export function redactDocument(text) {
-  const lines = String(text).replace(ID_LINE, '$1[removed]');
-  const { text: out } = redactPersonal(lines);
+  let out = String(text)
+    .replace(ID_LINE, '$1[removed]')
+    .replace(SPLIT_FIELD, '$1[removed]')
+    .replace(NO_ALLERGIES, '[removed]')
+    .replace(PROFILE_BLOCK, '$1[removed]')
+    .replace(INLINE, '$1$2 [removed]')
+    .replace(DOCTOR, '$1 [name]');
+  for (const pattern of ID_TOKENS) out = out.replace(pattern, '[id]');
+  out = redactPersonal(out).text;
   return { text: out, redacted: out !== String(text) };
 }
 

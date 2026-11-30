@@ -5,6 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createGateway, hashTokens } from './server.mjs';
 import { askRedacted, redactDocument, summarizeRedacted } from './document_assistant.mjs';
 
@@ -20,8 +21,10 @@ const DOCUMENT = [
   'Referring doctor: Dr Sara Synthetic',
   'HbA1c 7.9 % H (4.0-5.6)',
   'Fasting glucose 8.4 mmol/L',
+  'Reference range: 4.0–5.6 mmol/L',
 ].join('\n');
 const PRIVATE = ['Ali Hasan', '990112345', '12/03/1990', '3912', 'ali.synthetic@example.com', 'Sara Synthetic'];
+const SICK_LEAVE = readFileSync(new URL('../../test/fixtures/documents/synthetic-sick-leave.txt', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 const summaryReply = JSON.stringify({
   readable: true,
@@ -37,6 +40,7 @@ test('identity lines and identifiers are removed; the clinical content stays', (
   assert.match(text, /Patient Name: \[removed\]/);
   assert.match(text, /HbA1c 7\.9 % H \(4\.0-5\.6\)/);
   assert.match(text, /Fasting glucose 8\.4 mmol\/L/);
+  assert.match(text, /Reference range: 4\.0–5\.6 mmol\/L/);
   const ar = redactDocument('اسم المريض: علي حسن\nتاريخ الميلاد: 1990/03/12\nالهيموغلوبين 13.5');
   assert.doesNotMatch(ar.text, /علي حسن|1990/);
   assert.match(ar.text, /13\.5/);
@@ -52,6 +56,23 @@ test('the AI summary is made from redacted text only', async () => {
   assert.ok(r.points.some(p => p.includes('7.9')));
   const outbound = JSON.stringify(sent);
   for (const secret of PRIVATE) assert.ok(!outbound.includes(secret), secret);
+});
+
+test('sick-leave summary and lookup send certificate facts with private fields removed', async () => {
+  const byRequest = [];
+  const provider = async ({ messages }) => {
+    byRequest.push(messages.filter(m => m.role === 'user').map(m => m.content).join('\n'));
+    return byRequest.length === 1
+      ? JSON.stringify({ readable: true, overview: 'A medical certificate.', points: ['Total 3 days.'], quotes: ['3 days'] })
+      : JSON.stringify({ answer: 'The certificate lists 3 days.', supported: true, quotes: ['3 days'] });
+  };
+  await summarizeRedacted(provider, { text: SICK_LEAVE });
+  await askRedacted(provider, { text: SICK_LEAVE, question: 'How many days does this certificate list?' });
+  assert.equal(byRequest.length, 2);
+  for (const outbound of byRequest) {
+    assert.doesNotMatch(outbound, /Casey Example|sample_804|13 September 1985|Age 41|AB-|Morgan Example|EX-40286|K7P2M-X6W4N|certificate-reference-example|Seasonal rhinitis|migraine|Loratadine|Magnesium|once daily with food|No known allergies recorded/i);
+    assert.match(outbound, /Reason unwell\nFrom 12 Nov 2026\nTo \(inclusive\) 14 Nov 2026\nTotal\n3 days/);
+  }
 });
 
 test('an empty or wrapped JSON-mode reply is retried without JSON mode', async () => {
@@ -84,6 +105,7 @@ test('questions: facts from the redacted document; medical questions refused wit
   const medical = await askRedacted(provider, { text: DOCUMENT, question: 'Is my glucose dangerous? Should I take insulin?' });
   assert.equal(medical.refusal, true);
   assert.equal(medical.source, 'local');
+  assert.match(medical.note, /999/);
   assert.equal(sent.length, 1, 'the medical question never reached the provider');
 });
 

@@ -1,0 +1,29 @@
+Medical certificate
+PATIENT
+Casey Example
+ID sample_804 · DOB 13 September 1985 · Age 41 · Blood type AB-
+No known allergies recorded.
+CONDITIONS
+Seasonal rhinitis, migraine
+CURRENT MEDICATIONS
+Loratadine 10 mg · Magnesium 100 mg
+once daily with food
+ABOUT THIS DOCUMENT
+Issued by Morgan Example · Example Clinic
+Source clinic record
+Document date 12 November 2026
+Reference certificate-reference-example
+CERTIFICATE
+This is to certify that the patient is unfit for work or study.
+Reason unwell
+From 12 Nov 2026
+To (inclusive) 14 Nov 2026
+Total
+3 days
+ISSUED BY
+Clinician Dr. Morgan Example
+Licence no.
+EX-40286
+VERIFICATION
+Verification code
+K7P2M-X6W4N

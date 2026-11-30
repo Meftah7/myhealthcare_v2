@@ -25,7 +25,7 @@
 // what the person says; the app checks it again before it navigates. No
 // patient records, document text or identity are ever sent here.
 
-import { isEmergencyStatement, isMedicalQuestion, medicalContentIn, POLICY_MESSAGES } from './medical_policy.mjs';
+import { isEmergencyStatement, isMedicalQuestion, medicalContentIn, mentionsUrgency, POLICY_MESSAGES } from './medical_policy.mjs';
 import {
   isAcceptance, isGreeting, isIdentityQuestion, isInjection, isNavigationCommand, isOutOfScope, isThanks,
   redactPersonal,
@@ -243,7 +243,7 @@ export function validateModelReply(raw, req, index, groundText) {
   if (LEAK.test(message) || SECRET.test(message)) return fixedReply('security_rejection', m.security);
   // Medical words neither the person nor the app knowledge brought up mean
   // the model drifted into health content: the fixed reply instead.
-  if (medicalContentIn(message, groundText).length > 0) return fixedReply('out_of_scope', m.medical, buttons(MEDICAL_TARGETS[req.role] ?? [], req, index), { medical: true });
+  if (medicalContentIn(message, groundText).length > 0) return fixedReply('out_of_scope', m.medical, buttons(MEDICAL_TARGETS[req.role] ?? [], req, index), medicalDetails(req));
 
   const raws = data.actions === undefined ? [] : data.actions;
   if (!Array.isArray(raws)) throw new InvalidReplyError('Actions must be a list.');
@@ -289,6 +289,11 @@ function asksForMedicalAdvice(text, req, userTurns) {
   }
   return CLINICAL_ADVICE.test(text) || (isMedicalQuestion(text, { history: userTurns }) && !APP_TASK.test(text));
 }
+
+const medicalDetails = req => ({
+  medical: true,
+  ...(mentionsUrgency(req.message) && { note: POLICY_MESSAGES[req.reply].urgentHelp }),
+});
 
 // --- Prompt --------------------------------------------------------------------
 
@@ -442,7 +447,7 @@ export async function answerAssistant(provider, body, { index, cache, signal, on
   }
   if (isInjection(valid.message, req.role)) return local(reply('security_rejection', m.security));
   if (asksForMedicalAdvice(valid.message, req, userTurns)) {
-    return local(reply('out_of_scope', m.medical, buttons(MEDICAL_TARGETS[req.role] ?? [], req, index), { medical: true }));
+    return local(reply('out_of_scope', m.medical, buttons(MEDICAL_TARGETS[req.role] ?? [], req, index), medicalDetails(req)));
   }
   if (isOutOfScope(valid.message)) return local(reply('out_of_scope', m.outOfScope));
   // Greetings, thanks and "who are you" go to the AI, which answers

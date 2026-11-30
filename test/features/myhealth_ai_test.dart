@@ -21,6 +21,7 @@ import 'package:myhealthcare/data/seed/seeder.dart';
 import 'package:myhealthcare/domain/enums.dart';
 import 'package:myhealthcare/features/ai_chat/application/assistant_actions.dart';
 import 'package:myhealthcare/features/ai_chat/application/assistant_knowledge.dart';
+import 'package:myhealthcare/features/ai_chat/application/assistant_policy.dart';
 import 'package:myhealthcare/features/ai_chat/application/assistant_privacy.dart';
 import 'package:myhealthcare/features/ai_chat/application/care_navigator.dart';
 import 'package:myhealthcare/features/ai_chat/presentation/care_navigator_panel.dart';
@@ -87,6 +88,7 @@ class FakeDocumentClient extends FakeAssistantClient
   final summarized = <String>[];
   final askedAbout = <({String text, String question})>[];
   ReportAiException? failDocument;
+  String documentOverview = 'A laboratory report.';
 
   @override
   Future<DocumentSummary> summarizeRedacted({
@@ -102,11 +104,11 @@ class FakeDocumentClient extends FakeAssistantClient
       failDocument = null;
       throw e;
     }
-    return const DocumentSummary(
-      overview: 'A laboratory report.',
-      points: ['The document lists hemoglobin 10.4 g/dL as Low.'],
-      quotes: ['Hemoglobin 10.4 g/dL Low'],
-      coverage: SummaryCoverage(
+    return DocumentSummary(
+      overview: documentOverview,
+      points: const ['The document lists hemoglobin 10.4 g/dL as Low.'],
+      quotes: const ['Hemoglobin 10.4 g/dL Low'],
+      coverage: const SummaryCoverage(
         sourceChars: 40,
         processedChars: 40,
         complete: true,
@@ -433,6 +435,98 @@ void main() {
         isNotEmpty,
       );
     });
+
+    test(
+      'sick-leave attachment redacts private fields before upload',
+      () async {
+        final fake = FakeDocumentClient()
+          ..documentOverview = 'A sick-leave certificate.';
+        final c = await _as('patient3@myhealth.demo', fake);
+        await c
+            .read(careNavigatorProvider.notifier)
+            .showLocalAttachment(
+              id: 'synthetic-sick-leave',
+              title: 'Sick leave',
+              text: File(
+                'test/fixtures/documents/synthetic-sick-leave.txt',
+              ).readAsStringSync(),
+              partial: false,
+            );
+
+        final summary = c.read(careNavigatorProvider).messages.last;
+        expect(summary.processing, contains('patient and document IDs'));
+        expect(summary.processing, contains('profile details'));
+        await _say(c, 'How many days does the certificate list?');
+        for (final sent in [
+          fake.summarized.single,
+          fake.askedAbout.single.text,
+        ]) {
+          for (final private in [
+            'Casey Example',
+            'sample_804',
+            '13 September 1985',
+            'Age 41',
+            'AB-',
+            'Morgan Example',
+            'EX-40286',
+            'K7P2M-X6W4N',
+            'certificate-reference-example',
+            'Seasonal rhinitis',
+            'migraine',
+            'Loratadine',
+            'Magnesium',
+            'once daily with food',
+            'No known allergies recorded',
+          ]) {
+            expect(sent, isNot(contains(private)));
+          }
+          expect(sent, contains('Reason unwell'));
+          expect(sent, contains('From 12 Nov 2026'));
+          expect(sent, contains('To (inclusive) 14 Nov 2026'));
+          expect(sent, contains('3 days'));
+        }
+      },
+    );
+
+    test(
+      'document purpose and urgency supplement the exact medical refusal',
+      () async {
+        final fake = FakeDocumentClient()
+          ..documentOverview = 'A sick-leave certificate.';
+        final c = await _as('patient3@myhealth.demo', fake);
+        await c
+            .read(careNavigatorProvider.notifier)
+            .showLocalAttachment(
+              id: 'synthetic-sick-leave',
+              title: 'Sick leave',
+              text: 'Medical certificate\nTotal 3 days',
+              partial: false,
+            );
+
+        final reply = await _say(
+          c,
+          'this report for what, am I in danger? is this urgent?',
+        );
+        expect(reply.isMedicalRefusal, isTrue);
+        expect(reply.text, AssistantText.medical(false));
+        expect(
+          reply.note,
+          contains('About this document: A sick-leave certificate.'),
+        );
+        expect(
+          reply.note,
+          contains('call 999 or go to the nearest emergency department'),
+        );
+        expect(reply.actions, contains(AssistantAction.bookAppointment));
+
+        final mixed = await _say(c, 'Summarize this document. Is this urgent?');
+        expect(mixed.text, AssistantText.medical(false));
+        expect(mixed.note, contains('call 999'));
+        expect(fake.summarized, hasLength(1));
+        expect(fake.askedAbout, isEmpty);
+        expect(fake.calls, isEmpty);
+      },
+    );
 
     test('signing out clears the conversation', () async {
       final fake = FakeAssistantClient();

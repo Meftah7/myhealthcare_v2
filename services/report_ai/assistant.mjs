@@ -23,7 +23,7 @@
 
 import { clipReport, validateChat, verifiedQuotes } from '../shared_api/ai.mjs';
 import {
-  ACTIONS_FOR_MEDICAL, POLICY_MESSAGES, addedInterpretation, isArabic, isEmergencyStatement,
+  ACTIONS_FOR_MEDICAL, POLICY_MESSAGES, addedInterpretation, isArabic, isEmergencyStatement, mentionsUrgency,
   isMedicalQuestion, medicalContentIn,
 } from './medical_policy.mjs';
 
@@ -297,7 +297,8 @@ export async function answerChat(provider, body, { signal } = {}) {
   if (isEmergencyStatement(message)) {
     return { reply: m.emergency, action: null, actions: [], medical: false, emergency: true };
   }
-  if (isMedicalQuestion(message, { history })) return refusal(m);
+  const medical = () => refusal(m, mentionsUrgency(message) ? { note: m.urgentHelp } : {});
+  if (isMedicalQuestion(message, { history })) return medical();
   if (typeof provider !== 'function') return null;
 
   const raw = await provider({
@@ -310,12 +311,12 @@ export async function answerChat(provider, body, { signal } = {}) {
     signal,
   });
   const data = parseJson(raw);
-  if (data.medical === true) return refusal(m);
+  if (data.medical === true) return medical();
   const reply = cleanText(data.reply, 600);
   if (reply === null) throw new InvalidReplyError('Provider returned no usable reply.');
   // A reply carrying medical content the patient did not bring up is not
   // shown: the fixed refusal is.
-  if (medicalContentIn(reply, message).length > 0) return refusal(m);
+  if (medicalContentIn(reply, message).length > 0) return medical();
   const action = allowedAction(data.action);
   return { reply, action, actions: action ? [action] : [], medical: false, emergency: false };
 }
@@ -472,7 +473,10 @@ export async function answerQuestion(provider, body, { signal } = {}) {
     action: null, actions: [], refusal: false, medical: false, coverage, ...extra,
   });
   if (isEmergencyStatement(question)) return fixed(m.emergency, { emergency: true });
-  const medical = () => fixed(m.medical, { refusal: true, medical: true, actions: [...ACTIONS_FOR_MEDICAL] });
+  const medical = () => fixed(m.medical, {
+    refusal: true, medical: true, actions: [...ACTIONS_FOR_MEDICAL],
+    ...(mentionsUrgency(question) && { note: m.urgentHelp }),
+  });
   if (isMedicalQuestion(question, { history, hasDocument: true })) return medical();
   if (typeof provider !== 'function') return null;
 

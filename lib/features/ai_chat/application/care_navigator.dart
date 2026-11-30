@@ -30,6 +30,10 @@ import 'report_reader.dart';
 
 enum ChatRole { user, model }
 
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
+}
+
 /// What produced a model message — shown as a label in the chat.
 enum ChatKind {
   /// A fixed reply or the on-device guide.
@@ -316,8 +320,8 @@ class CareNavigator extends Notifier<CareNavigatorState> {
           history: history,
           hasDocument: report != null,
         ) &&
-        !isSummaryRequest(text)) {
-      await _refuseMedical(arabic);
+        (!isSummaryRequest(text) || mentionsUrgency(text))) {
+      await _refuseMedical(arabic, question: text);
       return;
     }
     // "When is my next appointment?" — answered here from the app's own
@@ -518,6 +522,7 @@ class CareNavigator extends Notifier<CareNavigatorState> {
           isEmergency: reply.emergency,
           isMedicalRefusal: reply.medical,
           isFixedReply: reply.fixed,
+          note: reply.note,
           targets: _offerable(knowledge, reply.targets),
         ),
       );
@@ -681,6 +686,7 @@ class CareNavigator extends Notifier<CareNavigatorState> {
           quotes: answer.quotes,
           supported: answer.supported,
           isMedicalRefusal: answer.refusal,
+          note: answer.note,
           actions: [
             for (final id in {?answer.action, ...answer.actions})
               ?AssistantAction.fromId(id),
@@ -797,15 +803,17 @@ class CareNavigator extends Notifier<CareNavigatorState> {
         record?.kind == ChatKind.live &&
         _documentSentRedacted) {
       return arabic
-          ? 'قرأ ماي هيلث المستند على جهازك، وحذف الأسماء وأرقام الهوية '
-                'والهواتف والبريد الإلكتروني والعناوين والتواريخ، ثم أرسل النص '
-                'المتبقي إلى DeepSeek لإعداد هذه الإجابة. لم يُرسل الملف الأصلي. '
+          ? 'قرأ ماي هيلث المستند على جهازك، وحذف الأسماء ومعرّفات المريض '
+                'والمستند وبيانات الملف الصحي مثل الحالات الصحية والأدوية الحالية، '
+                'بالإضافة إلى أرقام الهواتف والبريد الإلكتروني والعناوين وبعض التواريخ. '
+                'ثم أرسل النص المتبقي إلى DeepSeek لإعداد هذه الإجابة. لم يُرسل الملف الأصلي. '
                 'قد تبقى تفاصيل طبية في النص.'
-          : 'MyHealth read the document on your device, removed names, ID '
-                'numbers, phone numbers, emails, addresses and dates, and sent '
-                'the remaining text to DeepSeek to make this answer. The '
-                'original file was not sent. Medical details in the text may '
-                'remain.';
+          : 'MyHealth read the document on your device and removed names, '
+                'patient and document IDs, profile details such as conditions '
+                'and current medications, phone numbers, emails, addresses '
+                'and some dates. It sent the remaining text to DeepSeek to '
+                'make this answer. The original file was not sent. Medical '
+                'details in the text may remain.';
     }
     final detail = switch (record?.kind) {
       ChatKind.live =>
@@ -838,8 +846,16 @@ class CareNavigator extends Notifier<CareNavigatorState> {
   /// The fixed reply to a medical question, with "Message my doctor" when
   /// the patient can message a doctor (else the eligibility rule) and "Book
   /// an appointment".
-  Future<void> _refuseMedical(bool arabic) async {
+  Future<void> _refuseMedical(bool arabic, {required String question}) async {
     final generation = _generation;
+    // The required refusal stays word for word; what can still help goes
+    // in the note: what the attached document is (from the summary already
+    // in this chat) and, when the person sounds worried, urgent help.
+    final about = asksDocumentPurpose(question) ? _documentOverview() : null;
+    final extra = [
+      if (about != null) AssistantText.documentIs(arabic, about),
+      if (mentionsUrgency(question)) AssistantText.urgentHelp(arabic),
+    ];
     var canMessage = false;
     try {
       canMessage = (await ref.read(
@@ -855,7 +871,10 @@ class CareNavigator extends Notifier<CareNavigatorState> {
         AssistantText.medical(arabic),
         arabic: arabic,
         isMedicalRefusal: true,
-        note: canMessage ? null : AssistantText.messagingEligibility(arabic),
+        note: [
+          ...extra,
+          if (!canMessage) AssistantText.messagingEligibility(arabic),
+        ].join('\n\n').nullIfEmpty,
         actions: [
           if (canMessage) AssistantAction.openMessages,
           AssistantAction.bookAppointment,
@@ -863,6 +882,24 @@ class CareNavigator extends Notifier<CareNavigatorState> {
       ),
     );
     _log(live: false);
+  }
+
+  /// The first line of the attached document's summary in this chat (what
+  /// kind of document it is), or its title.
+  String? _documentOverview() {
+    final report = state.reportContext;
+    if (report == null) return null;
+    final messages = state.messages;
+    final start = messages.lastIndexWhere((m) => m.isDocument) + 1;
+    for (final m in messages.skip(start)) {
+      if (m.role == ChatRole.model &&
+          m.kind == ChatKind.live &&
+          m.processing != null &&
+          m.text.trim().isNotEmpty) {
+        return m.text.trim().split('\n').first;
+      }
+    }
+    return '“${report.title}”';
   }
 
   Future<void> _requestGuide(

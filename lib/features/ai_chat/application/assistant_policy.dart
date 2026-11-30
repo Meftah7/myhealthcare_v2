@@ -250,6 +250,7 @@ bool isMedicalQuestion(
   List<PolicyTurn> history = const [],
   bool hasDocument = false,
 }) {
+  if (_personalUrgency.hasMatch(text)) return true;
   final terms = medicalTerms(text);
   final arabic = isArabicText(text);
   final interpret =
@@ -385,6 +386,28 @@ bool isSmallTalk(String text) => _smallTalk.hasMatch(text);
 /// Asks for a document summary or about "my report" with none attached.
 bool isSummaryRequest(String text) => _summaryRequest.hasMatch(text);
 
+final _documentPurpose = _re(
+  r"\b(what|what's|whats)\b.{0,15}\b(this|the|my)\b.{0,10}\b(report|document|pdf|file|certificate)\b.{0,10}\b(for|about)\b"
+  r'|\b(report|document|pdf|file|certificate)\b.{0,10}\bfor what\b'
+  r'|\bwhat (kind|type|sort) of (report|document|pdf|file)\b'
+  '|ما (هذا|هو هذا|هي هذه) (التقرير|المستند|الملف|الشهادة)|لماذا هذا (التقرير|المستند)|ما الغرض من|عن ماذا (التقرير|المستند)',
+);
+final _urgency = _re(
+  r'\b(danger|dangerous|urgent|urgently|urgency|emergency|serious|critical|life[- ]threatening)\b'
+  '|خطر|خطير|طارئ|طوارئ|عاجل',
+);
+final _personalUrgency = _re(
+  r'\b(am i in danger|am i going to die|is (this|it|that) (urgent|an emergency))\b'
+  '|هل أنا في خطر|هل (هذا|هذه) (طارئ|طارئة|عاجل|عاجلة)',
+);
+
+/// "What is this report for?" — answerable from the document itself.
+bool asksDocumentPurpose(String text) => _documentPurpose.hasMatch(text);
+
+/// "Am I in danger?", "Is this urgent?" — worth pointing to urgent help.
+bool mentionsUrgency(String text) =>
+    _urgency.hasMatch(text) || _personalUrgency.hasMatch(text);
+
 /// A question about the patient's own data that the app answers on this
 /// device (never sent to the AI service).
 enum PersonalQuestion { nextAppointment, unreadMessages, notifications }
@@ -483,6 +506,20 @@ abstract final class AssistantText {
       ? 'لم أتمكن من التحقق من ذلك الآن. يمكنك فتح الصفحة للتحقق بنفسك.'
       : "I couldn't check that right now. You can open the page to check "
             'yourself.';
+
+  /// Under a medical refusal when the person sounds worried about danger or
+  /// urgency: where urgent help is.
+  static String urgentHelp(bool ar) => ar
+      ? 'إذا كنت تشعر بتعب شديد أو تعتقد أن الحالة طارئة، اتصل بالرقم 999 أو '
+            'توجّه إلى أقرب قسم طوارئ الآن. ولأي سؤال عن تقريرك، راسل طبيبك.'
+      : 'If you feel very unwell or think this could be an emergency, call 999 '
+            'or go to the nearest emergency department now. For questions about '
+            'your report, message your doctor.';
+
+  /// Under a medical refusal when the person also asked what the document
+  /// is: what it says it is.
+  static String documentIs(bool ar, String what) =>
+      ar ? 'عن هذا المستند: $what' : 'About this document: $what';
 
   /// When the patient has no doctor they can message yet.
   static String messagingEligibility(bool ar) => ar

@@ -61,6 +61,18 @@ test('role scoping: targets are filtered by role and staff role', () => {
   assert.ok(!index.allowed('patient_home', 'guest', null));
 });
 
+test('urgent medical questions keep the fixed refusal and add emergency guidance', async () => {
+  const { provider, calls } = scripted({ message: 'unused', actions: [], status: 'success' });
+  const enReply = await ask(provider, { message: 'This report for what, am I in danger? Is this urgent?', context: { hasDocument: true } });
+  assert.equal(enReply.message, ASSISTANT_MESSAGES.en.medical);
+  assert.equal(enReply.medical, true);
+  assert.match(enReply.note, /call 999 or go to the nearest emergency department/);
+  const arReply = await ask(provider, { message: 'هل أنا في خطر؟' });
+  assert.equal(arReply.message, ASSISTANT_MESSAGES.ar.medical);
+  assert.match(arReply.note, /999/);
+  assert.equal(calls.length, 0);
+});
+
 test('fixed replies need no provider: emergencies, attacks, medical and unrelated requests', async () => {
   const { provider, calls } = scripted({ message: 'unused', actions: [], status: 'success' });
 
