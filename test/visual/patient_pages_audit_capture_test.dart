@@ -129,7 +129,6 @@ const auditRoutes = <(String, String)>[
   ('/patient/timeline/sick-leave', 'sick_leave'),
   ('/patient/home/vitals', 'vitals'),
   ('/patient/settings/health', 'health_details'),
-  ('/patient/summary', 'summary'),
   ('/patient/home/messages', 'messages'),
   ('/patient/home/notifications', 'notifications'),
   ('/patient/nutrition', 'nutrition'),

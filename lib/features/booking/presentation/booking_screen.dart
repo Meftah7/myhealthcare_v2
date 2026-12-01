@@ -876,7 +876,9 @@ class _SlotList extends ConsumerWidget {
       builder: (_) => _ReviewSheet(
         slot: slot,
         patient: patientName ?? t.greetingFallbackName,
-        doctor: staff == null ? null : clinicianName(staff.fullName),
+        doctor: staff == null
+            ? null
+            : staffDisplayName(staff.fullName, staff.jobTitle),
         specialty: staff?.specialty,
         department: department,
         facility: facility,

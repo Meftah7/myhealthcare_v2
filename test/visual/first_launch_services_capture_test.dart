@@ -109,7 +109,9 @@ void main() {
           ),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 200));
+      // The intro, then the waiting indicator.
+      await tester.pump(kSplashDuration);
+      await tester.pump();
       await _shot(tester, '${tag}_splash_loading');
       await tester.pump(kSplashSlowAfter);
       await _shot(tester, '${tag}_splash_slow');
@@ -139,10 +141,26 @@ void main() {
         ),
       );
       await _settle(tester);
+      // Past the splash intro, with the artwork decoded.
+      await _settle(tester);
+      await tester.runAsync(() async {
+        final context = tester.element(find.byType(PageView));
+        for (final art in const [
+          'assets/images/book-appointment-illustration.png',
+          'assets/images/doctor-appointment-legs-uncrossed',
+          'assets/images/explain-report-illustration.png',
+        ]) {
+          await precacheImage(AssetImage(art), context);
+        }
+      });
+      await tester.pump();
       await _shot(tester, '${tag}_onboarding_1');
       await tester.tap(find.byKey(const ValueKey('onboarding-next')));
       await _settle(tester);
       await _shot(tester, '${tag}_onboarding_2');
+      await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+      await _settle(tester);
+      await _shot(tester, '${tag}_onboarding_3');
       await tester.tap(find.byKey(const ValueKey('onboarding-get-started')));
       await _settle(tester);
 

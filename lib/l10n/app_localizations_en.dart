@@ -1794,7 +1794,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couldNotUpdatePresence => 'Could not update your presence.';
 
   @override
-  String get panelAnalyticsTitle => 'Panel analytics';
+  String get panelAnalyticsTitle => 'My statistics';
 
   @override
   String get couldNotComputeAnalytics => 'Could not compute analytics.';
@@ -1815,7 +1815,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String noShowRateCaption(int kept, int total) {
-    return '$kept of $total kept slots';
+    return '$kept of $total visits missed';
   }
 
   @override
@@ -2211,7 +2211,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get panelAnalyticsSubtitle =>
-      'No-show rate, cancellations, utilisation';
+      'Patients, sick leaves, prescriptions and attendance';
 
   @override
   String get preferencesSubtitle => 'Theme, text size, language, alerts';
@@ -5240,19 +5240,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paYesPlease => 'Yes, Please';
 
   @override
-  String get paOnboardBookTitle =>
-      'Good care starts with a time that suits you.';
+  String get paOnboardBookTitle => 'Book your visit';
 
   @override
   String get paOnboardBookBody =>
-      'Choose a doctor and find an appointment that fits your day.';
+      'Choose a clinic or doctor and pick a time that suits you.';
 
   @override
-  String get paOnboardRecordsTitle => 'Your health records, in one place.';
+  String get paOnboardRecordsTitle => 'Your records in one place';
 
   @override
   String get paOnboardRecordsBody =>
-      'Find your reports, prescriptions and visit history. Use the assistant to get a short summary of a document.';
+      'See your appointments, results and documents.';
+
+  @override
+  String get paOnboardReportsTitle => 'Reports made clearer';
+
+  @override
+  String get paOnboardReportsBody =>
+      'Attach a report and get a short summary. Not medical advice.';
 
   @override
   String get paChatLiveStatus => 'Live AI';
@@ -5673,6 +5679,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get htDepartmentUnavailable =>
       'Department filters could not load. Name and specialty search still work.';
+
+  @override
+  String get splashWelcome => 'Welcome';
 
   @override
   String get splashLoadingLabel => 'Loading myhealth';

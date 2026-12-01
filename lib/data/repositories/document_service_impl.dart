@@ -1541,6 +1541,31 @@ class DocumentServiceImpl implements DocumentService {
       });
 
   @override
+  Future<Result<List<IssuedDocument>>> pendingDeskCopies() => Result.guardAsync(
+    () async {
+      await _access.require(
+        Permission.confirmDocumentCopy,
+        entityType: 'issued_document',
+      );
+      final rows = await _db
+          .customSelect(
+            'SELECT v.id FROM issued_document_versions v '
+            'JOIN document_verifications k ON k.issued_version_id = v.id '
+            "WHERE k.validity = 'valid' AND NOT EXISTS("
+            'SELECT 1 FROM document_copy_confirmations c '
+            'WHERE c.issued_version_id = v.id) '
+            'ORDER BY v.issued_at DESC, v.id',
+          )
+          .get();
+      final pending = [
+        for (final row in rows) await _issued(row.read<String>('id')),
+      ];
+      await _access.audit('document.desk_list', entityType: 'issued_document');
+      return pending;
+    },
+  );
+
+  @override
   Future<Result<IssuedDocument>> findForDesk(String reference) =>
       Result.guardAsync(() async {
         await _access.require(

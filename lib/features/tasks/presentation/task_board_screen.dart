@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../../../app/shared_mode.dart';
 import '../../../app/theme/theme.dart';
 import '../../../core/presentation/app_card.dart';
 import '../../../core/presentation/app_scaffold.dart';
@@ -24,6 +25,7 @@ import '../../auth/application/session.dart';
 import '../../staff_dashboard/application/staff_providers.dart';
 import '../../staff_dashboard/presentation/staff_top_actions.dart';
 import '../application/task_list.dart';
+import 'own_task_sheet.dart';
 import 'task_detail_screen.dart';
 
 class TaskBoardScreen extends ConsumerStatefulWidget {
@@ -111,6 +113,16 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                   Space.xxl,
                 ),
                 children: [
+                  // The shared server has no way to store these yet.
+                  if (!ref.watch(sharedModeProvider)) ...[
+                    FilledButton.icon(
+                      key: const ValueKey('task-add'),
+                      onPressed: () => unawaited(showOwnTaskSheet(context)),
+                      icon: const Icon(Icons.add),
+                      label: Text(s('Add task', 'إضافة مهمة')),
+                    ),
+                    const SizedBox(height: Space.xs),
+                  ],
                   TextButton.icon(
                     onPressed: () =>
                         context.push('${AppRoutes.staffTasks}/handover'),
@@ -204,7 +216,13 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                       padding: const EdgeInsets.all(Space.md),
                       child: Text(
                         list.isEmpty
-                            ? t.noOpenTasksMessage
+                            // The shared server has no Add task button.
+                            ? ref.watch(sharedModeProvider)
+                                  ? s('No tasks yet.', 'لا توجد مهام بعد.')
+                                  : s(
+                                      'No tasks yet. Press Add task.',
+                                      'لا توجد مهام بعد. اضغط «إضافة مهمة».',
+                                    )
                             : s(
                                 'No tasks match this view.',
                                 'لا توجد مهام تطابق هذا العرض.',
@@ -337,6 +355,18 @@ class _TaskCardState extends ConsumerState<_TaskCard> {
     final patient = task.patientId == null
         ? null
         : ref.watch(taskPatientNameProvider(task.patientId!));
+    final directory =
+        ref.watch(staffDirectoryProvider).valueOrNull ?? const <Staff>[];
+    String name(String id) => staffNameOf(directory, id);
+
+    // Only the person who added a to-do may change it.
+    final editable =
+        task.isOwn &&
+        task.staffId == ref.watch(currentUserProvider)?.id &&
+        !ref.watch(sharedModeProvider);
+    final note = task.isOwn
+        ? ref.watch(ownTaskNoteProvider(task.id)).valueOrNull ?? ''
+        : '';
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -413,7 +443,8 @@ class _TaskCardState extends ConsumerState<_TaskCard> {
               style: theme.textTheme.bodyMedium,
             ),
           Text(
-            '${ar ? 'المسؤول' : 'Owner'}: ${task.staffId}${task.coverageStaffId == null ? '' : ' · ${ar ? 'التغطية' : 'Cover'}: ${task.coverageStaffId}'}',
+            '${ar ? 'المسؤول' : 'Owner'}: ${name(task.staffId)}'
+            '${task.coverageStaffId == null ? '' : ' · ${ar ? 'التغطية' : 'Cover'}: ${name(task.coverageStaffId!)}'}',
           ),
           Text(
             task.dueAt == null
@@ -436,6 +467,31 @@ class _TaskCardState extends ConsumerState<_TaskCard> {
                 ? t.startAction
                 : t.completeAction}',
           ),
+          if (note.isNotEmpty) Text('${ar ? 'ملاحظة' : 'Note'}: $note'),
+          if (editable)
+            Wrap(
+              spacing: Space.xs,
+              children: [
+                if (task.isOpen)
+                  TextButton.icon(
+                    key: ValueKey('task-edit-${task.id}'),
+                    onPressed: _busy
+                        ? null
+                        : () =>
+                              unawaited(showOwnTaskSheet(context, task: task)),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(ar ? 'تعديل' : 'Edit'),
+                  ),
+                TextButton.icon(
+                  key: ValueKey('task-remove-${task.id}'),
+                  onPressed: _busy
+                      ? null
+                      : () => unawaited(removeOwnTask(context, ref, task)),
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(ar ? 'إزالة' : 'Remove'),
+                ),
+              ],
+            ),
           if (task.patientId != null)
             TextButton.icon(
               onPressed: () => context.push(
@@ -519,45 +575,47 @@ class _TaskCardState extends ConsumerState<_TaskCard> {
                 ),
               ),
             ),
-          ExpansionTile(
-            key: PageStorageKey('task-rationale-${task.id}'),
-            tilePadding: EdgeInsets.zero,
-            title: Text(
-              ar ? 'لماذا هذه المهمة؟' : 'Why this task?',
-              style: theme.textTheme.bodySmall,
-            ),
-            children: [
-              Text(
-                ar
-                    ? 'الاستعجال والموعد النهائي يسبقان الدرجة الداعمة. مصدر الترتيب: قواعد محلية وتجربة محاكاة.'
-                    : 'Urgency and deadline come before the supporting score. Ranking source: local rules and a deterministic mock.',
+          // Ranking explanations are for work the system raised.
+          if (!task.isOwn)
+            ExpansionTile(
+              key: PageStorageKey('task-rationale-${task.id}'),
+              tilePadding: EdgeInsets.zero,
+              title: Text(
+                ar ? 'لماذا هذه المهمة؟' : 'Why this task?',
+                style: theme.textTheme.bodySmall,
               ),
-              Wrap(
-                spacing: Space.xs,
-                runSpacing: Space.xs,
-                children: [
-                  _Tag(
-                    label: t.ruleScoreTag(task.ruleScore.toStringAsFixed(2)),
-                  ),
-                  if (task.aiPriorityScore != null)
-                    _Tag(
-                      label:
-                          '${ar ? 'تجريبي' : 'Mock'} · ${t.aiScoreTag(task.aiPriorityScore!.toStringAsFixed(2))}',
-                      icon: Icons.auto_awesome,
-                    ),
-                ],
-              ),
-              if (task.aiRationale != null) ...[
-                const SizedBox(height: Space.xs),
+              children: [
                 Text(
-                  task.aiRationale!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  ar
+                      ? 'الاستعجال والموعد النهائي يسبقان الدرجة الداعمة. مصدر الترتيب: قواعد محلية وتجربة محاكاة.'
+                      : 'Urgency and deadline come before the supporting score. Ranking source: local rules and a deterministic mock.',
                 ),
+                Wrap(
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  children: [
+                    _Tag(
+                      label: t.ruleScoreTag(task.ruleScore.toStringAsFixed(2)),
+                    ),
+                    if (task.aiPriorityScore != null)
+                      _Tag(
+                        label:
+                            '${ar ? 'تجريبي' : 'Mock'} · ${t.aiScoreTag(task.aiPriorityScore!.toStringAsFixed(2))}',
+                        icon: Icons.auto_awesome,
+                      ),
+                  ],
+                ),
+                if (task.aiRationale != null) ...[
+                  const SizedBox(height: Space.xs),
+                  Text(
+                    task.aiRationale!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ],
-            ],
-          ),
+            ),
         ],
       ),
     );

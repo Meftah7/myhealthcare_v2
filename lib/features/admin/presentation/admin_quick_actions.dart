@@ -1,10 +1,11 @@
 /// The admin dashboard "Quick actions" — row tiles, the same shape the patient
 /// and staff dashboards use.
 ///
-/// The *operations* live here: add a user, broadcast, raise an invoice, work
-/// the appointments / feedback / home-visit queues, add a department, re-seed.
-/// The *reports and config* (analytics, forecast, AI settings, AI activity,
-/// the audit log) live in the Profile hub instead.
+/// The *operations* live here, grouped by who they touch: add a user or a
+/// department, broadcast, answer feedback, raise an invoice, work home visits,
+/// verify a document, re-seed.
+/// The work queue and reports have their own rows on Home; configuration (AI
+/// settings, AI activity, the audit log) lives in the Settings hub.
 library;
 
 import 'dart:async';
@@ -45,8 +46,6 @@ class AdminQuickActions extends ConsumerWidget {
     // Unknown counts (loading/failed) show the plain label, not "0".
     final feedback = ref.watch(openFeedbackCountProvider).valueOrNull ?? 0;
     final homeVisits = ref.watch(openHomeVisitCountProvider) ?? 0;
-    final referrals = ref.watch(pendingReferralRequestCountProvider);
-    final sickLeave = ref.watch(pendingSickLeaveRequestCountProvider);
 
     final actions = <_QuickAction>[
       _QuickAction(
@@ -74,12 +73,6 @@ class AdminQuickActions extends ConsumerWidget {
         onTap: () => unawaited(showCreateInvoiceSheet(context, ref)),
       ),
       _QuickAction(
-        id: 'appointments',
-        icon: Icons.calendar_month_outlined,
-        label: t.allAppointmentsTitle,
-        onTap: () => unawaited(context.push(AppRoutes.adminAppointments)),
-      ),
-      _QuickAction(
         id: 'feedback',
         icon: Icons.forum_outlined,
         label: feedback == 0
@@ -94,22 +87,6 @@ class AdminQuickActions extends ConsumerWidget {
             ? t.homeVisitsAction
             : t.homeVisitsActionWithCount(homeVisits),
         onTap: () => unawaited(context.push(AppRoutes.adminHomeVisits)),
-      ),
-      _QuickAction(
-        id: 'referrals',
-        icon: Icons.forward_to_inbox_outlined,
-        label: referrals == 0
-            ? t.referralsAction
-            : t.referralsActionWithCount(referrals),
-        onTap: () => unawaited(context.push(AppRoutes.adminReferralRequests)),
-      ),
-      _QuickAction(
-        id: 'sickLeave',
-        icon: Icons.sick_outlined,
-        label: sickLeave == 0
-            ? t.sickLeaveRequestsAction
-            : t.sickLeaveRequestsActionWithCount(sickLeave),
-        onTap: () => unawaited(context.push(AppRoutes.adminSickLeaveRequests)),
       ),
       _QuickAction(
         id: 'department',
@@ -153,22 +130,74 @@ class AdminQuickActions extends ConsumerWidget {
               adminText(
                 context,
                 'Customize frequent actions',
-                '\u062a\u062e\u0635\u064a\u0635 \u0627\u0644\u0625\u062c\u0631\u0627\u0621\u0627\u062a',
+                'تخصيص الإجراءات',
               ),
             ),
             onPressed: () => _customize(context, ref, actions, visible, key),
           ),
         ),
-        QuickActionGrid(
-          children: [
-            for (final a in actions)
-              if (visible == null || visible.contains(a.id))
-                _QuickActionTile(action: a),
-          ],
+        LayoutBuilder(
+          builder: (context, box) {
+            // Two groups side by side when each still fits two tiles.
+            final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+            final width = box.maxWidth >= 640 * scale
+                ? (box.maxWidth - Space.md) / 2
+                : box.maxWidth;
+            return Wrap(
+              spacing: Space.md,
+              children: [
+                for (final (title, ids) in [
+                  (
+                    adminText(context, 'People', 'الأشخاص'),
+                    const ['addUser', 'department'],
+                  ),
+                  (
+                    adminText(context, 'Messages', 'الرسائل'),
+                    const ['broadcast', 'feedback'],
+                  ),
+                  (
+                    adminText(context, 'Services', 'الخدمات'),
+                    const ['invoice', 'homeVisits'],
+                  ),
+                  (
+                    adminText(context, 'Records', 'السجلات'),
+                    const ['verify', 'reset'],
+                  ),
+                ])
+                  if ([
+                        for (final id in ids)
+                          for (final a in actions)
+                            if (a.id == id &&
+                                (visible == null || visible.contains(id)))
+                              a,
+                      ]
+                      case final items when items.isNotEmpty)
+                    SizedBox(
+                      width: width,
+                      child: _group(context, title, items),
+                    ),
+              ],
+            );
+          },
         ),
       ],
     );
   }
+
+  /// A titled row of tiles.
+  Widget _group(BuildContext context, String title, List<_QuickAction> items) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: Space.sm, bottom: Space.xs),
+            child: Text(title, style: Theme.of(context).textTheme.labelLarge),
+          ),
+          QuickActionGrid(
+            children: [for (final a in items) _QuickActionTile(action: a)],
+          ),
+        ],
+      );
 
   Future<void> _addUser(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
@@ -282,6 +311,7 @@ class AdminQuickActions extends ConsumerWidget {
     if (!ok) return;
     messenger.showSnackBar(SnackBar(content: Text(t.reseedingEllipsis)));
     final r = await ref.read(seederProvider).reset();
+    await ref.read(seederProvider).addDemoActivity();
     messenger
       ..removeCurrentSnackBar()
       ..showSnackBar(

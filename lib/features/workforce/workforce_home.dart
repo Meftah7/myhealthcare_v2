@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
+import '../../core/di.dart';
 import '../../core/presentation/feedback.dart';
 import '../../core/presentation/readable_label.dart';
 import '../../core/result.dart';
@@ -12,9 +13,13 @@ import '../../core/ui/patient/patient_components.dart';
 import '../staff_dashboard/presentation/staff_chat_screen.dart';
 import '../staff_dashboard/presentation/staff_home.dart';
 import '../../core/utils/ids.dart';
-import '../../domain/enums.dart';
+import '../../domain/nurse_request.dart';
+import '../patient/application/patient_documents.dart';
+import '../patient/presentation/document_download_button.dart';
 import '../workspace/workspace_repository.dart';
 import '../workspace/workspace_widgets.dart';
+import '../booking/application/booking_providers.dart' show departmentsProvider;
+import '../../domain/entities/entities.dart';
 import 'workforce_repository.dart';
 
 /// The nurse's Home: the next assigned intake as the primary card (Begin
@@ -103,6 +108,12 @@ class NurseWorkspace extends ConsumerWidget {
                             accent: PatientAccent.green,
                             icon: Icons.check,
                           )
+                        : sentByDoctor(intake)
+                        ? StaffStatus(
+                            wt(c, 'Sent by doctor', 'أرسله الطبيب'),
+                            accent: PatientAccent.blue,
+                            icon: Icons.forward,
+                          )
                         : StaffStatus(
                             wt(c, 'Observations due', 'الملاحظات مطلوبة'),
                             accent: PatientAccent.amber,
@@ -115,7 +126,7 @@ class NurseWorkspace extends ConsumerWidget {
           },
         ),
         const StaffUnreadConversations(),
-        StaffToolsCard(staffTools(c, StaffRole.nurse)),
+        StaffToolsCard(staffTools(c)),
       ],
     );
   }
@@ -164,6 +175,12 @@ class _NextIntakeCard extends ConsumerWidget {
               accent: PatientAccent.red,
               icon: Icons.priority_high,
             )
+          : sentByDoctor(next)
+          ? StaffStatus(
+              wt(c, 'Sent by doctor', 'أرسله الطبيب'),
+              accent: PatientAccent.blue,
+              icon: Icons.forward,
+            )
           : StaffStatus(
               wt(c, 'Observations due', 'الملاحظات مطلوبة'),
               accent: PatientAccent.amber,
@@ -183,6 +200,11 @@ class _NextIntakeCard extends ConsumerWidget {
     );
   }
 }
+
+/// A patient waiting for the nurse in the middle of a doctor's visit.
+bool sentByDoctor(WorkspaceData intake) =>
+    intake['status'] == 'pending' &&
+    splitIntakeNote(intake['observation_note'] as String?).request != null;
 
 Future<void> showNursingIntake(
   BuildContext c,
@@ -205,18 +227,39 @@ class NursingIntakeForm extends ConsumerStatefulWidget {
 
 class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
   final form = GlobalKey<FormState>();
-  late final temperature = TextEditingController(
-    text: widget.intake['temp_c']?.toString(),
+  late final temperature = TextEditingController(text: reading('temp_c'));
+  late final pulse = TextEditingController(text: reading('heart_rate'));
+  late final oxygen = TextEditingController(text: reading('spo2'));
+  late final systolic = TextEditingController(text: reading('systolic'));
+  late final diastolic = TextEditingController(text: reading('diastolic'));
+  late final weight = TextEditingController(text: reading('weight_kg'));
+  late final glucose = TextEditingController(text: reading('glucose'));
+  late final note = TextEditingController(text: stored.note);
+  late final stored = splitIntakeNote(
+    widget.intake['observation_note'] as String?,
   );
-  late final pulse = TextEditingController(
-    text: widget.intake['heart_rate']?.toString(),
-  );
-  late final oxygen = TextEditingController(
-    text: widget.intake['spo2']?.toString(),
-  );
-  late final note = TextEditingController(
-    text: widget.intake['observation_note'] as String?,
-  );
+
+  /// Readings saved earlier; a new request starts with an empty form.
+  String? reading(String column) => widget.intake['status'] == 'pending'
+      ? null
+      : widget.intake[column]?.toString();
+
+  /// The patient has reached the nurse: the desk checked them in, or the visit
+  /// is already under way.
+  bool get checkedIn =>
+      widget.intake['checked_in_at'] != null ||
+      const [
+        'checkedIn',
+        'inProgress',
+        'completed',
+      ].contains(widget.intake['appointment_status']);
+
+  /// The nurse's own visit, still open: it ends by going to reception.
+  bool get toReception =>
+      widget.intake['nurse_visit'] == 1 &&
+      widget.intake['appointment_status'] != 'completed';
+  final message = TextEditingController();
+  String? clinic;
   final requestKey = newId('intake-save');
   bool busy = false, saved = false;
   String? error;
@@ -242,8 +285,35 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
     temperature.dispose();
     pulse.dispose();
     oxygen.dispose();
+    systolic.dispose();
+    diastolic.dispose();
+    weight.dispose();
+    glucose.dispose();
     note.dispose();
+    message.dispose();
     super.dispose();
+  }
+
+  double? decimal(TextEditingController c) =>
+      c.text.trim().isEmpty ? null : double.parse(normalized(c.text));
+
+  int? whole(TextEditingController c) =>
+      c.text.trim().isEmpty ? null : int.parse(normalized(c.text));
+
+  /// Invented readings for demonstrations; offered in the demo build only.
+  void fillDemoValues() {
+    temperature.text = '36.8';
+    systolic.text = '122';
+    diastolic.text = '79';
+    pulse.text = '76';
+    oxygen.text = '98';
+    weight.text = '72.5';
+    glucose.text = '5.4';
+    note.text = wt(
+      context,
+      'Demo data — not real measurements.',
+      'بيانات تجريبية — ليست قياسات حقيقية.',
+    );
   }
 
   Future<void> save() async {
@@ -259,15 +329,16 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
             intake: widget.intake,
             note: note.text,
             requestKey: requestKey,
-            temperature: temperature.text.trim().isEmpty
-                ? null
-                : double.parse(normalized(temperature.text)),
-            pulse: pulse.text.trim().isEmpty
-                ? null
-                : int.parse(normalized(pulse.text)),
-            oxygen: oxygen.text.trim().isEmpty
-                ? null
-                : int.parse(normalized(oxygen.text)),
+            temperature: decimal(temperature),
+            pulse: whole(pulse),
+            oxygen: whole(oxygen),
+            systolic: whole(systolic),
+            diastolic: whole(diastolic),
+            weightKg: decimal(weight),
+            glucose: decimal(glucose),
+            toReception: toReception
+                ? (department: clinic!, message: message.text)
+                : null,
           ),
     );
     if (!mounted) return;
@@ -305,6 +376,38 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
               '${widget.intake['patient_name']} · ${widget.intake['patient_id']}\n${wallDate(widget.intake['slot_start'])} · ${widget.intake['appointment_id']}',
             ),
             const SizedBox(height: 16),
+            if (stored.request case final request?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: ReadableLabel(
+                  '${wt(c, 'The doctor asked', 'طلب الطبيب')}: $request',
+                  key: const ValueKey('intake-request'),
+                  style: Theme.of(c).textTheme.titleMedium,
+                ),
+              ),
+            if (!checkedIn)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: ReadableLabel(
+                  wt(
+                    c,
+                    'The patient is not checked in yet. Ask the front desk to check them in before recording vitals.',
+                    'لم يتم تسجيل وصول المريض بعد. اطلب من الاستقبال تسجيل وصوله قبل تسجيل العلامات الحيوية.',
+                  ),
+                ),
+              ),
+            if (checkedIn && ref.watch(appModeProvider).isDemo)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: OutlinedButton.icon(
+                  key: const ValueKey('intake-demo-values'),
+                  onPressed: busy || saved ? null : fillDemoValues,
+                  icon: const Icon(Icons.science_outlined),
+                  label: ReadableLabel(
+                    wt(c, 'Fill demo values', 'تعبئة قيم تجريبية'),
+                  ),
+                ),
+              ),
             for (final (controller, label, ar, kind) in [
               (
                 temperature,
@@ -312,25 +415,62 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
                 'الحرارة (درجة مئوية)',
                 'temperature',
               ),
+              (
+                systolic,
+                'Blood pressure, systolic (mmHg)',
+                'ضغط الدم الانقباضي (ملم زئبق)',
+                'systolic',
+              ),
+              (
+                diastolic,
+                'Blood pressure, diastolic (mmHg)',
+                'ضغط الدم الانبساطي (ملم زئبق)',
+                'diastolic',
+              ),
               (pulse, 'Pulse (beats/min)', 'النبض (نبضة/دقيقة)', 'pulse'),
               (oxygen, 'Oxygen saturation (%)', 'تشبع الأكسجين (%)', 'oxygen'),
+              (weight, 'Weight (kg)', 'الوزن (كجم)', 'weight'),
+              (glucose, 'Glucose (mmol/L)', 'سكر الدم (ملمول/لتر)', 'glucose'),
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: TextFormField(
+                  key: ValueKey('intake-$kind'),
                   controller: controller,
-                  enabled: !busy && !saved,
+                  enabled: checkedIn && !busy && !saved,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
                   decoration: InputDecoration(labelText: wt(c, label, ar)),
                   validator: (raw) {
-                    if (raw == null || raw.trim().isEmpty) return null;
+                    if (raw == null || raw.trim().isEmpty) {
+                      // Blood pressure is only meaningful as a pair.
+                      final other = switch (kind) {
+                        'systolic' => diastolic,
+                        'diastolic' => systolic,
+                        _ => null,
+                      };
+                      return other == null || other.text.trim().isEmpty
+                          ? null
+                          : wt(
+                              c,
+                              'Enter both blood pressure numbers.',
+                              'أدخل رقمي ضغط الدم.',
+                            );
+                    }
                     final value = num.tryParse(normalized(raw));
                     if (value == null ||
                         !value.isFinite ||
-                        kind != 'temperature' && value != value.round() ||
-                        kind == 'pulse' && value <= 0 ||
+                        const [
+                              'pulse',
+                              'oxygen',
+                              'systolic',
+                              'diastolic',
+                            ].contains(kind) &&
+                            int.tryParse(normalized(raw)) == null ||
+                        kind != 'temperature' &&
+                            kind != 'oxygen' &&
+                            value <= 0 ||
                         kind == 'oxygen' && (value < 0 || value > 100))
                       return wt(
                         c,
@@ -343,7 +483,7 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
               ),
             TextFormField(
               controller: note,
-              enabled: !busy && !saved,
+              enabled: checkedIn && !busy && !saved,
               minLines: 2,
               maxLines: 5,
               maxLength: 5000,
@@ -355,6 +495,49 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
                 ),
               ),
             ),
+            if (toReception) ...[
+              const SizedBox(height: 4),
+              DropdownButtonFormField<String>(
+                key: const ValueKey('intake-clinic'),
+                initialValue: clinic,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: wt(c, 'Clinic needed', 'العيادة المطلوبة'),
+                ),
+                items: [
+                  for (final d
+                      in ref.watch(departmentsProvider).valueOrNull ??
+                          const <Department>[])
+                    DropdownMenuItem(value: d.name, child: Text(d.name)),
+                ],
+                onChanged: checkedIn && !busy && !saved
+                    ? (v) => setState(() => clinic = v)
+                    : null,
+                validator: (v) => v == null
+                    ? wt(c, 'Choose a clinic.', 'اختر العيادة.')
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('intake-reception-message'),
+                controller: message,
+                enabled: checkedIn && !busy && !saved,
+                maxLength: 500,
+                minLines: 2,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: wt(
+                    c,
+                    'Message for reception',
+                    'رسالة إلى الاستقبال',
+                  ),
+                ),
+                validator: (v) => v == null || v.trim().isEmpty
+                    ? wt(c, 'Describe the case.', 'صف الحالة.')
+                    : null,
+              ),
+              const SizedBox(height: 12),
+            ],
             ReadableLabel(
               wt(
                 c,
@@ -380,9 +563,22 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
                   ),
                 ),
               ),
+            if (saved || widget.intake['status'] == 'completed')
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: DocumentDownloadButton(
+                  key: const ValueKey('intake-report'),
+                  label: wt(c, 'View vitals report', 'عرض تقرير العلامات'),
+                  filename: 'vital-signs-report.pdf',
+                  build: () => buildVitalsReportFor(
+                    ref,
+                    widget.intake['patient_id'] as String,
+                  ),
+                ),
+              ),
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: busy
+              onPressed: busy || !checkedIn && !saved
                   ? null
                   : saved
                   ? () => Navigator.pop(c)
@@ -393,7 +589,11 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
                     : saved
                     ? wt(c, 'Done', 'تم')
                     : error == null
-                    ? wt(c, 'Save intake', 'حفظ التقييم')
+                    ? toReception
+                          ? wt(c, 'Send to reception', 'إرسال إلى الاستقبال')
+                          : stored.request != null
+                          ? wt(c, 'Send back to doctor', 'إعادة إلى الطبيب')
+                          : wt(c, 'Save intake', 'حفظ التقييم')
                     : wt(c, 'Retry save', 'إعادة محاولة الحفظ'),
               ),
             ),

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/di.dart';
 import '../../core/presentation/readable_label.dart';
 import '../../core/result.dart';
-import '../../core/utils/format.dart' show clinicianName;
+import '../../core/utils/format.dart' show staffDisplayName;
 import '../../domain/entities/entities.dart';
 import '../../domain/enums.dart';
 import '../../domain/repositories/appointment_repository.dart';
@@ -77,7 +77,10 @@ final deskAppointmentNamesProvider =
       for (final id in visits.map((a) => a.staffId).toSet()) {
         final result = await ref.watch(userRepositoryProvider).staffById(id);
         if (result.isErr) throw result.failureOrNull!;
-        names[id] = result.valueOrNull!.user.fullName;
+        names[id] = staffDisplayName(
+          result.valueOrNull!.user.fullName,
+          result.valueOrNull!.jobTitle,
+        );
       }
       return names;
     });
@@ -90,7 +93,7 @@ String _visitLine(BuildContext c, WidgetRef ref, Appointment visit) {
       const <String, String>{};
   return [
     names[visit.patientId] ?? wt(c, 'Patient', 'مريض'),
-    if (names[visit.staffId] != null) clinicianName(names[visit.staffId]!),
+    ?names[visit.staffId],
     '${clinicDateLabel(clinicDay(visit.slotStart))} ${wallTime(visit.slotStart.millisecondsSinceEpoch ~/ 1000)}',
   ].join(' · ');
 }

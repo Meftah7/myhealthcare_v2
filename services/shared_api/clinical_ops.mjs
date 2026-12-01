@@ -104,6 +104,10 @@ export function clinicalOps({ store, now, path, method, url, body, actor, issueC
         if (a.status === 'inProgress') return { id: a.id, status: a.status, version: a.version };
         requireThat(a.version === body.expectedVersion, 409, 'Changed by another user. Reload before saving.');
         requireThat(['booked', 'checkedIn'].includes(a.status), 409, 'This visit cannot be started.');
+        // Clinic days are UTC+3. A visit never starts before its own day.
+        const clinicDay = at => Math.floor((at + 10800000) / 86400000);
+        requireThat(clinicDay(a.start) <= clinicDay(now()), 409,
+          'This visit is booked for a later day. It can start on that day.');
         store.run("UPDATE appointments SET status='inProgress',version=version+1 WHERE id=?", a.id);
         store.audit(actor.id, 'encounter.started', a.id);
         const u = store.get('SELECT * FROM appointments WHERE id=?', a.id);

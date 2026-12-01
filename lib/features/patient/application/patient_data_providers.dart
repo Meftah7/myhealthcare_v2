@@ -169,7 +169,7 @@ final doctorDirectoryProvider =
             (await ref.watch(userRepositoryProvider).staffById(u.id))
                 .valueOrNull;
         out[u.id] = (
-          name: clinicianName(u.fullName),
+          name: staffDisplayName(u.fullName, profile?.jobTitle),
           departmentId: profile?.departmentId,
         );
       }

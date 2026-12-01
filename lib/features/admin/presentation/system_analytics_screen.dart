@@ -15,6 +15,7 @@ import '../../../core/presentation/responsive.dart';
 import '../../../core/presentation/states.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../staff_dashboard/application/staff_providers.dart';
+import '../../tasks/presentation/task_detail_screen.dart' show workText;
 import '../application/admin_providers.dart';
 
 class SystemAnalyticsScreen extends ConsumerWidget {
@@ -25,14 +26,14 @@ class SystemAnalyticsScreen extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final stats = ref.watch(systemStatsProvider);
-    final panel = ref.watch(panelStatsProvider);
+    final panel = ref.watch(clinicStatsProvider);
     return AppScaffold(
       title: t.systemAnalyticsTitle,
       body: RefreshIndicator(
         onRefresh: () async {
           ref
             ..invalidate(systemStatsProvider)
-            ..invalidate(panelStatsProvider);
+            ..invalidate(clinicStatsProvider);
         },
         child: Center(
           child: ConstrainedBox(
@@ -47,6 +48,7 @@ class SystemAnalyticsScreen extends ConsumerWidget {
               children: [
                 SectionHeader(t.directoryHeader, overline: true),
                 stats.when(
+                  skipLoadingOnReload: true,
                   loading: () => const LoadingSkeleton(height: 160),
                   error: (e, _) =>
                       InlineBanner.error(t.couldNotLoadSystemStats),
@@ -72,6 +74,7 @@ class SystemAnalyticsScreen extends ConsumerWidget {
                 const SizedBox(height: Space.md),
                 SectionHeader(t.appointmentsLast90DaysHeader, overline: true),
                 panel.when(
+                  skipLoadingOnReload: true,
                   loading: () => const LoadingSkeleton(height: 120),
                   error: (e, _) =>
                       InlineBanner.error(t.couldNotLoadAppointmentStats),
@@ -90,7 +93,14 @@ class SystemAnalyticsScreen extends ConsumerWidget {
                         const Divider(height: Space.md),
                         _Row(t.completedLabel, '${p.completed}'),
                         const Divider(height: Space.md),
-                        _Row(t.upcomingLabel, '${p.upcoming}'),
+                        _Row(
+                          workText(
+                            context,
+                            'Upcoming · next 90 days',
+                            'القادمة · خلال 90 يوماً',
+                          ),
+                          '${p.upcoming}',
+                        ),
                       ],
                     ),
                   ),
@@ -183,12 +193,16 @@ class _Row extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        // A long label wraps instead of pushing the number off screen.
+        Expanded(
+          child: Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
+        const SizedBox(width: Space.sm),
         Text(
           value,
           style: theme.textTheme.titleMedium?.copyWith(

@@ -28,7 +28,8 @@ store.transaction(() => {
   store.addUser({ email: 'admin@shared.demo', name: 'Synthetic Admin', role: 'admin', password });
   store.run('UPDATE users SET department=? WHERE id=?', dept, doctor);
   for (let weekday = 1; weekday <= 7; weekday++) {
-    store.run('INSERT INTO schedules(staff,weekday,start_min,end_min) VALUES(?,?,?,?)', doctor, weekday, 0, 1440);
+    // Short slots, so a bookable one is left late in the day.
+    store.run('INSERT INTO schedules(staff,weekday,start_min,end_min,slot_min) VALUES(?,?,?,?,?)', doctor, weekday, 0, 1440, 5);
   }
   if (reviews) {
     const visit = id();

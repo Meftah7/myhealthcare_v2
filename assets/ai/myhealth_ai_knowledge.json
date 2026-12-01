@@ -85,7 +85,6 @@
     { "id": "patient_notifications", "route": "/patient/home/notifications", "roles": ["patient"], "label": { "en": "Open notifications", "ar": "فتح الإشعارات" }, "icon": "notifications" },
     { "id": "open_payments", "route": "/patient/home/billing", "roles": ["patient"], "required_permission": "payBills", "label": { "en": "Open payments", "ar": "فتح المدفوعات" }, "icon": "payments" },
     { "id": "patient_vitals", "route": "/patient/home/vitals", "roles": ["patient"], "required_permission": "viewOwnHealthData", "label": { "en": "Open Vitals", "ar": "فتح العلامات الحيوية" }, "icon": "vitals" },
-    { "id": "patient_summary", "route": "/patient/summary", "roles": ["patient"], "required_permission": "viewOwnHealthData", "label": { "en": "Open Health summary", "ar": "فتح الملخص الصحي" }, "icon": "summary" },
     { "id": "open_nutrition", "route": "/patient/nutrition", "roles": ["patient"], "label": { "en": "Open Nutrition", "ar": "فتح التغذية" }, "icon": "nutrition" },
     { "id": "patient_home_visit", "route": "/patient/home/home-visit", "roles": ["patient"], "required_permission": "requestHomeVisit", "label": { "en": "Request a home visit", "ar": "طلب زيارة منزلية" }, "icon": "home_visit" },
     { "id": "patient_calculators", "route": "/patient/home/calculators", "roles": ["patient"], "label": { "en": "Open calculators", "ar": "فتح الحاسبات" }, "icon": "calculate" },
@@ -113,14 +112,13 @@
     { "id": "staff_handover", "route": "/staff/tasks/handover", "roles": ["staff"], "label": { "en": "Shift handover", "ar": "تسليم المناوبة" }, "icon": "swap" },
     { "id": "staff_documents", "route": "/staff/documents", "roles": ["staff"], "label": { "en": "Documents and records", "ar": "الوثائق والسجلات" }, "icon": "document" },
     { "id": "staff_cover", "route": "/staff/schedule/work", "roles": ["staff"], "label": { "en": "Cover and time off", "ar": "التغطية والإجازة" }, "icon": "work_history" },
-    { "id": "staff_care_tools", "route": "/staff/care-tools", "roles": ["staff"], "staff_roles": ["doctor", "dentist", "nurse", "pharmacist"], "label": { "en": "Care tools", "ar": "أدوات الرعاية" }, "icon": "calculate" },
     { "id": "staff_notifications", "route": "/staff/dashboard/notifications", "roles": ["staff"], "label": { "en": "Open notifications", "ar": "فتح الإشعارات" }, "icon": "notifications" },
     { "id": "staff_help", "route": "/staff/help", "roles": ["staff"], "label": { "en": "Open Help", "ar": "فتح المساعدة" }, "icon": "help" },
     { "id": "staff_settings", "route": "/staff/profile", "roles": ["staff"], "label": { "en": "Open Settings", "ar": "فتح الإعدادات" }, "icon": "settings" },
     { "id": "staff_account", "route": "/staff/profile/account", "roles": ["staff"], "label": { "en": "Open Account", "ar": "فتح الحساب" }, "icon": "account" },
     { "id": "staff_activity", "route": "/staff/profile/activity", "roles": ["staff"], "label": { "en": "My activity", "ar": "نشاطي" }, "icon": "history" },
     { "id": "staff_directory", "route": "/staff/profile/directory", "roles": ["staff"], "label": { "en": "Staff directory", "ar": "دليل الموظفين" }, "icon": "groups" },
-    { "id": "staff_analytics", "route": "/staff/profile/analytics", "roles": ["staff"], "label": { "en": "Panel analytics", "ar": "تحليلات المرضى" }, "icon": "insights" },
+    { "id": "staff_analytics", "route": "/staff/profile/analytics", "roles": ["staff"], "staff_roles": ["doctor", "dentist", "nurse", "pharmacist"], "label": { "en": "My statistics", "ar": "إحصائياتي" }, "icon": "insights" },
     { "id": "staff_preferences", "route": "/staff/profile/preferences", "roles": ["staff"], "label": { "en": "Open Preferences", "ar": "فتح التفضيلات" }, "icon": "tune" },
 
     { "id": "admin_home", "route": "/admin/dashboard", "roles": ["admin"], "label": { "en": "Open Home", "ar": "فتح الرئيسية" }, "icon": "home" },
@@ -319,7 +317,7 @@
     },
     {
       "id": "patient_services", "name": { "en": "Services", "ar": "الخدمات" }, "route": "/patient/services", "navigation_target": "patient_services", "roles": ["patient"],
-      "description": "The Services tab: every patient service grouped — core services (booking, records, documents, explain a report), health tools (vitals, nutrition, calculators, converters), extensions marked Future work, and policies.",
+      "description": "The Services tab: every patient service grouped — core services (booking, records, documents, explain a report), health tools (vitals, nutrition), extensions marked Future work, and policies.",
       "purpose": "Discover available services.",
       "available_actions": ["Open a service"], "required_permissions": [], "required_parameters": [], "related_pages": ["book_appointment_landing", "health_records", "patient_documents"],
       "common_questions": { "en": ["What services are available?"], "ar": ["ما الخدمات المتاحة؟"] },
@@ -348,13 +346,6 @@
       "available_actions": ["View trends"], "required_permissions": ["viewOwnHealthData"], "required_parameters": [], "related_pages": ["health_records"],
       "common_questions": { "en": ["Where are my vitals?"], "ar": ["أين علاماتي الحيوية؟"] },
       "keywords": ["vitals", "readings", "trends", "العلامات الحيوية", "قراءات"], "availability": "Signed-in patients."
-    },
-    {
-      "id": "patient_summary", "name": { "en": "Health summary", "ar": "الملخص الصحي" }, "route": "/patient/summary", "navigation_target": "patient_summary", "roles": ["patient"],
-      "description": "A short overview of the patient's own saved records.", "purpose": "See an overview of records.",
-      "available_actions": ["Read summary"], "required_permissions": ["viewOwnHealthData"], "required_parameters": [], "related_pages": ["health_records"],
-      "common_questions": { "en": ["Is there a summary of my records?"], "ar": ["هل يوجد ملخص لسجلاتي؟"] },
-      "keywords": ["summary", "overview", "health summary", "ملخص"], "availability": "Signed-in patients."
     },
     {
       "id": "patient_nutrition", "name": { "en": "Nutrition", "ar": "التغذية" }, "route": "/patient/nutrition", "navigation_target": "open_nutrition", "roles": ["patient"],
@@ -519,13 +510,6 @@
       "keywords": ["time off", "leave", "availability", "cover", "إجازة", "التوفر"], "availability": "Signed-in staff."
     },
     {
-      "id": "staff_care_tools", "name": { "en": "Care tools", "ar": "أدوات الرعاية" }, "route": "/staff/care-tools", "navigation_target": "staff_care_tools", "roles": ["staff"], "staff_roles": ["doctor", "dentist", "nurse", "pharmacist"],
-      "description": "Calculators and lab unit converters for clinical staff.", "purpose": "Quick calculations.",
-      "available_actions": ["Open a calculator", "Open a converter"], "required_permissions": [], "required_parameters": [], "related_pages": ["staff_home"],
-      "common_questions": { "en": ["Where are the calculators?"], "ar": ["أين الحاسبات؟"] },
-      "keywords": ["care tools", "calculator", "converter", "أدوات الرعاية", "حاسبة"], "availability": "Clinical staff roles (not receptionists)."
-    },
-    {
       "id": "staff_help", "name": { "en": "Help", "ar": "المساعدة" }, "route": "/staff/help", "navigation_target": "staff_help", "roles": ["staff"],
       "description": "How staff features work.", "purpose": "Self-help for staff.",
       "available_actions": ["Read"], "required_permissions": [], "required_parameters": [], "related_pages": ["staff_home"],
@@ -541,7 +525,7 @@
     },
     {
       "id": "staff_settings", "name": { "en": "Settings", "ar": "الإعدادات" }, "route": "/staff/profile", "navigation_target": "staff_settings", "roles": ["staff"],
-      "description": "The Settings tab: a Preferences row first, then Account, My activity, Staff directory and Panel analytics, Tasks, Verify document, Send feedback and Sign out.",
+      "description": "The Settings tab: a Preferences row first, then Account, My activity, Staff directory and My statistics, Tasks, Verify document, Send feedback and Sign out.",
       "purpose": "Account and preferences.",
       "available_actions": ["Preferences", "Account", "My activity", "Verify document", "Send feedback", "Sign out"],
       "required_permissions": [], "required_parameters": [], "related_pages": ["staff_preferences", "staff_account"],
@@ -577,8 +561,8 @@
       "keywords": ["staff directory", "staff list", "دليل الموظفين"], "availability": "Signed-in staff."
     },
     {
-      "id": "staff_analytics", "name": { "en": "Panel analytics", "ar": "تحليلات المرضى" }, "route": "/staff/profile/analytics", "navigation_target": "staff_analytics", "roles": ["staff"],
-      "description": "Figures about the clinician's own patient panel.", "purpose": "Panel overview.",
+      "id": "staff_analytics", "name": { "en": "My statistics", "ar": "إحصائياتي" }, "route": "/staff/profile/analytics", "navigation_target": "staff_analytics", "roles": ["staff"], "staff_roles": ["doctor", "dentist", "nurse", "pharmacist"],
+      "description": "Your own figures for the last 7, 30 or 90 days. Doctors and dentists: patients seen, completed and upcoming visits, sick leaves, prescriptions, results waiting for review, average waiting time, no-show and cancellation rates. Nurses: intakes, patients cared for, vitals and tasks. Pharmacists: medicines dispensed, patients served, partial or held orders, questions to doctors, waiting prescriptions and stock warnings.", "purpose": "See your own work.",
       "available_actions": ["View"], "required_permissions": [], "required_parameters": [], "related_pages": ["staff_settings"],
       "common_questions": { "en": ["Where are my panel statistics?"], "ar": ["أين إحصاءات مرضاي؟"] },
       "keywords": ["analytics", "panel", "statistics", "تحليلات", "إحصاءات"], "availability": "Signed-in staff."
@@ -898,21 +882,21 @@
     },
     {
       "id": "health_tools", "name": { "en": "Health tools", "ar": "أدوات صحية" },
-      "description": "Vitals trends, nutrition, general calculators and unit converters. Estimates only, not medical advice.",
-      "keywords": ["vitals", "nutrition", "calculator", "converter", "bmi", "العلامات الحيوية", "التغذية", "حاسبة", "محول"],
+      "description": "Vitals trends and nutrition. Not medical advice.",
+      "keywords": ["vitals", "nutrition", "العلامات الحيوية", "التغذية"],
       "allowed_roles": ["patient"], "route": "/patient/services", "navigation_target": "patient_services",
-      "available_actions": ["patient_vitals", "open_nutrition", "patient_calculators", "patient_converters", "patient_bmi", "patient_ideal_weight", "patient_body_fat", "patient_due_date", "patient_ovulation", "patient_general_converters"],
+      "available_actions": ["patient_vitals", "open_nutrition"],
       "steps": { "en": ["Open Services.", "Choose a tool under Health tools."], "ar": ["افتح الخدمات.", "اختر أداة من الأدوات الصحية."] },
       "required_permissions": [], "conditions": "Signed-in patients.",
-      "related_pages": ["patient_vitals", "patient_nutrition", "patient_calculators", "patient_converters"],
-      "common_questions": { "en": ["Is there a BMI calculator?"], "ar": ["هل توجد حاسبة كتلة الجسم؟"] }
+      "related_pages": ["patient_vitals", "patient_nutrition"],
+      "common_questions": { "en": ["Where are the health tools?"], "ar": ["أين الأدوات الصحية؟"] }
     },
     {
       "id": "staff_dashboard", "name": { "en": "Staff dashboard", "ar": "لوحة الموظف" },
-      "description": "Each staff role's Home, Schedule, Patients, Chat and Settings tabs, with tasks, shift handover, documents, cover and time off, care tools, team directory and help.",
+      "description": "Each staff role's Home, Schedule, Patients, Chat and Settings tabs, with tasks, shift handover, documents, cover and time off, team directory and help.",
       "keywords": ["staff", "dashboard", "schedule", "patients", "tasks", "handover", "الموظف", "الجدول", "المرضى", "المهام"],
       "allowed_roles": ["staff"], "route": "/staff/dashboard", "navigation_target": "staff_home",
-      "available_actions": ["staff_home", "staff_schedule", "staff_patients", "staff_chat", "staff_tasks", "staff_handover", "staff_documents", "staff_cover", "staff_care_tools", "staff_team_directory", "staff_help", "staff_settings"],
+      "available_actions": ["staff_home", "staff_schedule", "staff_patients", "staff_chat", "staff_tasks", "staff_handover", "staff_documents", "staff_cover", "staff_team_directory", "staff_help", "staff_settings"],
       "steps": { "en": ["Use the bottom bar or side rail: Home, Schedule, Patients, Chat, Settings.", "Role tools are at the bottom of Home."], "ar": ["استخدم الشريط السفلي أو الجانبي: الرئيسية، الجدول، المرضى، المحادثات، الإعدادات.", "أدوات الدور في أسفل الرئيسية."] },
       "required_permissions": [], "conditions": "What Home shows depends on the job role.",
       "related_pages": ["staff_home", "staff_schedule", "staff_patients"],

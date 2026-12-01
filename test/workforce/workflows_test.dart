@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
+import 'package:myhealthcare/data/db/app_database.dart';
 import 'package:myhealthcare/data/seed/demo_workforce.dart';
 import 'package:myhealthcare/domain/enums.dart';
 import 'package:myhealthcare/domain/repositories/pharmacy_repository.dart';
@@ -104,6 +105,48 @@ void main() {
             .get()),
         hasLength(1),
       );
+    },
+  );
+  test(
+    'a nurse records full vitals only once the patient has arrived',
+    () async {
+      final (c, db) = await seededContainer();
+      await signInAs(c, 'nurse@myhealth.demo');
+      final repo = c.read(workforceRepositoryProvider);
+      Future<Map<String, dynamic>> firstIntake() async =>
+          Map<String, dynamic>.from(
+            ((await repo.read('intakes'))['rows'] as List).first as Map,
+          );
+      var intake = await firstIntake();
+      final visit = db.update(db.appointments)
+        ..where((a) => a.id.equals(intake['appointment_id'] as String));
+      Future<void> save(String key) => repo.saveIntake(
+        intake: intake,
+        note: 'Demo data',
+        requestKey: key,
+        systolic: 122,
+        diastolic: 79,
+        weightKg: 72.5,
+        glucose: 5.4,
+      );
+
+      await visit.write(
+        const AppointmentsCompanion(
+          checkedInAt: Value(null),
+          status: Value(AppointmentStatus.confirmed),
+        ),
+      );
+      await expectLater(save('early'), throwsA(anything));
+
+      await (db.update(db.appointments)
+            ..where((a) => a.id.equals(intake['appointment_id'] as String)))
+          .write(AppointmentsCompanion(checkedInAt: Value(DateTime.now())));
+      await save('arrived');
+      intake = await firstIntake();
+      expect(intake['systolic'], 122);
+      expect(intake['diastolic'], 79);
+      expect(intake['weight_kg'], 72.5);
+      expect(intake['glucose'], 5.4);
     },
   );
   test('a hold cannot bypass an unresolved pharmacy clarification', () async {

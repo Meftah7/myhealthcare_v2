@@ -24,7 +24,6 @@ import '../../../core/presentation/app_scaffold.dart';
 import '../../../core/presentation/readable_label.dart';
 import '../../../core/ui/patient/patient_components.dart';
 import '../../../core/utils/format.dart';
-import '../../../domain/enums.dart';
 import '../../../domain/repositories/pharmacy_repository.dart';
 import '../../tasks/presentation/task_detail_screen.dart' show workText;
 import '../../workforce/workforce_home.dart' show PharmacyDispensingHistory;
@@ -197,7 +196,6 @@ class PharmacyWorkspace extends ConsumerWidget {
         StaffToolsCard(
           staffTools(
             context,
-            StaffRole.pharmacist,
             leading: [
               StaffTool(
                 Icons.add_box_outlined,

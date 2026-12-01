@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../../../app/shared_mode.dart';
 import '../../../app/theme/theme.dart';
 import '../../../core/presentation/app_card.dart';
 import '../../../core/presentation/app_scaffold.dart';
@@ -22,6 +23,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../auth/application/session.dart';
 import '../../feedback/presentation/feedback_sheet.dart';
 import '../application/staff_providers.dart';
+import '../../workforce/role_navigation.dart' show currentStaffRoleProvider;
 import '../../admin/presentation/verify_document_screen.dart';
 import '../../tasks/presentation/task_detail_screen.dart' show workText;
 import 'staff_navigation.dart';
@@ -30,7 +32,10 @@ import 'staff_top_actions.dart';
 class StaffProfileScreen extends ConsumerWidget {
   const StaffProfileScreen({super.key});
 
-  List<(IconData, String, String)> _sections(AppLocalizations t) => [
+  List<(IconData, String, String)> _sections(
+    AppLocalizations t, {
+    required bool statistics,
+  }) => [
     (Icons.badge_outlined, t.account, AppRoutes.staffProfileAccount),
     (Icons.history_outlined, t.myActivityTitle, AppRoutes.staffProfileActivity),
     (
@@ -38,18 +43,25 @@ class StaffProfileScreen extends ConsumerWidget {
       t.staffDirectoryTitle,
       AppRoutes.staffProfileDirectory,
     ),
-    (
-      Icons.insights_outlined,
-      t.panelAnalyticsTitle,
-      AppRoutes.staffProfileAnalytics,
-    ),
+    if (statistics)
+      (
+        Icons.insights_outlined,
+        t.panelAnalyticsTitle,
+        AppRoutes.staffProfileAnalytics,
+      ),
   ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final profile = ref.watch(staffProfileProvider);
-    final sections = _sections(t);
+    final sections = _sections(
+      t,
+      statistics: hasOwnStatistics(
+        ref.watch(currentStaffRoleProvider),
+        shared: ref.watch(sharedModeProvider),
+      ),
+    );
     final line = ref.watch(staffRoleLineProvider);
 
     return AppScaffold(

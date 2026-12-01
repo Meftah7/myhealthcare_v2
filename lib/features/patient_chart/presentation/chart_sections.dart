@@ -24,6 +24,7 @@ final chartSectionsProvider = FutureProvider.autoDispose
         List<AppointmentRow> visits,
         List<MedicalRecordRow> results,
         List<CareTeamAssignmentRow> team,
+        Map<String, String> staffNames,
       }),
       String
     >((ref, id) async {
@@ -48,7 +49,19 @@ final chartSectionsProvider = FutureProvider.autoDispose
       final team = await (db.select(
         db.careTeamAssignments,
       )..where((c) => c.patientId.equals(id))).get();
-      return (visits: visits, results: results, team: team);
+      final staffIds = {
+        for (final v in visits) v.staffId,
+        for (final c in team) c.staffId,
+      };
+      final staff = await (db.select(
+        db.users,
+      )..where((u) => u.id.isIn(staffIds))).get();
+      return (
+        visits: visits,
+        results: results,
+        team: team,
+        staffNames: {for (final u in staff) u.id: u.fullName},
+      );
     });
 
 class ChartSectionPicker extends ConsumerWidget {
@@ -88,14 +101,9 @@ class ChartSectionContent extends ConsumerWidget {
   final String? routeBase;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Reads the device database: no server data in shared mode.
-    if (ref.watch(sharedModeProvider)) {
-      return const PatientStateView(
-        kind: PatientStateKind.unavailable,
-        message: 'Not available in shared mode yet. No local data is shown.',
-      );
-    }
     final section = ref.watch(chartSectionProvider(patient));
+    // The chart's only way to the documents page, so it is offered in every
+    // mode.
     if (section == ChartSection.documents) {
       return OutlinedButton.icon(
         onPressed: () => context.push(
@@ -105,6 +113,13 @@ class ChartSectionContent extends ConsumerWidget {
         label: Text(
           workText(context, 'Open document workspace', 'فتح مساحة الوثائق'),
         ),
+      );
+    }
+    // Reads the device database: no server data in shared mode.
+    if (ref.watch(sharedModeProvider)) {
+      return const PatientStateView(
+        kind: PatientStateKind.unavailable,
+        message: 'Not available in shared mode yet. No local data is shown.',
       );
     }
     return ref
@@ -121,13 +136,19 @@ class ChartSectionContent extends ConsumerWidget {
             ],
           ),
           data: (data) {
+            // People are named; internal account ids are never shown.
+            String staffName(String id) =>
+                data.staffNames[id] ??
+                workText(context, 'Unknown staff member', 'موظف غير معروف');
             final items = <Widget>[];
             if (section == ChartSection.visits) {
               for (final v in data.visits) {
                 items.add(
                   ListTile(
                     title: Text(fmtDateTime(v.slotStart)),
-                    subtitle: Text('${v.status.name} · ${v.staffId}'),
+                    subtitle: Text(
+                      '${v.status.name} · ${staffName(v.staffId)}',
+                    ),
                     onTap: () =>
                         context.push(AppRoutes.staffConsultation(v.id)),
                   ),
@@ -151,7 +172,7 @@ class ChartSectionContent extends ConsumerWidget {
               for (final c in data.team) {
                 items.add(
                   ListTile(
-                    title: Text(c.staffId),
+                    title: Text(staffName(c.staffId)),
                     subtitle: Text(
                       '${c.role.name}\n${fmtDateTime(c.assignedAt)} · ${c.endedAt == null ? workText(context, 'Ongoing', 'مستمر') : fmtDateTime(c.endedAt!)}',
                     ),

@@ -7,7 +7,6 @@ import '../../core/presentation/readable_label.dart';
 import '../../core/result.dart';
 import '../../domain/entities/entities.dart';
 import '../../domain/enums.dart';
-import '../../l10n/app_localizations.dart';
 import '../staff_dashboard/presentation/role_workspaces.dart';
 import '../workspace/workspace_widgets.dart';
 import 'role_navigation.dart';
@@ -121,52 +120,6 @@ class _DocumentsState extends ConsumerState<StaffDocumentsHub> {
               },
             ),
         ],
-      ],
-    );
-  }
-}
-
-class StaffCareToolsScreen extends StatelessWidget {
-  const StaffCareToolsScreen({super.key});
-  @override
-  Widget build(BuildContext c) {
-    final t = AppLocalizations.of(c)!;
-    return AppScaffold(
-      title: wt(c, 'Care tools', 'أدوات الرعاية'),
-      children: [
-        ReadableLabel(t.htScope),
-        for (final (title, path, icon) in [
-          (
-            wt(c, 'Body measurements', 'قياسات الجسم'),
-            'bmi',
-            Icons.monitor_weight_outlined,
-          ),
-          (t.htIdealWeight, 'ideal-weight', Icons.monitor_weight_outlined),
-          (t.htBodyFat, 'body-fat', Icons.accessibility_new),
-          (t.htDueDate, 'due-date', Icons.child_care_outlined),
-          (t.htOvulation, 'ovulation', Icons.calendar_month_outlined),
-          (
-            wt(c, 'Glucose conversion', 'تحويل الجلوكوز'),
-            'glucose',
-            Icons.science_outlined,
-          ),
-          (
-            wt(c, 'Cholesterol conversion', 'تحويل الكوليسترول'),
-            'cholesterol',
-            Icons.science_outlined,
-          ),
-          (
-            wt(c, 'Triglyceride conversion', 'تحويل الدهون الثلاثية'),
-            'triglycerides',
-            Icons.science_outlined,
-          ),
-        ])
-          ListTile(
-            leading: Icon(icon),
-            title: ReadableLabel(title),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => c.push('/staff/care-tools/$path'),
-          ),
       ],
     );
   }

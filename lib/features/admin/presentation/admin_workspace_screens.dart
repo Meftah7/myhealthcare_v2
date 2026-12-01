@@ -228,8 +228,8 @@ class _AdminWorkState extends ConsumerState<AdminUnifiedWorkScreen> {
               prefixIcon: const Icon(Icons.search),
               labelText: adminText(
                 context,
-                'Search work or owner',
-                'البحث عن عمل أو مسؤول',
+                'Search by name or owner',
+                'البحث بالاسم أو المسؤول',
               ),
             ),
             onChanged: (v) => setState(() => search = v.toLowerCase()),
@@ -294,7 +294,7 @@ class _AdminWorkState extends ConsumerState<AdminUnifiedWorkScreen> {
                             filter == w.type.name ||
                             filter == 'unassigned' && w.owner == null ||
                             filter == 'overdue' && w.overdue) &&
-                        '${w.sourceId} ${names[w.owner] ?? ''} ${queueLabel(context, w.type)}'
+                        '${w.sourceId} ${names[w.personId] ?? ''} ${names[w.owner] ?? ''} ${queueLabel(context, w.type)}'
                             .toLowerCase()
                             .contains(search) &&
                         (widget.item == null || widget.item == w.id),
@@ -317,7 +317,10 @@ class _AdminWorkState extends ConsumerState<AdminUnifiedWorkScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${queueLabel(context, w.type)} · ${w.sourceId}',
+                                [
+                                  queueLabel(context, w.type),
+                                  ?names[w.personId],
+                                ].join(' · '),
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
                               Text(

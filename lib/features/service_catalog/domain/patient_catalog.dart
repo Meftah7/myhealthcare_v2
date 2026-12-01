@@ -60,7 +60,7 @@ enum CatalogActionKind {
 }
 
 /// Quick Access sub-groups (all of them sit below Services on Home).
-enum QuickAccessGroup { records, care, wellbeing }
+enum QuickAccessGroup { records, care }
 
 /// Services catalogue groups, in display order (promotions sit between
 /// [core] and [tools]).
@@ -212,14 +212,6 @@ abstract final class PatientCatalog {
     route: AppRoutes.patientVitals,
     scope: CatalogScope.supplementary,
   );
-  static final summary = CatalogItem(
-    id: 'summary',
-    title: (t) => t.paHealthSummary,
-    icon: Icons.summarize_outlined,
-    action: CatalogActionKind.route,
-    route: AppRoutes.patientSummary,
-    scope: CatalogScope.supplementary,
-  );
   static final messages = CatalogItem(
     id: 'messages',
     title: (t) => t.messagesTitle,
@@ -236,7 +228,8 @@ abstract final class PatientCatalog {
     accent: PatientAccent.amber,
     action: CatalogActionKind.route,
     route: AppRoutes.patientNotifications,
-    scope: CatalogScope.supplementary,
+    // Owner-approved: shown without the Future work label (2026-11-30).
+    scope: CatalogScope.core,
   );
   static final homeVisits = CatalogItem(
     id: 'home-visits',
@@ -274,7 +267,8 @@ abstract final class PatientCatalog {
     icon: Icons.rate_review_outlined,
     accent: PatientAccent.amber,
     action: CatalogActionKind.feedback,
-    scope: CatalogScope.supplementary,
+    // Owner-approved: shown without the Future work label (2026-11-30).
+    scope: CatalogScope.core,
   );
   static final emergency = CatalogItem(
     id: 'emergency',
@@ -448,14 +442,11 @@ abstract final class PatientCatalog {
     route: AppRoutes.policyPrivacy,
   );
 
-  /// Reference shortcut order, followed by preserved core care actions.
-  static final quickTools = [emergency, findDoctor, calculators, converters];
-  static final moreTools = [
-    bookAppointment,
-    documents,
-    explainReport,
-    selectHospital,
-  ];
+  /// Home shortcut row: doctor search, then core care actions. Calculators,
+  /// Converters, Emergency Services and Select Hospital are not offered on Home
+  /// or Services.
+  static final quickTools = [findDoctor, bookAppointment, documents];
+  static final moreTools = [explainReport];
 
   /// Home / Services "MyHealth services" carousel.
   static final promotions = [
@@ -475,8 +466,6 @@ abstract final class PatientCatalog {
       explainReport,
       nutrition,
       medications,
-      imaging,
-      allergies,
     ],
     QuickAccessGroup.care: [
       bookAppointment,
@@ -485,7 +474,6 @@ abstract final class PatientCatalog {
       notifications,
       homeVisits,
     ],
-    QuickAccessGroup.wellbeing: [vitals, summary, calculators, converters],
   };
 
   /// Drawer: supplementary account tools (account basics are core rows).
@@ -494,10 +482,8 @@ abstract final class PatientCatalog {
   /// Services tab catalogue.
   static final services = <ServiceGroup, List<CatalogItem>>{
     ServiceGroup.core: [bookAppointment, records, documents, explainReport],
-    ServiceGroup.tools: [vitals, nutrition, calculators, converters],
+    ServiceGroup.tools: [vitals, nutrition],
     ServiceGroup.futureExtensions: [
-      emergency,
-      selectHospital,
       specialtyGuide,
       virtualCare,
       completeCheckup,

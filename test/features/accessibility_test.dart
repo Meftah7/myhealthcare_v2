@@ -178,8 +178,18 @@ void main() {
       await _pump(tester);
       await _login(tester, 'admin@myhealth.demo');
 
-      // Departments is reached from the admin Settings tab on phones.
+      // Departments is reached from Settings → Clinic services and schedules.
       await selectCompactDestination(tester, 'Settings');
+      await _pump(tester);
+      final clinic = find.text('Clinic services and schedules');
+      await tester.scrollUntilVisible(
+        clinic,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await _pump(tester);
+      await tester.tap(clinic.last);
+      await _pump(tester);
       await _pump(tester);
       final departments = find.text('Departments');
       await tester.scrollUntilVisible(

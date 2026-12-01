@@ -123,10 +123,6 @@ void main() {
           'records',
           'medications',
           'documents',
-          'imaging',
-          'allergies',
-          'vitals',
-          'summary',
           'explain-report',
           'nutrition',
           'book-appointment',
@@ -142,6 +138,19 @@ void main() {
             .map((i) => i.id),
         ['records', 'documents', 'explain-report', 'nutrition'],
       );
+      // Wellbeing tools are not on Home: Vitals and the health summary open
+      // from Records.
+      for (final id in ['vitals', 'summary', 'calculators', 'converters']) {
+        expect(ids, isNot(contains(id)));
+      }
+      // Imaging results are listed in Records and allergies have their own
+      // Home alert, so neither needs a Quick Access tile.
+      expect(ids, isNot(contains('imaging')));
+      expect(ids, isNot(contains('allergies')));
+      // Neither Home nor Services offers these two.
+      for (final id in ['emergency', 'select-hospital']) {
+        expect(all.map((item) => item.id), isNot(contains(id)));
+      }
       expect(all.map((item) => item.id), isNot(contains('sick-leave')));
       expect(all.map((item) => item.id), isNot(contains('appointments')));
       expect(PatientCatalog.documents.route, AppRoutes.patientDocuments);
@@ -161,12 +170,7 @@ void main() {
     test('everything outside the proposal is labelled Future work', () {
       for (final id in [
         'vitals',
-        'summary',
-        'notifications',
         'home-visits',
-        'feedback',
-        'converters',
-        'emergency',
         'specialty-guide',
         'virtual-care',
         'weather',
@@ -182,14 +186,16 @@ void main() {
           reason: id,
         );
       }
-      // Owner-approved scope (2026-10-13): Messages and the calculators;
-      // (2026-11-29): Nutrition, Family & linked accounts, Billing & payments.
+      // Owner-approved scope (2026-10-13): Messages;
+      // (2026-11-29): Nutrition, Family & linked accounts, Billing & payments;
+      // (2026-11-30): Notifications, Feedback.
       for (final id in [
         'messages',
-        'calculators',
         'nutrition',
         'family',
         'billing',
+        'notifications',
+        'feedback',
       ]) {
         expect(
           all.firstWhere((i) => i.id == id).isFutureWork,
@@ -330,10 +336,13 @@ void main() {
       'drawer-family',
       'drawer-billing',
       'drawer-feedback',
-      'drawer-about',
       'drawer-sign-out',
     ]) {
       expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    }
+    // There is no About & support section; policies stay under Services.
+    for (final key in ['drawer-about', 'drawer-terms', 'drawer-privacy']) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
     }
 
     // A drawer row closes the drawer, then navigates.

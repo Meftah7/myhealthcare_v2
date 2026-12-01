@@ -15,12 +15,13 @@ import '../../../core/result.dart';
 import '../../../core/ui/patient/patient_components.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/repositories/task_workflow.dart';
-import '../../../domain/entities/staff_task.dart';
+import '../../../domain/entities/entities.dart';
 import '../../../domain/enums.dart';
 import '../../auth/application/session.dart';
 import '../../patient_chart/presentation/result_review_sheet.dart';
 import '../../staff_dashboard/application/staff_providers.dart';
 import '../application/task_list.dart';
+import 'own_task_sheet.dart';
 
 String workText(BuildContext c, String en, String ar) =>
     Localizations.localeOf(c).languageCode == 'ar' ? ar : en;
@@ -206,7 +207,8 @@ class TaskDetailScreen extends ConsumerWidget {
               Text('${workText(context, 'Owner', 'المسؤول')}: ${data.owner}'),
               if (data.cover != null)
                 Text('${workText(context, 'Cover', 'التغطية')}: ${data.cover}'),
-              Text('${workText(context, 'Reason', 'السبب')}: ${data.reason}'),
+              if (!task.isOwn)
+                Text('${workText(context, 'Reason', 'السبب')}: ${data.reason}'),
               Text(
                 '${workText(context, 'Deadline', 'الموعد النهائي')}: ${task.dueAt == null ? '—' : fmtDateTime(task.dueAt!)}',
               ),
@@ -214,13 +216,19 @@ class TaskDetailScreen extends ConsumerWidget {
                 '${workText(context, 'Status', 'الحالة')}: ${task.status.label(context)}',
               ),
               const SizedBox(height: 12),
-              Text(
-                workText(
-                  context,
-                  'Next action: open the source, review it and record your decision. Completing this task does not sign notes, release results or issue documents.',
-                  'الخطوة التالية: افتح المصدر وراجعه وسجل قرارك. إكمال المهمة لا يوقع الملاحظات ولا ينشر النتائج ولا يصدر الوثائق.',
+              if (task.isOwn)
+                Text(
+                  '${workText(context, 'Note', 'ملاحظة')}: '
+                  '${ref.watch(ownTaskNoteProvider(id)).valueOrNull ?? ''}',
+                )
+              else
+                Text(
+                  workText(
+                    context,
+                    'Next action: open the source, review it and record your decision. Completing this task does not sign notes, release results or issue documents.',
+                    'الخطوة التالية: افتح المصدر وراجعه وسجل قرارك. إكمال المهمة لا يوقع الملاحظات ولا ينشر النتائج ولا يصدر الوثائق.',
+                  ),
                 ),
-              ),
               if (task.patientId != null)
                 TextButton.icon(
                   onPressed: () => context.push(
@@ -323,6 +331,8 @@ class TaskDetailScreen extends ConsumerWidget {
 
 String historyLabel(BuildContext context, String action) => switch (action) {
   'task.transition' => workText(context, 'Status changed', 'تغيير الحالة'),
+  'task.own.updated' => workText(context, 'Task edited', 'تعديل المهمة'),
+  'task.own.removed' => workText(context, 'Task removed', 'إزالة المهمة'),
   'task.offer' => workText(
     context,
     'Responsibility offered',
@@ -343,6 +353,8 @@ String historyLabel(BuildContext context, String action) => switch (action) {
 String historyDetail(BuildContext context, String value) {
   final data = jsonDecode(value) as Map<String, dynamic>;
   return [
+    if ((data['note'] as String?)?.isNotEmpty ?? false)
+      '${workText(context, 'Note', 'ملاحظة')}: ${data['note']}',
     if (data['status'] != null)
       '${workText(context, 'Status', 'الحالة')}: ${data['status']}',
     if (data['owner'] != null)
@@ -393,6 +405,7 @@ Future<void> offerWork(
                     '${tasks.length} مهام. تبقى المسؤولية مع المسؤول حتى القبول. تنتهي صلاحية التغطية؛ وتبقى صلاحية إعادة الإسناد حتى إغلاق العمل.',
                   ),
                 ),
+                const SizedBox(height: Space.md),
                 DropdownButtonFormField<String>(
                   isExpanded: true,
                   decoration: InputDecoration(
@@ -406,6 +419,7 @@ Future<void> offerWork(
                   validator: (v) =>
                       v == null ? workText(c, 'Required', 'مطلوب') : null,
                 ),
+                const SizedBox(height: Space.md),
                 DropdownButtonFormField<String>(
                   initialValue: mode,
                   items: [
@@ -414,6 +428,7 @@ Future<void> offerWork(
                   ],
                   onChanged: (v) => set(() => mode = v!),
                 ),
+                const SizedBox(height: Space.md),
                 DropdownButtonFormField<int>(
                   initialValue: hours,
                   decoration: InputDecoration(
@@ -429,6 +444,7 @@ Future<void> offerWork(
                   ],
                   onChanged: (v) => hours = v!,
                 ),
+                const SizedBox(height: Space.md),
                 TextFormField(
                   controller: reason,
                   maxLength: 2000,
@@ -637,6 +653,17 @@ class TaskSourceScreen extends ConsumerWidget {
   );
 }
 
+String _offerTitle(BuildContext context, int count, String sender) => workText(
+  context,
+  '$count ${count == 1 ? 'task' : 'tasks'} from $sender',
+  switch (count) {
+    1 => 'مهمة واحدة من $sender',
+    2 => 'مهمتان من $sender',
+    <= 10 => '$count مهام من $sender',
+    _ => '$count مهمة من $sender',
+  },
+);
+
 class HandoverScreen extends ConsumerStatefulWidget {
   const HandoverScreen({super.key});
   @override
@@ -662,6 +689,8 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> {
     final actor = ref.watch(currentUserProvider)!.id;
     final pending = ref.watch(pendingHandoverProvider);
     final work = ref.watch(staffWorkProvider);
+    final directory =
+        ref.watch(staffDirectoryProvider).valueOrNull ?? const <Staff>[];
     return AppScaffold(
       title: workText(context, 'Shift handover', 'تسليم المناوبة'),
       centerBody: false,
@@ -688,7 +717,13 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> {
                 for (final o in offers)
                   Card(
                     child: ListTile(
-                      title: Text('${o.count} · ${o.sender}'),
+                      title: Text(
+                        _offerTitle(
+                          context,
+                          o.count,
+                          staffNameOf(directory, o.sender),
+                        ),
+                      ),
                       subtitle: Text(fmtDateTime(o.expires)),
                       trailing: Wrap(
                         children: [
@@ -763,7 +798,14 @@ class _HandoverScreenState extends ConsumerState<HandoverScreen> {
                             }),
                       title: Text(t.title),
                       subtitle: Text(
-                        '${t.priority.name} · ${t.patientId ?? ''}',
+                        [
+                          t.priority.name,
+                          if (t.patientId case final id?)
+                            ref
+                                    .watch(taskPatientNameProvider(id))
+                                    .valueOrNull ??
+                                id,
+                        ].join(' · '),
                       ),
                     ),
                   FilledButton(

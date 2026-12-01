@@ -1,7 +1,7 @@
 /// The patient shell's native navigation drawer: account header → Account &
-/// preferences → Supplementary account tools (Future work scope) → About &
-/// support → Sign out. Holds the infrequent account actions that left the
-/// bottom navigation and Home; every row opens the existing screen or sheet.
+/// preferences → Supplementary account tools → Sign out. Holds the infrequent
+/// account actions that left the bottom navigation and Home; every row opens
+/// the existing screen or sheet. The policies are listed under Services.
 library;
 
 import 'dart:async';
@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app/router.dart';
 import '../../../app/theme/theme.dart';
 import '../../../core/presentation/confirm_dialog.dart';
 import '../../../core/presentation/readable_label.dart';
@@ -106,31 +105,6 @@ class PatientDrawer extends ConsumerWidget {
           futureWork: item.isFutureWork,
           onTap: () => close(() => openCatalogItem(context, ref, item)),
         ),
-      section(t.paDrawerAbout),
-      row(
-        key: const ValueKey('drawer-about'),
-        icon: Icons.info_outline,
-        label: t.paAboutMyHealth,
-        onTap: () => close(
-          () => showAboutDialog(
-            context: context,
-            applicationName: 'myhealth',
-            applicationLegalese: t.paAboutBody,
-          ),
-        ),
-      ),
-      row(
-        key: const ValueKey('drawer-terms'),
-        icon: Icons.gavel_outlined,
-        label: t.paTerms,
-        onTap: () => close(() => router.push(AppRoutes.policyTerms)),
-      ),
-      row(
-        key: const ValueKey('drawer-privacy'),
-        icon: Icons.privacy_tip_outlined,
-        label: t.paPrivacy,
-        onTap: () => close(() => router.push(AppRoutes.policyPrivacy)),
-      ),
       const SizedBox(height: Space.sm),
       Divider(color: palette.divider),
       row(

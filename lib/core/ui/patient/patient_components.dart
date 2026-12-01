@@ -518,9 +518,11 @@ class PatientPageScaffold extends StatelessWidget {
     this.onRefresh,
     this.appBar,
     this.controller,
+    this.maxWidth = 760,
     super.key,
   });
 
+  final double maxWidth;
   final Widget? header;
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
@@ -551,7 +553,7 @@ class PatientPageScaffold extends StatelessWidget {
         top: appBar == null,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             child: list,
           ),
         ),

@@ -206,6 +206,21 @@ Future<void> _tap(WidgetTester t, Finder finder) async {
   await t.tap(finder);
 }
 
+/// The Home list builds lazily and the number cards come first.
+Future<void> _reveal(WidgetTester t, String label) async {
+  await t.scrollUntilVisible(
+    find.text(label),
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byType(ListView).first,
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await _settle(t);
+}
+
 Finder _countFor(String label) => find.descendant(
   of: find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
   matching: find.byType(Text),
@@ -239,6 +254,7 @@ void main() {
         'Sick leaves to review',
         'الإجازات المرضية للمراجعة',
       );
+      await _reveal(t, homeLabel);
       final count = MaterialLocalizations.of(
         t.element(find.text(homeLabel)),
       ).formatDecimal(2);
@@ -309,6 +325,7 @@ void main() {
 
       root.read(routerProvider).go(AppRoutes.adminDashboard);
       await _settle(t);
+      await _reveal(t, homeLabel);
       expect(
         find.descendant(
           of: find.ancestor(
@@ -335,6 +352,7 @@ void main() {
       root.invalidate(sharedOnlinePaymentsProvider);
       final homeLabel = tr('Payments to check', 'المدفوعات للتحقق');
       await _settle(t);
+      await _reveal(t, homeLabel);
       await _tap(t, find.text(homeLabel));
       await _settle(t);
       expect(

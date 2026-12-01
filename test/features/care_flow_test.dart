@@ -142,10 +142,12 @@ void main() {
     final c = await _container();
     await _login(c, 'patient3@myhealth.demo');
 
-    // The patient's own appointment labels.
+    // The patient's own appointment labels: doctors and dentists only, never
+    // the nurses, reception or pharmacy staff in the same list.
     final directory = await c.read(doctorDirectoryProvider.future);
+    expect(directory['staff_01']!.name, startsWith('Dr '));
+    expect(directory['staff_nurse']!.name, isNot(startsWith('Dr ')));
     for (final entry in directory.values) {
-      expect(entry.name, startsWith('Dr '));
       expect(entry.name, isNot(startsWith('Dr Dr')));
     }
     // The stored name has no honorific baked in.

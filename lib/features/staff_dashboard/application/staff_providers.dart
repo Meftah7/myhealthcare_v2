@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 import '../../workspace/workspace_repository.dart';
+import '../../workforce/workforce_repository.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +13,7 @@ import '../../../core/data/contracts.dart';
 import '../../../core/di.dart';
 import '../../../core/failures.dart';
 import '../../../core/result.dart';
+import '../../../core/utils/format.dart';
 import '../../../data/repositories/task_workflow.dart';
 import '../../../domain/entities/entities.dart';
 import '../../../domain/enums.dart';
@@ -98,6 +100,17 @@ final staffQueueProvider = FutureProvider<List<Appointment>>((ref) async {
 final staffDirectoryProvider = FutureProvider<List<Staff>>((ref) async {
   return _unwrap(await ref.watch(userRepositoryProvider).allStaff());
 });
+
+/// A staff member's display name; the id shows only if they are no longer in
+/// the directory.
+String staffNameOf(List<Staff> directory, String id) {
+  for (final staff in directory) {
+    if (staff.id == id) {
+      return staffDisplayName(staff.fullName, staff.jobTitle);
+    }
+  }
+  return id;
+}
 
 /// Patient id → full name, for screens that list records/appointments across
 /// many patients (staff activity, transfer picker).
@@ -592,7 +605,13 @@ final scheduleCallLogProvider =
       ScheduleCallLog.new,
     );
 
-// --- panel analytics (P5-13) -------------------------------------------
+// --- my statistics (P5-13) ----------------------------------------------
+
+/// The look-back periods the statistics page offers, in days.
+const panelWindowOptions = [7, 30, 90];
+
+/// The look-back the statistics page is showing; kept for the session only.
+final panelWindowProvider = StateProvider<int>((ref) => 90);
 
 class PanelStats {
   const PanelStats({
@@ -602,6 +621,11 @@ class PanelStats {
     required this.cancelled,
     required this.upcoming,
     required this.windowDays,
+    this.patientsSeen = 0,
+    this.sickLeaves,
+    this.prescriptions,
+    this.resultsWaiting,
+    this.averageWaitMinutes,
   });
 
   final int total;
@@ -610,6 +634,20 @@ class PanelStats {
   final int cancelled;
   final int upcoming;
   final int windowDays;
+
+  /// Different patients with a completed or running visit in the window.
+  final int patientsSeen;
+
+  /// Null when the figure could not be read.
+  final int? sickLeaves;
+  final int? prescriptions;
+
+  /// Open result reviews right now, whatever the window.
+  final int? resultsWaiting;
+
+  /// Minutes from the appointment time to the call, or null when no completed
+  /// visit recorded a call.
+  final int? averageWaitMinutes;
 
   /// No-shows as a share of appointments that were meant to happen.
   double get noShowRate {
@@ -623,7 +661,10 @@ class PanelStats {
   double get keptPerDay => windowDays == 0 ? 0 : completed / windowDays;
 }
 
-final panelStatsProvider = FutureProvider<PanelStats>((ref) async {
+/// Attendance across the whole clinic over the last 90 days, for the
+/// administrator's system analytics.
+final clinicStatsProvider = FutureProvider.autoDispose<PanelStats>((ref) async {
+  ref.watch(workspaceChangesProvider);
   const windowDays = 90;
   final now = DateTime.now();
   final from = now.subtract(const Duration(days: windowDays));
@@ -642,7 +683,7 @@ final panelStatsProvider = FutureProvider<PanelStats>((ref) async {
         noShow++;
         past++;
       case AppointmentStatus.cancelled:
-        cancelled++;
+        if (!a.slotStart.isAfter(now)) cancelled++;
       case AppointmentStatus.inProgress:
         // A live visit — counts as an appointment that happened.
         past++;
@@ -659,6 +700,102 @@ final panelStatsProvider = FutureProvider<PanelStats>((ref) async {
     cancelled: cancelled,
     upcoming: upcoming,
     windowDays: windowDays,
+  );
+});
+
+/// Whether [role] has a statistics page. Reception has none; the shared
+/// server provides the clinicians' figures only.
+bool hasOwnStatistics(StaffRole? role, {required bool shared}) =>
+    switch (role) {
+      StaffRole.doctor || StaffRole.dentist => true,
+      StaffRole.nurse || StaffRole.pharmacist => !shared,
+      StaffRole.receptionist || null => false,
+    };
+
+/// A nurse's or pharmacist's own figures for the chosen period.
+final roleStatsProvider = FutureProvider.autoDispose<Map<String, int>>((
+  ref,
+) async {
+  final days = ref.watch(panelWindowProvider);
+  ref.watch(currentUserProvider);
+  ref.watch(workspaceChangesProvider);
+  final data = await ref.watch(workforceRepositoryProvider).read('statistics', {
+    'days': days,
+  });
+  return Map<String, int>.from(data['stats'] as Map);
+});
+
+/// The signed-in clinician's own figures — never the whole clinic's.
+/// Read again every time the page opens and whenever the records change.
+final panelStatsProvider = FutureProvider.autoDispose<PanelStats>((ref) async {
+  ref.watch(workspaceChangesProvider);
+  final windowDays = ref.watch(panelWindowProvider);
+  final me = ref.watch(currentUserProvider)?.id;
+  if (me == null) throw const AuthFailure('Staff access is required.');
+  // Every dependency is watched before the first await.
+  final appointments = ref.watch(appointmentRepositoryProvider);
+  final sickLeaves = ref.watch(sickLeaveRepositoryProvider);
+  final medications = ref.watch(medicationRepositoryProvider);
+  final reviews = ref.watch(resultReviewRepositoryProvider);
+  final now = DateTime.now();
+  final from = now.subtract(Duration(days: windowDays));
+  final appts = _unwrap(
+    await appointments.forStaffInRange(
+      me,
+      from,
+      now.add(const Duration(days: 90)),
+    ),
+  );
+  var completed = 0, noShow = 0, cancelled = 0, past = 0, upcoming = 0;
+  final seen = <String>{};
+  final waits = <int>[];
+  for (final a in appts) {
+    final due = !a.slotStart.isAfter(now);
+    switch (a.status) {
+      case AppointmentStatus.completed:
+        completed++;
+        past++;
+        seen.add(a.patientId);
+        if (a.calledInAt case final called?) {
+          waits.add(called.difference(a.slotStart).inMinutes.clamp(0, 240));
+        }
+      case AppointmentStatus.noShow:
+        noShow++;
+        past++;
+      case AppointmentStatus.cancelled:
+        if (due) cancelled++;
+      case AppointmentStatus.inProgress:
+        // A live visit — counts as an appointment that happened.
+        past++;
+        seen.add(a.patientId);
+      case AppointmentStatus.booked ||
+          AppointmentStatus.confirmed ||
+          AppointmentStatus.checkedIn:
+        if (!due) upcoming++;
+    }
+  }
+  final sick = (await sickLeaves.issuedBy(
+    me,
+  )).valueOrNull?.where((c) => !c.issuedAt.isBefore(from)).length;
+  final prescribed = (await medications.prescribedBy(
+    me,
+    limit: 1000,
+  )).valueOrNull?.where((m) => !m.startDate.isBefore(from)).length;
+  final waiting = (await reviews.queueFor(me)).valueOrNull?.length;
+  return PanelStats(
+    total: past + cancelled,
+    completed: completed,
+    noShow: noShow,
+    cancelled: cancelled,
+    upcoming: upcoming,
+    windowDays: windowDays,
+    patientsSeen: seen.length,
+    sickLeaves: sick,
+    prescriptions: prescribed,
+    resultsWaiting: waiting,
+    averageWaitMinutes: waits.isEmpty
+        ? null
+        : (waits.reduce((a, b) => a + b) / waits.length).round(),
   );
 });
 

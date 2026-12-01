@@ -98,11 +98,15 @@ void main() {
     );
 
     // The chart's own pages open from here too.
-    await tester.tap(find.byTooltip('Documents'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Documents'));
+    await _settle(tester);
+    await tester.tap(find.text('Open document workspace'));
     await _settle(tester);
     expect(tester.takeException(), isNull);
     expect(find.byType(DocumentWorkspaceScreen), findsOneWidget);
     await tester.pageBack();
+    await _settle(tester);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Overview'));
     await _settle(tester);
     expect(find.text('Recent vitals'), findsOneWidget);
 

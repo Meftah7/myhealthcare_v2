@@ -400,6 +400,16 @@ void main() {
         staffId: staffId,
         status: AppointmentStatus.confirmed,
       );
+      // The booked day arrives: a visit cannot start before it.
+      final today = DateTime.now();
+      await (db.update(
+        db.appointments,
+      )..where((a) => a.id.equals(booked.id))).write(
+        AppointmentsCompanion(
+          slotStart: Value(today),
+          slotEnd: Value(today.add(const Duration(minutes: 20))),
+        ),
+      );
       await appts.markArrived(booked.id, staffId: staffId, at: DateTime.now());
       await appts.completeVisit(id: booked.id, staffId: staffId);
       final afterCompletion = await appts.reschedule(

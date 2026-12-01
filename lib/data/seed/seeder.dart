@@ -75,6 +75,82 @@ class Seeder {
   static final _epoch = DateTime(2026, 8, 31);
   static final _historyStart = DateTime(2024, 8, 31);
 
+  /// Demo bookings dated after [_epoch] were still to come when the data was
+  /// generated. As real time passes them, nobody is there to run them and every
+  /// one reads as a no-show, so they are given ordinary outcomes. Only the
+  /// seeder's own bookings are touched, and none a person has acted on (called
+  /// in, arrived, cancelled or marked absent).
+  Future<void> settlePastDemoBookings({DateTime? now}) async {
+    if (!seedingEnabled) {
+      throw StateError('Demo seeding is disabled in production mode.');
+    }
+    final cutoff = (now ?? DateTime.now()).subtract(const Duration(days: 1));
+    final automatic = {
+      for (final entry in await (_db.select(
+        _db.auditLog,
+      )..where((a) => a.action.equals('appointment.auto_no_show'))).get())
+        entry.entityId,
+    };
+    final overdue =
+        await (_db.select(_db.appointments)..where(
+              (a) =>
+                  a.id.like('appt_patient_%') &
+                  a.slotStart.isBiggerThanValue(_epoch) &
+                  a.slotStart.isSmallerThanValue(cutoff) &
+                  a.checkedInAt.isNull() &
+                  a.calledInAt.isNull() &
+                  a.status.isInValues(const [
+                    AppointmentStatus.booked,
+                    AppointmentStatus.confirmed,
+                    AppointmentStatus.noShow,
+                  ]),
+            ))
+            .get();
+    if (overdue.isEmpty) return;
+    // One batch, so starting the app stays quick.
+    await _db.batch((batch) {
+      for (final row in overdue) {
+        if (row.status == AppointmentStatus.noShow &&
+            !automatic.contains(row.id)) {
+          continue;
+        }
+        // Fixed by the booking's id, so every run reaches the same outcome.
+        final bucket = row.id.codeUnits.fold(
+          0,
+          (sum, unit) => (sum * 31 + unit) % 1000003,
+        );
+        final outcome = switch (bucket % 100) {
+          < 84 => AppointmentStatus.completed,
+          < 94 => AppointmentStatus.noShow,
+          _ => AppointmentStatus.cancelled,
+        };
+        final attended = outcome == AppointmentStatus.completed;
+        final called = row.slotStart.add(Duration(minutes: 5 + bucket % 21));
+        batch.update(
+          _db.appointments,
+          AppointmentsCompanion(
+            status: Value(outcome),
+            calledInAt: Value(attended ? called : null),
+            checkedInAt: Value(attended ? called : null),
+            completedAt: Value(attended ? row.slotEnd : null),
+          ),
+          where: (a) => a.id.equals(row.id),
+        );
+      }
+    });
+  }
+
+  /// Keeps the demo's figures alive: past bookings get outcomes, and the
+  /// nurse, pharmacist and dentist have recent work. Called on every start,
+  /// including the first.
+  Future<void> addDemoActivity({DateTime? now}) async {
+    await settlePastDemoBookings(now: now);
+    await DemoWorkforce(
+      _db,
+      demoEnabled: seedingEnabled,
+    ).recentActivity(now: now);
+  }
+
   /// Runs the seeder unless the DB is already at [seedVersion] (or [force]).
   Future<SeedResult?> run({bool force = false}) async {
     if (!seedingEnabled) {

@@ -9,7 +9,9 @@ import '../../core/utils/ids.dart';
 import '../../core/utils/ticketing.dart';
 import '../../domain/entities/entities.dart';
 import '../../domain/enums.dart';
+import '../../domain/identity/identity.dart' show CareTeamRole;
 import '../../domain/identity/permissions.dart';
+import '../../domain/nurse_request.dart';
 import '../../domain/repositories/appointment_repository.dart';
 import '../../domain/repositories/notification_repository.dart';
 import '../../services/auth/access_policy.dart';
@@ -373,7 +375,68 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
               (t) => t.staffId.equals(staffId) & t.weekday.equals(day.weekday),
             ))
             .get();
+    // Nurses keep duty shifts rather than booking templates.
+    if (templates.isEmpty && await _isNurse(staffId)) {
+      final shifts =
+          await (_db.select(_db.staffShifts)..where(
+                (s) =>
+                    s.staffId.equals(staffId) & s.weekday.equals(day.weekday),
+              ))
+              .get();
+      templates.addAll([
+        for (final s in shifts)
+          ScheduleTemplateRow(
+            id: s.id,
+            staffId: staffId,
+            weekday: s.weekday,
+            startMinutes: s.startMinutes,
+            endMinutes: s.endMinutes,
+            slotMinutes: 20,
+          ),
+      ]);
+    }
     return scheduleGridFor(staffId, day, templates, settings);
+  }
+
+  Future<bool> _isNurse(String staffId) async {
+    final profile = await (_db.select(
+      _db.staffProfiles,
+    )..where((p) => p.userId.equals(staffId))).getSingleOrNull();
+    return StaffRole.parse(profile?.jobTitle) == StaffRole.nurse;
+  }
+
+  /// Puts a nurse visit on the nurse's list, with access to the patient.
+  Future<void> _openNurseIntake(
+    String appointmentId,
+    String patientId,
+    String nurseId,
+    String? by,
+  ) async {
+    final key = 'intake_${appointmentId}_$nurseId', at = DateTime.now();
+    await _db
+        .into(_db.nursingIntakes)
+        .insert(
+          NursingIntakesCompanion.insert(
+            id: key,
+            appointmentId: appointmentId,
+            nurseId: nurseId,
+            assignedAt: at,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await _db
+        .into(_db.careTeamAssignments)
+        .insert(
+          CareTeamAssignmentsCompanion.insert(
+            id: 'care_$key',
+            patientId: patientId,
+            staffId: nurseId,
+            role: CareTeamRole.nurse,
+            assignedAt: at,
+            assignedBy: Value(by),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
   }
 
   /// The pure slot grid for one clinician-day: clinic open days/hours clip
@@ -867,6 +930,14 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
         ),
       );
     }
+    // Only the front desk books a nurse visit; patients choose doctors.
+    final actor = await _access.principal();
+    final nurseVisit = await _isNurse(r.staffId);
+    final deskBooksNurse =
+        nurseVisit &&
+        actor != null &&
+        actor.isStaff &&
+        actor.can(Permission.bookForPatients);
     // The whole thing — the overlap check, the ticket-count read, and the
     // insert — runs as one transaction. SQLite serializes writers, so two
     // concurrent bookings can no longer both pass the check (a stale read
@@ -896,7 +967,7 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
         }
         // Never book reception, pharmacy or nursing staff, even through a
         // hand-made link: their role says they don't see patients.
-        if (await _isNonClinicalRole(r.staffId)) {
+        if (!deskBooksNurse && await _isNonClinicalRole(r.staffId)) {
           throw const ValidationFailure(
             'Appointments can only be booked with a doctor or dentist.',
           );
@@ -979,6 +1050,9 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
                 bookedByAccountId: Value(bookedBy),
               ),
             );
+        if (nurseVisit) {
+          await _openNurseIntake(id, r.patientId, r.staffId, bookedBy);
+        }
         if (r.referralRequestId case final referralId?) {
           await (_db.update(
             _db.referralRequests,
@@ -1184,7 +1258,28 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
                   a.slotStart.isSmallerThanValue(bucketEnd),
             ))
             .get();
-    return '${hourLetterFor(slotStart)}-${existing.length + 1}';
+    // A visit moved out of this hour keeps the numbers from being reused.
+    final used = {
+      for (final row
+          in await (_db.select(_db.appointments)..where(
+                (a) =>
+                    a.slotStart.isBiggerOrEqualValue(
+                      bucketStart.subtract(const Duration(days: 1)),
+                    ) &
+                    a.slotStart.isSmallerThanValue(
+                      bucketEnd.add(const Duration(days: 1)),
+                    ) &
+                    a.ticketTag.isNotNull(),
+              ))
+              .get())
+        row.ticketTag,
+    };
+    final letter = hourLetterFor(slotStart);
+    var number = existing.length + 1;
+    while (used.contains('$letter-$number')) {
+      number++;
+    }
+    return '$letter-$number';
   }
 
   /// `[department letter]-[this doctor's 1-based position among that
@@ -1346,6 +1441,190 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
   }
 
   @override
+  Future<Result<Appointment>> deskEdit({
+    required String id,
+    required String staffId,
+    required DateTime start,
+    required DateTime end,
+    required VisitType visitType,
+    String? reasonText,
+    int? expectedVersion,
+  }) async {
+    try {
+      await _access.require(
+        Permission.bookForPatients,
+        entityType: 'appointment',
+        entityId: id,
+      );
+    } on Failure catch (f) {
+      return Err(f);
+    }
+    return Result.guardAsync(
+      () => _db.transaction(() async {
+        final row = await (_db.select(
+          _db.appointments,
+        )..where((a) => a.id.equals(id))).getSingleOrNull();
+        if (row == null) throw NotFoundFailure('No appointment $id.');
+        _requireVersion(row, expectedVersion);
+        if (!_editableStatuses.contains(row.status)) {
+          throw const ValidationFailure(
+            'This visit has started or is closed. It can no longer be edited.',
+          );
+        }
+        final reason = (reasonText ?? '').trim();
+        if (reason.length > 500) {
+          throw const ValidationFailure(
+            'Keep the reason under 500 characters.',
+          );
+        }
+        final newTime =
+            !start.isAtSameMomentAs(row.slotStart) ||
+            !end.isAtSameMomentAs(row.slotEnd);
+        final newClinician = staffId != row.staffId;
+        final newDay =
+            _clinicDayNumber(start) != _clinicDayNumber(row.slotStart);
+        if (newTime || newClinician) {
+          if (!end.isAfter(start)) {
+            throw const ValidationFailure(
+              'The visit must end after it starts.',
+            );
+          }
+          if (!start.isAfter(DateTime.now())) {
+            throw const ValidationFailure(
+              'That time has already passed. Choose a later slot.',
+            );
+          }
+          if (!await _isNurse(staffId) && await _isNonClinicalRole(staffId)) {
+            throw const ValidationFailure(
+              'Appointments can only be booked with a doctor or dentist.',
+            );
+          }
+          if (!await _isOnScheduleGrid(
+            staffId: staffId,
+            start: start,
+            end: end,
+          )) {
+            throw const ValidationFailure(
+              "That time isn't on this clinician's schedule. Choose a listed slot.",
+            );
+          }
+          if (await _hasAvailabilityException(
+            staffId: staffId,
+            start: start,
+            end: end,
+          )) {
+            throw const ConflictFailure(
+              'That clinician is unavailable at this time.',
+            );
+          }
+          if (await _hasOverlap(
+            staffId: staffId,
+            start: start,
+            end: end,
+            excludingAppointmentId: id,
+          )) {
+            throw const ConflictFailure(
+              'That slot is no longer available. Choose another.',
+            );
+          }
+        }
+        final departmentId = newClinician
+            ? await _departmentOf(staffId)
+            : row.departmentId;
+        final room = !newClinician
+            ? row.roomNumber
+            : departmentId == null
+            ? null
+            : await _assignRoomNumber(departmentId, staffId);
+        await (_db.update(
+          _db.appointments,
+        )..where((a) => a.id.equals(id))).write(
+          AppointmentsCompanion(
+            staffId: Value(staffId),
+            departmentId: Value(departmentId),
+            roomNumber: Value(room),
+            slotStart: Value(start),
+            slotEnd: Value(end),
+            visitType: Value(visitType),
+            reasonText: Value(reason.isEmpty ? null : reason),
+            ticketTag: newTime
+                ? Value(await _issueTicketTag(start))
+                : const Value.absent(),
+            // A patient moved within the same day stays checked in.
+            status:
+                newDay || newTime && row.status != AppointmentStatus.checkedIn
+                ? const Value(AppointmentStatus.booked)
+                : const Value.absent(),
+            checkedInAt: newDay ? const Value(null) : const Value.absent(),
+          ),
+        );
+        if (newClinician) {
+          // The nursing record follows a nurse visit to its new owner.
+          if (await _isNurse(row.staffId)) {
+            await (_db.delete(_db.nursingIntakes)..where(
+                  (n) =>
+                      n.appointmentId.equals(id) &
+                      n.nurseId.equals(row.staffId) &
+                      n.recordedAt.isNull(),
+                ))
+                .go();
+          }
+          if (await _isNurse(staffId)) {
+            await _openNurseIntake(
+              id,
+              row.patientId,
+              staffId,
+              (await _access.principal())?.accountId,
+            );
+          }
+        }
+        if (newTime) {
+          await _rebuildReminders(
+            appointmentId: id,
+            slotStart: start,
+            band: row.riskBand ?? RiskBand.low,
+          );
+        }
+        if (newTime || newClinician) {
+          await _enqueue([
+            NewNotification(
+              recipientId: row.patientId,
+              category: NotificationCategory.appointment,
+              title: 'Your appointment was changed',
+              body:
+                  'The front desk updated your appointment. Open it to see '
+                  'the new details.',
+              createdAt: DateTime.now(),
+            ),
+          ]);
+        }
+        await _access.audit(
+          'desk.appointment.edit',
+          entityType: 'appointment',
+          entityId: id,
+          subjectPatientId: row.patientId,
+          detail: [
+            if (newTime) 'time',
+            if (newClinician) 'clinician',
+            if (visitType != row.visitType) 'type',
+            if (reason != (row.reasonText ?? '')) 'reason',
+          ].join(','),
+        );
+        final updated = await (_db.select(
+          _db.appointments,
+        )..where((a) => a.id.equals(id))).getSingle();
+        return updated.toEntity();
+      }),
+    );
+  }
+
+  static const _editableStatuses = {
+    AppointmentStatus.booked,
+    AppointmentStatus.confirmed,
+    AppointmentStatus.checkedIn,
+  };
+
+  @override
   Future<Result<void>> cancel(
     String id, {
     required String patientId,
@@ -1463,6 +1742,39 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
         AppointmentStatus.noShow => false,
       };
 
+  /// A doctor can't end a visit while the patient is still with a nurse.
+  Future<void> _requireBackFromNurse(String appointmentId) async {
+    final waiting =
+        await (_db.select(_db.nursingIntakes)..where(
+              (n) =>
+                  n.appointmentId.equals(appointmentId) &
+                  n.status.equals('pending') &
+                  n.observationNote.like('%$nurseRequestMarker%'),
+            ))
+            .get();
+    if (waiting.isNotEmpty) {
+      throw const ValidationFailure(
+        'The patient is still with the nurse. Wait until they come back, '
+        'or cancel the request.',
+      );
+    }
+  }
+
+  /// Counts days on the clinic's clock (UTC+3).
+  int _clinicDayNumber(DateTime t) =>
+      t.toUtc().add(const Duration(hours: 3)).millisecondsSinceEpoch ~/
+      Duration.millisecondsPerDay;
+
+  /// A visit cannot start or finish before its own day (clinic time,
+  /// UTC+3).
+  void _requireVisitDay(DateTime slotStart) {
+    if (_clinicDayNumber(slotStart) > _clinicDayNumber(DateTime.now())) {
+      throw const ValidationFailure(
+        'This visit is booked for a later day. It can start on that day.',
+      );
+    }
+  }
+
   void _requireTransition(AppointmentStatus from, AppointmentStatus to) {
     if (!_canTransition(from, to)) {
       throw ValidationFailure(
@@ -1484,6 +1796,13 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
       () => _db.transaction(() async {
         final row = await _ownedByStaff(id, staffId, expectedVersion);
         _requireTransition(row.status, status);
+        if (status == AppointmentStatus.inProgress ||
+            status == AppointmentStatus.completed) {
+          _requireVisitDay(row.slotStart);
+        }
+        if (status == AppointmentStatus.completed) {
+          await _requireBackFromNurse(id);
+        }
         await (_db.update(_db.appointments)..where((a) => a.id.equals(id)))
             .write(AppointmentsCompanion(status: Value(status)));
       }),
@@ -1634,6 +1953,7 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     return Result.guardAsync(
       () => _db.transaction(() async {
         final row = await _ownedByStaff(id, staffId, expectedVersion);
+        _requireVisitDay(row.slotStart);
         var currentStatus = row.status;
         if (currentStatus == AppointmentStatus.booked) {
           _requireTransition(currentStatus, AppointmentStatus.confirmed);
@@ -1674,6 +1994,8 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
       () => _db.transaction(() async {
         final row = await _ownedByStaff(id, staffId, expectedVersion);
         _requireTransition(row.status, AppointmentStatus.completed);
+        _requireVisitDay(row.slotStart);
+        await _requireBackFromNurse(id);
         await (_db.update(
           _db.appointments,
         )..where((a) => a.id.equals(id))).write(

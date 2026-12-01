@@ -58,6 +58,11 @@ async function bookedVisit(f) {
   return booked.body;
 }
 
+/** The booked day arrives: a visit cannot start before it. */
+function onTheDay(f, visit) {
+  f.store.run('UPDATE appointments SET start=?,end=? WHERE id=?', f.clock, f.clock + 1200000, visit.id);
+}
+
 test('directory and slots come from the server', async t => {
   const f = await fixture(t);
   assert.equal((await f.as.patient('/api/departments')).body[0].name, 'Family Medicine');
@@ -75,6 +80,9 @@ test('consultation: draft is versioned, only the booked doctor signs, signing is
   const visit = await bookedVisit(f);
   const enc = `/api/encounters/${visit.id}`;
   assert.equal((await f.as.dentist(enc)).status, 403);
+  const early = await f.as.doctor(`${enc}/start`, { method: 'POST', body: { expectedVersion: visit.version } });
+  assert.equal(early.status, 409);
+  onTheDay(f, visit);
   assert.equal((await f.as.doctor(`${enc}/start`, { method: 'POST', body: { expectedVersion: visit.version } })).body.status, 'inProgress');
   assert.equal(f.store.get('SELECT COUNT(*) n FROM documents').n, 0);
   const draft = await f.as.doctor(`${enc}/draft`, { method: 'POST', body: { note: 'Cough 3 days', meds: [{ name: 'Paracetamol', dose: '500 mg', frequency: 'tds' }], expectedVersion: null } });
@@ -139,6 +147,7 @@ test('cancelling a booking creates no signed encounters or visit reports', async
 test('pharmacy dispenses from stock exactly once', async t => {
   const f = await fixture(t);
   const visit = await bookedVisit(f);
+  onTheDay(f, visit);
   await f.as.doctor(`/api/encounters/${visit.id}/start`, { method: 'POST', body: { expectedVersion: visit.version } });
   await f.as.doctor(`/api/encounters/${visit.id}/finalize`, { method: 'POST', body: { note: 'n', meds: [{ name: 'Amoxicillin' }], outcome: null, idempotencyKey: id() } });
   const order = (await f.as.pharmacist('/api/pharmacy/queue')).body[0];

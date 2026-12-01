@@ -404,25 +404,31 @@ final adminPatientNamesProvider = FutureProvider<Map<String, String>>((
 final adminStaffNamesProvider = FutureProvider<Map<String, String>>((
   ref,
 ) async {
-  final staff = _unwrap(
-    await ref.watch(userRepositoryProvider).byRole(UserRole.staff),
-  );
-  return {for (final s in staff) s.id: clinicianName(s.fullName)};
+  final staff = _unwrap(await ref.watch(userRepositoryProvider).allStaff());
+  return {
+    for (final s in staff) s.id: staffDisplayName(s.fullName, s.jobTitle),
+  };
 });
 
-final systemStatsProvider = FutureProvider<SystemStats>((ref) async {
+/// Directory counts. Deactivated accounts are not counted.
+final systemStatsProvider = FutureProvider.autoDispose<SystemStats>((
+  ref,
+) async {
+  ref.watch(workspaceChangesProvider);
   final users = ref.watch(userRepositoryProvider);
-  final patients = _unwrap(await users.byRole(UserRole.patient));
-  final staff = _unwrap(await users.byRole(UserRole.staff));
-  final admins = _unwrap(await users.byRole(UserRole.admin));
-  final depts = _unwrap(await ref.watch(departmentRepositoryProvider).all());
-  final flags = _unwrap(
-    await ref.watch(riskRepositoryProvider).unacknowledged(),
-  );
+  final departments = ref.watch(departmentRepositoryProvider);
+  final risks = ref.watch(riskRepositoryProvider);
+  Future<int> active(UserRole role) async =>
+      _unwrap(await users.byRole(role)).where((u) => u.isActive).length;
+  final patients = await active(UserRole.patient);
+  final staff = await active(UserRole.staff);
+  final admins = await active(UserRole.admin);
+  final depts = _unwrap(await departments.all());
+  final flags = _unwrap(await risks.unacknowledged());
   return SystemStats(
-    patients: patients.length,
-    staff: staff.length,
-    admins: admins.length,
+    patients: patients,
+    staff: staff,
+    admins: admins,
     departments: depts.length,
     openFlags: flags.length,
   );

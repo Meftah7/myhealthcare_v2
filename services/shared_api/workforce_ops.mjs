@@ -15,7 +15,8 @@ export function workforceOps({store,now,path,method,url,body,actor}) {
     requireThat(clinical.includes(actor.job),403,'Nursing care access required.');
     return store.all(`SELECT ni.id,ni.appointment AS appointment_id,ni.nurse AS nurse_id,ni.status,ni.note AS observation_note,ni.version,ni.assigned_at,ni.recorded_at,
       a.patient AS patient_id,a.start AS slot_start,a.end AS slot_end,a.status AS appointment_status,owner.department AS department_id,
-      u.name AS patient_name,u.national_id,d.name AS department,v.temp_c,v.heart_rate,v.spo2,
+      a.checked_in AS checked_in_at,u.name AS patient_name,u.national_id,d.name AS department,v.temp_c,v.heart_rate,v.spo2,
+      v.systolic,v.diastolic,v.weight_kg,v.glucose,
       EXISTS(SELECT 1 FROM tasks t WHERE t.patient=a.patient AND t.kind='resultReview' AND t.priority='urgent' AND t.status NOT IN ('done','dismissed')) AS urgent
       FROM nursing_intakes ni JOIN appointments a ON a.id=ni.appointment JOIN users u ON u.id=a.patient JOIN users owner ON owner.id=a.staff
       LEFT JOIN departments d ON d.id=owner.department LEFT JOIN vitals v ON v.id=ni.vitals
@@ -164,17 +165,20 @@ export function workforceOps({store,now,path,method,url,body,actor}) {
     });
   }
   if(resource==='intakes'&&method==='POST'){
-    fields(body,['id','version','note','temperature','pulse','oxygen','idempotencyKey']);requireThat(actor.job==='nurse',403,'Nurse access required.');
+    fields(body,['id','version','note','temperature','pulse','oxygen','systolic','diastolic','weightKg','glucose','idempotencyKey']);requireThat(actor.job==='nurse',403,'Nurse access required.');
     const note=body.note??'';requireThat(typeof note==='string'&&note.length<=5000,400,'Use a nursing note of at most 5000 characters.');
-    requireThat(note.trim()||[body.temperature,body.pulse,body.oxygen].some(v=>v!=null),400,'Record an observation or nursing note.');
+    requireThat(note.trim()||[body.temperature,body.pulse,body.oxygen,body.systolic,body.diastolic,body.weightKg,body.glucose].some(v=>v!=null),400,'Record an observation or nursing note.');
+    requireThat((body.systolic==null)===(body.diastolic==null)&&(body.systolic==null||Number.isInteger(body.systolic)&&Number.isInteger(body.diastolic)&&body.diastolic>0&&body.systolic>body.diastolic),400,'Enter both blood pressure numbers, with systolic above diastolic.');
+    for(const name of ['weightKg','glucose'])requireThat(body[name]==null||typeof body[name]==='number'&&Number.isFinite(body[name])&&body[name]>0,400,'Check weight in kg and glucose in mmol/L.');
     requireThat(body.temperature==null||typeof body.temperature==='number'&&Number.isFinite(body.temperature),400,'Check temperature in Celsius.');
     requireThat(body.pulse==null||Number.isInteger(body.pulse)&&body.pulse>0,400,'Check pulse in beats/min.');
     requireThat(body.oxygen==null||Number.isInteger(body.oxygen)&&body.oxygen>=0&&body.oxygen<=100,400,'Oxygen saturation must be 0–100%.');
-    const intake=store.get('SELECT ni.*,a.patient,a.status AS appointment_status FROM nursing_intakes ni JOIN appointments a ON a.id=ni.appointment WHERE ni.id=? AND ni.nurse=?',text(body.id,200),actor.id);
+    const intake=store.get('SELECT ni.*,a.patient,a.status AS appointment_status,a.checked_in FROM nursing_intakes ni JOIN appointments a ON a.id=ni.appointment WHERE ni.id=? AND ni.nurse=?',text(body.id,200),actor.id);
     requireThat(intake,403,'This intake is not assigned to you.');store.patientAccess(actor,intake.patient);requireThat(!['cancelled','noShow'].includes(intake.appointment_status),409,'This visit is no longer active.');
+    requireThat(intake.checked_in!=null||['checkedIn','inProgress','completed'].includes(intake.appointment_status),409,'The patient is not checked in yet. Ask the front desk to check them in.');
     return store.transaction(()=>store.retry(actor.id,body.idempotencyKey,{path,body},()=>{
       const current=store.get('SELECT * FROM nursing_intakes WHERE id=?',intake.id);requireThat(current.version===body.version,409,'Intake changed. Reload before saving; your input is retained.');
-      const vital=id(),at=now();store.run('INSERT INTO vitals(id,patient,appointment,recorded_by,recorded_at,temp_c,heart_rate,spo2) VALUES(?,?,?,?,?,?,?,?)',vital,intake.patient,intake.appointment,actor.id,at,body.temperature??null,body.pulse??null,body.oxygen??null);
+      const vital=id(),at=now();store.run('INSERT INTO vitals(id,patient,appointment,recorded_by,recorded_at,temp_c,heart_rate,spo2,systolic,diastolic,weight_kg,glucose) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',vital,intake.patient,intake.appointment,actor.id,at,body.temperature??null,body.pulse??null,body.oxygen??null,body.systolic??null,body.diastolic??null,body.weightKg??null,body.glucose??null);
       store.run("UPDATE nursing_intakes SET status='completed',note=?,vitals=?,recorded_at=?,recorded_by=?,last_request_key=?,version=version+1 WHERE id=?",note.trim(),vital,at,actor.id,body.idempotencyKey,intake.id);
       store.run('INSERT OR IGNORE INTO encounter_participants(appointment,staff,participated_at,recorded_by) VALUES(?,?,?,?)',intake.appointment,actor.id,at,actor.id);
       store.audit(actor.id,'nursing.intake.saved',intake.id);return {id:intake.id,vitalsId:vital};

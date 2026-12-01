@@ -2,6 +2,7 @@
 /// platform-aware connection (P1-06).
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -209,6 +210,30 @@ class AppDatabase extends _$AppDatabase {
     driftWorker: Uri.parse('drift_worker.js'),
     initializeDatabase: loadDemoSnapshot,
   );
+
+  @override
+  Future<T> transaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+  }) async {
+    final result = await super.transaction(action, requireNew: requireNew);
+    await _saveOnWeb();
+    return result;
+  }
+
+  @override
+  Future<void> batch(FutureOr<void> Function(Batch batch) runInBatch) async {
+    await super.batch(runInBatch);
+    await _saveOnWeb();
+  }
+
+  /// Drift's browser storage (IndexedDB) is written only after a statement
+  /// that runs outside a transaction, and drift 2.34 still counts COMMIT as
+  /// inside. Without one more statement, the last grouped save is lost when
+  /// the page reloads. Inside an outer transaction this does nothing.
+  Future<void> _saveOnWeb() async {
+    if (kIsWeb) await customStatement('SELECT 1');
+  }
 
   @override
   int get schemaVersion => 38;
@@ -553,9 +578,12 @@ class AppDatabase extends _$AppDatabase {
   /// full dataset reset lifts it, and reinstalls it straight after.
   static const paymentNoDeleteTrigger = 'trg_payment_transactions_no_delete';
 
-  /// Triggers that block deleting signed notes and amendments; lifted only by
-  /// the demo seeder's full reset.
+  /// Triggers that block deleting signed notes and other permanent records;
+  /// lifted only by the demo seeder's full reset.
   static const signedNoteDeleteTriggers = [
+    'trg_medication_dispenses_no_delete',
+    'trg_dental_chart_entries_no_delete',
+    'trg_document_copy_confirmations_no_delete',
     'trg_signed_notes_no_delete',
     'trg_signed_note_amendments_no_delete',
     'trg_issued_document_versions_no_delete',

@@ -546,6 +546,11 @@ class RemoteAuthRepository extends SharedUnavailable implements AuthRepository {
     }
   }
 
+  /// The shared server issues no temporary desk passwords.
+  @override
+  Future<Result<bool>> requiresPasswordChange(String userId) async =>
+      const Ok(false);
+
   @override
   Future<Result<void>> reauthenticate(String password) => _guard(() async {
     await client.request(
@@ -823,6 +828,19 @@ class RemoteAppointmentRepository extends SharedUnavailable
       }),
     );
   });
+
+  /// The shared server changes only the time; the desk reschedules there.
+  @override
+  Future<Result<Appointment>> deskEdit({
+    required String id,
+    required String staffId,
+    required DateTime start,
+    required DateTime end,
+    required VisitType visitType,
+    String? reasonText,
+    int? expectedVersion,
+  }) async =>
+      Err(ValidationFailure('Use Reschedule to change this appointment.'));
 
   @override
   Future<Result<void>> cancel(

@@ -55,8 +55,8 @@ test('role scoping: targets are filtered by role and staff role', () => {
   assert.ok(index.allowed('open_records', 'patient', null));
   assert.ok(!index.allowed('admin_users', 'patient', null));
   assert.ok(!index.allowed('open_records', 'admin', null));
-  assert.ok(index.allowed('staff_care_tools', 'staff', 'nurse'));
-  assert.ok(!index.allowed('staff_care_tools', 'staff', 'receptionist'));
+  assert.ok(index.allowed('staff_analytics', 'staff', 'nurse'));
+  assert.ok(!index.allowed('staff_analytics', 'staff', 'receptionist'));
   assert.ok(index.allowed('policy_privacy', 'guest', null));
   assert.ok(!index.allowed('patient_home', 'guest', null));
 });

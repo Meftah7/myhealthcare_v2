@@ -1,5 +1,5 @@
-// First-launch experience: the readiness-driven splash (with a slow-start
-// retry), then the two-page intro shown once per device. Skip / Get Started
+// First-launch experience: the splash intro (which waits for startup and
+// offers a slow-start retry), then the three-page intro shown once per device. Skip / Get started
 // save completion, continue to sign-in and keep a protected deep link's
 // destination; completion survives sign-out.
 
@@ -19,8 +19,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/mfa.dart';
 import '../support/test_database.dart';
 
-const _bookTitle = 'Good care starts with a time that suits you.';
-const _recordsTitle = 'Your health records, in one place.';
+const _bookTitle = 'Book your visit';
+const _recordsTitle = 'Your records in one place';
+const _reportsTitle = 'Reports made clearer';
 
 Future<void> _pumpPastSplash(WidgetTester tester) async {
   await tester.pump(kSplashDuration + const Duration(milliseconds: 100));
@@ -106,7 +107,7 @@ void main() {
     expect(find.text(_bookTitle), findsOneWidget);
     expect(find.byKey(const ValueKey('onboarding-skip')), findsOneWidget);
     expect(find.byKey(const ValueKey('onboarding-next')), findsOneWidget);
-    expect(find.bySemanticsLabel('Page 1 of 2'), findsOneWidget);
+    expect(find.bySemanticsLabel('Page 1 of 3'), findsOneWidget);
     expect(find.bySemanticsLabel('Next'), findsOneWidget);
     semantics.dispose();
   });
@@ -123,7 +124,7 @@ void main() {
     expect(prefs.getBool('ui.hasSeenOnboarding'), isTrue);
   });
 
-  testWidgets('Next moves to page 2, which ends on Get started', (
+  testWidgets('Next walks the three pages, ending on Get started', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -133,15 +134,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(_recordsTitle), findsOneWidget);
-    expect(find.bySemanticsLabel('Page 2 of 2'), findsOneWidget);
-    expect(find.byKey(const ValueKey('onboarding-skip')), findsNothing);
+    expect(find.bySemanticsLabel('Page 2 of 3'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_reportsTitle), findsOneWidget);
+    expect(find.bySemanticsLabel('Page 3 of 3'), findsOneWidget);
+    expect(find.byKey(const ValueKey('onboarding-skip')), findsOneWidget);
+    expect(find.byKey(const ValueKey('onboarding-next')), findsNothing);
     expect(prefs.getBool('ui.hasSeenOnboarding'), isNull);
 
     await tester.tap(find.text('Get started'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text(_recordsTitle), findsNothing);
+    expect(find.text(_reportsTitle), findsNothing);
     expect(find.text('Sign in'), findsWidgets);
     expect(prefs.getBool('ui.hasSeenOnboarding'), isTrue);
     semantics.dispose();
@@ -149,9 +157,32 @@ void main() {
 
   testWidgets('swiping also reaches page 2', (tester) async {
     await _pumpLight(tester);
-    await tester.fling(find.text(_bookTitle), const Offset(-500, 0), 1000);
+    await tester.fling(find.text(_bookTitle), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text(_recordsTitle), findsOneWidget);
+  });
+
+  testWidgets('the splash plays once per launch, not on every sign-in', (
+    tester,
+  ) async {
+    final (c, _) = await _pumpSeeded(
+      tester,
+      prefs: {'ui.hasSeenOnboarding': true},
+    );
+    await _pumpPastSplash(tester);
+    expect(find.text('Welcome'), findsNothing);
+
+    // Signing in rebuilds the app from its root; the splash stays gone.
+    await _signIn(tester, 'patient1@myhealth.demo');
+    expect(c.read(sessionProvider).isAuthenticated, isTrue);
+    expect(c.read(splashRunProvider).done, isTrue);
+    unawaited(c.read(sessionProvider.notifier).logout());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Welcome'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('a returning launch goes straight to sign-in', (tester) async {
@@ -171,7 +202,7 @@ void main() {
           .textDirection,
       TextDirection.rtl,
     );
-    expect(find.bySemanticsLabel('الصفحة 1 من 2'), findsOneWidget);
+    expect(find.bySemanticsLabel('الصفحة 1 من 3'), findsOneWidget);
     expect(tester.takeException(), isNull);
     semantics.dispose();
   });
@@ -286,7 +317,11 @@ void main() {
         child: const MyHealthCareApp(),
       ),
     );
+    // The intro plays first; the indicator appears once it has to wait.
     await tester.pump(const Duration(milliseconds: 100));
+    expect(find.bySemanticsLabel('Loading myhealth'), findsNothing);
+    await tester.pump(kSplashDuration);
+    await tester.pump();
     expect(find.bySemanticsLabel('Loading myhealth'), findsOneWidget);
     expect(find.text('This is taking longer than usual'), findsNothing);
 

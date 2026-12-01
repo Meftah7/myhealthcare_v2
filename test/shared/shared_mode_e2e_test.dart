@@ -98,15 +98,16 @@ void main() {
         (await patient.read(sharedClientProvider).request('/api/clinicians'))
             as List;
     final doctorId = (staffRows.single as Map)['id'] as String;
-    final day = DateTime.now().add(const Duration(days: 2));
+    // Today: a visit cannot start before its own day.
+    final day = DateTime.now();
     final slots = (await appointments.openSlots(doctorId, day)).valueOrNull!;
     expect(slots, isNotEmpty);
     final key = IdempotencyKey.generate();
     final request = BookingRequest(
       patientId: me.id,
       staffId: doctorId,
-      start: slots.first.start,
-      end: slots.first.end,
+      start: slots.last.start,
+      end: slots.last.end,
       visitType: VisitType.followUp,
       idempotencyKey: key,
     );

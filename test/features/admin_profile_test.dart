@@ -105,19 +105,19 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
     for (final row in const [
       'Account',
-      'Audit log',
-      'System analytics',
-      'Historical demand',
-      'AI settings',
+      'Users',
+      'Rooms',
+      'Documents',
+      'System configuration',
       'AI activity',
     ]) {
       expect(find.widgetWithText(ListTile, row), findsOneWidget);
     }
 
-    // A report page opens with a back button and returns here.
-    await tester.tap(find.text('AI settings'));
+    // A page opens with a back button and returns here.
+    await tester.tap(find.text('AI activity'));
     await _settle(tester);
-    expect(find.widgetWithText(AppBar, 'AI settings'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'AI activity'), findsOneWidget);
     expect(find.byType(BackButton), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await _settle(tester);

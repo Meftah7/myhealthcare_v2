@@ -190,6 +190,10 @@ abstract interface class DocumentService {
   /// reference (case-insensitive). Needs the desk permission; audited.
   Future<Result<IssuedDocument>> findForDesk(String reference);
 
+  /// Valid issued versions nobody has confirmed yet, newest first. Needs the
+  /// desk permission; audited.
+  Future<Result<List<IssuedDocument>>> pendingDeskCopies();
+
   Future<Result<DateTime>> confirmIssuedCopy(
     String issuedVersionId, {
     required bool recipientIdentityChecked,

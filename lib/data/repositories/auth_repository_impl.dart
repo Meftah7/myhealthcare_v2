@@ -120,6 +120,59 @@ class AuthRepositoryImpl implements AuthRepository {
   static final _random = Random.secure();
   final List<DateTime> _recoveryStarts = [];
 
+  /// Marks an account whose password was issued at the front desk. Either
+  /// of the account holder's own password actions clears it.
+  static const _temporaryPasswordAction = 'account.temporary_password';
+  static const _ownPasswordActions = [
+    'auth.password_changed',
+    'recovery.completed',
+  ];
+
+  Future<bool> _hasTemporaryPassword(String userId) async {
+    final rows =
+        await (_db.select(_db.auditLog)..where(
+              (a) =>
+                  a.entityId.equals(userId) &
+                  a.action.isIn([
+                    _temporaryPasswordAction,
+                    ..._ownPasswordActions,
+                  ]),
+            ))
+            .get();
+    return rows.isNotEmpty &&
+        rows.every((r) => r.action == _temporaryPasswordAction);
+  }
+
+  @override
+  Future<Result<bool>> requiresPasswordChange(String userId) =>
+      Result.guardAsync(() async {
+        final principal = _context?.principal;
+        if (principal != null && principal.accountId != userId) {
+          throw const AccessDeniedFailure();
+        }
+        return _hasTemporaryPassword(userId);
+      });
+
+  /// Reception records who the patient is and how to reach them — nothing
+  /// clinical.
+  static void _requireDeskDetails(PatientRegistration reg) {
+    final email = reg.email.trim();
+    final phone = reg.phone?.trim() ?? '';
+    if (reg.fullName.trim().isEmpty ||
+        (reg.nationalId?.trim() ?? '').isEmpty ||
+        !email.contains('@') ||
+        RegExp(r'\d').allMatches(phone).length < 8) {
+      throw const ValidationFailure(
+        'Enter the full name, CPR / ID, phone number and email.',
+      );
+    }
+    if (reg.bloodType != null ||
+        reg.allergies.isNotEmpty ||
+        reg.chronicConditions.isNotEmpty) {
+      throw const AccessDeniedFailure();
+    }
+  }
+
   /// The account behind an "email or national ID" identifier.
   Future<UserRow?> _rowForIdentifier(String identifier) {
     final id = identifier.trim();
@@ -345,15 +398,19 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Result<Patient>> registerPatient(PatientRegistration reg) {
     return Result.guardAsync(() async {
       // Signed out: self-registration, which signs the new account in.
-      // Signed in: an administrator creating an account for someone else —
-      // their own session must stay theirs.
+      // Signed in: an administrator or the front desk creating an account for
+      // someone else — their own session must stay theirs.
       final creator = _context?.principal;
+      var atDesk = false;
       if (creator != null) {
         _context!.requireActive();
-        if (!creator.isAdmin || !creator.can(Permission.manageUsers)) {
+        atDesk = creator.isStaff && creator.can(Permission.bookForPatients);
+        if (!atDesk &&
+            (!creator.isAdmin || !creator.can(Permission.manageUsers))) {
           throw const AccessDeniedFailure();
         }
       }
+      if (atDesk) _requireDeskDetails(reg);
       _requireNewPassword(reg.password);
       final email = reg.email.trim().toLowerCase();
       final existing = await (_db.select(
@@ -392,11 +449,25 @@ class AuthRepositoryImpl implements AuthRepository {
                 phone: Value(reg.phone),
                 dob: Value(reg.dob),
                 gender: Value(reg.gender),
-                nationalId: Value(reg.nationalId),
+                nationalId: Value(nationalId),
                 isActive: const Value(true),
                 createdAt: Value(now),
               ),
             );
+        // Written with the account, so one never exists without the other.
+        if (atDesk) {
+          await _db
+              .into(_db.auditLog)
+              .insert(
+                AuditLogCompanion.insert(
+                  id: newId('aud'),
+                  action: _temporaryPasswordAction,
+                  entityType: 'account',
+                  entityId: Value(id),
+                  actorUserId: Value(creator!.accountId),
+                ),
+              );
+        }
         await _db
             .into(_db.patientProfiles)
             .insert(
@@ -459,6 +530,12 @@ class AuthRepositoryImpl implements AuthRepository {
           userId: userId,
         );
         throw const AuthFailure('Current password is incorrect.');
+      }
+      if (newPassword == currentPassword &&
+          await _hasTemporaryPassword(userId)) {
+        throw const ValidationFailure(
+          'Choose a password different from the temporary one.',
+        );
       }
       final pw = _hasher.hashNew(newPassword);
       await _db.transaction(() async {

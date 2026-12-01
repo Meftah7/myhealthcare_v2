@@ -29,9 +29,11 @@ import '../../../l10n/app_localizations.dart';
 import '../../auth/application/session.dart';
 import '../../patient_chart/presentation/chart_write_sheets.dart';
 import '../../staff_dashboard/application/staff_providers.dart';
+import '../../tasks/presentation/task_detail_screen.dart' show workText;
 import '../application/consultation_providers.dart';
 import 'encounter_context.dart';
 import 'encounter_steps.dart';
+import 'nurse_request_section.dart';
 
 class ConsultationScreen extends ConsumerStatefulWidget {
   const ConsultationScreen({required this.appointmentId, super.key});
@@ -261,12 +263,14 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
     final referral = ref.watch(consultationReferralProvider(_id));
     final canSign = ref.watch(canProvider(Permission.signEncounter));
     final canCertify = ref.watch(canProvider(Permission.issueSickLeave));
+    final withNurse = ref.watch(patientWithNurseProvider(_id));
 
     return [
       Align(
         alignment: AlignmentDirectional.centerStart,
         child: EncounterStageBadge(appointmentId: _id),
       ),
+      NurseRequestSection(appointment: a),
       SectionHeader(t.doctorsNotesHeader, overline: true, first: true),
       TextField(
         controller: _note,
@@ -375,13 +379,27 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
         InlineBanner.info(t.signingRequiresDoctor)
       else
         FilledButton(
-          onPressed: (_busy || draft.isEmpty) ? null : _complete,
+          onPressed: (_busy || draft.isEmpty || withNurse) ? null : _complete,
           child: _busy
               ? const SizedBox.square(
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : Text(t.completeConsultationAction),
+        ),
+      if (canSign && withNurse)
+        Padding(
+          padding: const EdgeInsets.only(top: Space.xs),
+          child: Text(
+            workText(
+              context,
+              'The patient is still with the nurse.',
+              'المريض لا يزال لدى الممرض.',
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         ),
       if (canSign && draft.isEmpty)
         Padding(

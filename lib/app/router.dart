@@ -43,10 +43,10 @@ import '../features/admin/presentation/user_management_screen.dart';
 import '../features/ai_chat/presentation/care_navigator_overlay.dart';
 import '../features/ai_chat/presentation/faq_screen.dart';
 import '../features/ai_scribe/presentation/clinical_scribe_screen.dart';
-import '../features/ai_summary/presentation/ai_summary_screen.dart';
 import '../features/appointments/presentation/appointment_detail_screen.dart';
 import '../features/appointments/presentation/appointments_screen.dart';
 import '../features/auth/application/session.dart';
+import '../features/auth/presentation/change_password_screen.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/register_screen.dart';
@@ -147,6 +147,9 @@ abstract final class AppRoutes {
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
 
+  /// Where a temporary password is replaced before anything else opens.
+  static const changePassword = '/change-password';
+
   // Patient
   static const patientHome = '/patient/home';
   static const patientTimeline = '/patient/timeline';
@@ -159,7 +162,6 @@ abstract final class AppRoutes {
   /// Appointment detail — pass the appointment id.
   static String patientAppointmentDetail(String id) =>
       '$patientAppointmentHistory/detail/$id';
-  static const patientSummary = '/patient/summary';
   static const patientSettings = '/patient/settings';
   static const patientProfilePersonal = '/patient/settings/personal';
   static const patientProfileHealth = '/patient/settings/health';
@@ -333,12 +335,12 @@ GoRouter buildAppRouter(Ref ref, Listenable refresh) {
         path: AppRoutes.forgotPassword,
         builder: (_, _) => const ForgotPasswordScreen(),
       ),
+      GoRoute(
+        path: AppRoutes.changePassword,
+        builder: (_, _) => const ChangePasswordScreen(),
+      ),
       // The booking wizard is a focused full-screen flow over the shell — no
       // bottom nav while a multi-step task is in progress (DESIGN.md §6).
-      GoRoute(
-        path: AppRoutes.patientSummary,
-        builder: (_, _) => const _ReturnHome(child: AiSummaryScreen()),
-      ),
       GoRoute(
         path: AppRoutes.patientBook,
         // Resumed after a guest sign-in the wizard is the root of the stack,
@@ -509,13 +511,16 @@ String? _guard(Ref ref, GoRouterState state, _LaunchState launch) {
     return AppRoutes.login;
   }
   launch.sawSignedInUser = true;
+  if (session.mustChangePassword) {
+    return loc == AppRoutes.changePassword ? null : AppRoutes.changePassword;
+  }
 
   // Signed in: keep them out of the splash / auth screens, and out of
   // another role's area. A sign-in started from a gated destination resumes
   // there (allowlisted internal routes only). The same account signing back
   // in after an idle timeout returns to where it was (the session only
   // carries that location for the account that timed out).
-  if (loc == onSplash || onAuthScreen) {
+  if (loc == onSplash || onAuthScreen || loc == AppRoutes.changePassword) {
     // From sign-in, or a launch deep link held on the splash while a saved
     // session was restored.
     final from = state.uri.queryParameters['from'];
@@ -1030,37 +1035,6 @@ StatefulShellRoute _staffShell() {
             builder: (_, _) => const StaffDocumentsHub(),
           ),
           GoRoute(
-            path: '/staff/care-tools',
-            builder: (_, _) => const StaffCareToolsScreen(),
-            routes: [
-              GoRoute(
-                path: 'bmi',
-                builder: (_, _) => const BodyMeasurementsScreen(),
-              ),
-              GoRoute(
-                path: 'ideal-weight',
-                builder: (_, _) => const IdealWeightScreen(),
-              ),
-              GoRoute(
-                path: 'body-fat',
-                builder: (_, _) => const BodyFatScreen(),
-              ),
-              GoRoute(
-                path: 'due-date',
-                builder: (_, _) => const DueDateScreen(),
-              ),
-              GoRoute(
-                path: 'ovulation',
-                builder: (_, _) => const OvulationScreen(),
-              ),
-              for (final analyte in LabAnalyte.values)
-                GoRoute(
-                  path: analyte.name,
-                  builder: (_, _) => LabConverterScreen(analyte: analyte),
-                ),
-            ],
-          ),
-          GoRoute(
             path: AppRoutes.staffTasks,
             builder: (_, _) => const TaskBoardScreen(),
             routes: [
@@ -1303,6 +1277,16 @@ StatefulShellRoute _adminShell() {
             ],
           ),
           GoRoute(
+            path: '/admin/reports',
+            builder: (_, _) => const AdminHubScreen('reports'),
+            routes: [
+              GoRoute(
+                path: 'operations',
+                builder: (_, _) => const AdminOperationsReportScreen(),
+              ),
+            ],
+          ),
+          GoRoute(
             path: '/admin/work',
             builder: (_, state) => AdminUnifiedWorkScreen(
               filter: state.uri.queryParameters['filter'],
@@ -1454,16 +1438,6 @@ StatefulShellRoute _adminShell() {
               GoRoute(
                 path: 'registry',
                 builder: (_, _) => const AdminDocumentRegistryScreen(),
-              ),
-            ],
-          ),
-          GoRoute(
-            path: '/admin/reports',
-            builder: (_, _) => const AdminHubScreen('reports'),
-            routes: [
-              GoRoute(
-                path: 'operations',
-                builder: (_, _) => const AdminOperationsReportScreen(),
               ),
             ],
           ),

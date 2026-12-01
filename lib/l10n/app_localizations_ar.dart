@@ -1797,7 +1797,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get couldNotUpdatePresence => 'تعذّر تحديث حالة تواجدك.';
 
   @override
-  String get panelAnalyticsTitle => 'تحليلات اللوحة';
+  String get panelAnalyticsTitle => 'إحصائياتي';
 
   @override
   String get couldNotComputeAnalytics => 'تعذّر حساب التحليلات.';
@@ -1822,7 +1822,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String noShowRateCaption(int kept, int total) {
-    return '$kept من أصل $total مواعيد تم الالتزام بها';
+    return '$kept من أصل $total زيارة لم يحضرها المريض';
   }
 
   @override
@@ -2235,7 +2235,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'الأطباء والتخصصات وحالة التواجد المباشرة';
 
   @override
-  String get panelAnalyticsSubtitle => 'معدل عدم الحضور، الإلغاءات، الاستخدام';
+  String get panelAnalyticsSubtitle =>
+      'المرضى والإجازات المرضية والوصفات والحضور';
 
   @override
   String get preferencesSubtitle => 'المظهر، حجم الخط، اللغة، التنبيهات';
@@ -5293,17 +5294,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paYesPlease => 'نعم، من فضلك';
 
   @override
-  String get paOnboardBookTitle => 'احجز موعدك في الوقت الذي يناسبك';
+  String get paOnboardBookTitle => 'احجز زيارتك';
 
   @override
-  String get paOnboardBookBody => 'اختر طبيبك واحجز موعدًا يناسب يومك.';
+  String get paOnboardBookBody =>
+      'اختر عيادة أو طبيبًا وحدد الوقت الذي يناسبك.';
 
   @override
-  String get paOnboardRecordsTitle => 'سجلاتك الصحية في مكان واحد';
+  String get paOnboardRecordsTitle => 'سجلاتك في مكان واحد';
 
   @override
-  String get paOnboardRecordsBody =>
-      'اطّلع على تقاريرك ووصفاتك الطبية وسجل زياراتك. استخدم المساعد للحصول على ملخص قصير لمستند.';
+  String get paOnboardRecordsBody => 'اطّلع على مواعيدك ونتائجك ومستنداتك.';
+
+  @override
+  String get paOnboardReportsTitle => 'تقارير أوضح';
+
+  @override
+  String get paOnboardReportsBody =>
+      'أرفق تقريرًا واحصل على ملخص قصير. ليس نصيحة طبية.';
 
   @override
   String get paChatLiveStatus => 'ذكاء اصطناعي مباشر';
@@ -5724,6 +5732,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get htDepartmentUnavailable =>
       'تعذر تحميل عوامل تصفية الأقسام. لا يزال البحث بالاسم والتخصص متاحاً.';
+
+  @override
+  String get splashWelcome => 'أهلًا بك';
 
   @override
   String get splashLoadingLabel => 'جارٍ تحميل myhealth';

@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/di.dart';
 import '../features/ai_chat/application/care_navigator.dart';
 import '../features/auth/application/session.dart';
+import '../features/auth/presentation/splash_overlay.dart';
 import 'router.dart';
 import 'settings/ui_prefs.dart';
 
@@ -77,6 +78,7 @@ Set<ProviderOrFamily> get deviceScopedProviders => {
   soundsEnabledProvider,
   highContrastProvider,
   hasSeenOnboardingProvider,
+  splashRunProvider,
   clinicScheduleProvider,
   settingsSaveFailureProvider,
   adminStatusProvider,

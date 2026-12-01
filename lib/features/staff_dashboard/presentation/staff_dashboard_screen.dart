@@ -136,7 +136,7 @@ class StaffDashboardScreen extends ConsumerWidget {
         // 5. Clinical actions and role tools.
         SectionHeading(t.quickActionsHeader),
         const StaffQuickActions(),
-        StaffToolsCard(staffTools(context, role)),
+        StaffToolsCard(staffTools(context)),
       ],
     );
   }

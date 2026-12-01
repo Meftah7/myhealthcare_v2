@@ -103,6 +103,7 @@ class AiSettingsScreen extends ConsumerWidget {
                       );
                       if (!ok || !context.mounted) return;
                       final r = await ref.read(seederProvider).reset();
+                      await ref.read(seederProvider).addDemoActivity();
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(

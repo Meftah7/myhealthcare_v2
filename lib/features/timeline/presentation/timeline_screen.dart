@@ -295,6 +295,17 @@ class _FiltersState extends ConsumerState<_Filters> {
             icon: const Icon(Icons.description_outlined),
             label: ReadableLabel(t.paDocuments),
           ),
+          // Vitals always shows the signed-in patient's own data, so it is
+          // not offered while a linked family member's records are shown.
+          if (ref.watch(selectedRecordsPatientProvider) == null) ...[
+            const SizedBox(height: Space.xs),
+            OutlinedButton.icon(
+              key: const ValueKey('records-vitals'),
+              onPressed: () => context.push(AppRoutes.patientVitals),
+              icon: const Icon(Icons.monitor_heart_outlined),
+              label: ReadableLabel(t.paVitalsTrends),
+            ),
+          ],
           const SizedBox(height: Space.sm),
           Row(
             children: [

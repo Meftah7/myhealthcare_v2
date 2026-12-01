@@ -317,6 +317,20 @@ abstract interface class AppointmentRepository {
     int? expectedVersion,
   });
 
+  /// Front desk: changes any detail of a visit that has not started — the
+  /// clinician (and so the department), the time, the visit type and the
+  /// reason. A new time or clinician must be an open slot and the patient is
+  /// told; a move to another day clears an earlier check-in.
+  Future<Result<Appointment>> deskEdit({
+    required String id,
+    required String staffId,
+    required DateTime start,
+    required DateTime end,
+    required VisitType visitType,
+    String? reasonText,
+    int? expectedVersion,
+  });
+
   /// [patientId] must match the appointment's own patient (see [reschedule]).
   /// Clears its unsent reminders. Cancelling an already-cancelled or
   /// completed appointment fails cleanly rather than silently no-op'ing.

@@ -1,7 +1,6 @@
-/// Admin profile — a hub of tappable rows. Each section (account, audit log,
-/// analytics, forecast, AI settings, AI activity, preferences) is its own page,
-/// reached from here and returned from with a back button. Mirrors the patient
-/// and staff Profile screens.
+/// Admin profile — a hub of tappable rows. Each section (account, preferences,
+/// clinic management) is its own page, reached from here and returned from with
+/// a back button. Mirrors the patient and staff Profile screens.
 library;
 
 import 'dart:async';
@@ -24,13 +23,13 @@ import 'admin_workspace_shared.dart';
 class AdminProfileScreen extends ConsumerWidget {
   const AdminProfileScreen({super.key});
 
+  /// Only pages with no other way in. Work and Reports open from Home; the
+  /// rest sit inside Clinic services, Documents or System configuration.
   List<(IconData, String, String)> _sections(
     BuildContext context,
     AppLocalizations t,
   ) => [
-    (Icons.work_outline, adminText(context, 'Work', 'العمل'), '/admin/work'),
     (Icons.manage_accounts_outlined, t.navUsers, AppRoutes.adminUsers),
-    (Icons.apartment_outlined, t.navDepartments, AppRoutes.adminDepartments),
     (
       Icons.meeting_room_outlined,
       adminText(context, 'Rooms', 'الغرف'),
@@ -51,45 +50,14 @@ class AdminProfileScreen extends ConsumerWidget {
       '/admin/documents',
     ),
     (
-      Icons.insights_outlined,
-      adminText(context, 'Reports', 'التقارير'),
-      '/admin/reports',
-    ),
-    (
       Icons.settings_outlined,
       adminText(context, 'System configuration', 'إعدادات النظام'),
       '/admin/settings',
-    ),
-    (Icons.fact_check_outlined, t.auditLogTitle, AppRoutes.adminProfileAudit),
-    (
-      Icons.description_outlined,
-      t.documentPoliciesTitle,
-      AppRoutes.adminDocumentPolicies,
-    ),
-    (
-      Icons.insights_outlined,
-      t.systemAnalyticsTitle,
-      AppRoutes.adminProfileAnalytics,
-    ),
-    (
-      Icons.query_stats_outlined,
-      t.capacityForecastTitle,
-      AppRoutes.adminProfileForecast,
-    ),
-    (
-      Icons.auto_awesome_outlined,
-      t.aiSettingsTitle,
-      AppRoutes.adminProfileAiSettings,
     ),
     (
       Icons.history_toggle_off_outlined,
       t.aiActivityTitle,
       AppRoutes.adminProfileAiLog,
-    ),
-    (
-      Icons.schedule_outlined,
-      t.clinicHoursTitle,
-      AppRoutes.adminProfileClinicHours,
     ),
   ];
 

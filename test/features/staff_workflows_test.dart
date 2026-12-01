@@ -399,18 +399,18 @@ void main() {
       // Names, never record keys, in the schedule.
       expect(find.textContaining(patient.id), findsNothing);
 
-      // Details → Reschedule shows names too.
+      // Details → Edit appointment shows names too.
       final row = find.ancestor(
         of: find.text(patient.user.fullName).first,
         matching: find.byType(InkWell),
       );
       await tester.tap(row.first);
       await _settle(tester);
-      expect(find.text('Reschedule'), findsOneWidget);
+      expect(find.text('Edit appointment'), findsOneWidget);
       expect(find.text(patient.user.nationalId!), findsOneWidget);
-      await tester.tap(find.text('Reschedule'));
+      await tester.tap(find.text('Edit appointment'));
       await _settle(tester, 24);
-      expect(find.text('Reschedule clinic appointment'), findsOneWidget);
+      expect(find.text('Keep current time'), findsOneWidget);
       expect(find.textContaining(patient.user.fullName), findsWidgets);
       expect(find.textContaining(patient.id), findsNothing);
       await _teardown(tester);

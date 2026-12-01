@@ -76,13 +76,6 @@ class PatientChartScreen extends ConsumerWidget {
             onPressed: () => context.push('$base/dental'),
           ),
         IconButton(
-          tooltip: Localizations.localeOf(context).languageCode == 'ar'
-              ? 'الوثائق'
-              : 'Documents',
-          icon: const Icon(Icons.description_outlined),
-          onPressed: () => context.push('$base/documents'),
-        ),
-        IconButton(
           tooltip: t.aiSummaryTooltip,
           icon: const Icon(Icons.summarize_outlined),
           onPressed: () => context.push('$base/summary'),

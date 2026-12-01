@@ -401,10 +401,13 @@ void main() {
 
   test('reference shortcuts, scope and source exclusion are explicit', () {
     expect(PatientCatalog.quickTools.map((i) => i.id), [
-      'emergency',
       'find-doctor',
-      'calculators',
-      'converters',
+      'book-appointment',
+      'documents',
+    ]);
+    expect(PatientCatalog.services[ServiceGroup.tools]!.map((i) => i.id), [
+      'vitals',
+      'nutrition',
     ]);
     expect(PatientCatalog.selectHospital.isAvailable, isFalse);
     expect(PatientCatalog.selectHospital.isFutureWork, isTrue);
@@ -497,7 +500,7 @@ void main() {
                         )
                         .first;
                     await tester.scrollUntilVisible(
-                      find.byKey(const ValueKey('tool-emergency')),
+                      find.byKey(const ValueKey('tool-find-doctor')),
                       300,
                       scrollable: scrollable,
                     );

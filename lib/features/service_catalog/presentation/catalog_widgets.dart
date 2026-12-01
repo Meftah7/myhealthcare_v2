@@ -156,7 +156,6 @@ class QuickAccessSection extends StatelessWidget {
     String groupTitle(QuickAccessGroup g) => switch (g) {
       QuickAccessGroup.records => t.paGroupRecords,
       QuickAccessGroup.care => t.paGroupCare,
-      QuickAccessGroup.wellbeing => t.paGroupWellbeing,
     };
     return Column(
       key: const ValueKey('quick-access'),

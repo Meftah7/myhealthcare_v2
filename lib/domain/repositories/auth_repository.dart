@@ -78,8 +78,16 @@ abstract interface class AuthRepository {
   /// End the authenticated principal. Always succeeds.
   Future<void> signOut({String reason = 'signed_out'});
 
-  /// Create a patient account + profile, signed in.
+  /// Create a patient account + profile. Signed out, this is
+  /// self-registration and signs the new account in. An administrator, or
+  /// front desk staff who book for patients, may create one for someone else
+  /// and stay signed in as themselves. A desk-created account needs a name,
+  /// CPR / ID, phone and email, and its password is temporary.
   Future<Result<Patient>> registerPatient(PatientRegistration registration);
+
+  /// Whether [userId] still signs in with a temporary password and must choose
+  /// their own before using the app.
+  Future<Result<bool>> requiresPasswordChange(String userId);
 
   /// Whether an account already uses [email] (case-insensitive), so
   /// self-registration can say so on the step where it is typed instead of

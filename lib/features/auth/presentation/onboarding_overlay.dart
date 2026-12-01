@@ -1,17 +1,17 @@
 /// The intro carousel — shown once per device (stored independently of the
 /// session) to a signed-out visitor, as soon as the app is ready (storage open,
-/// session restored). Two pages: booking an appointment, then health records
-/// with the AI report explanation. Skip / Get started save completion and
-/// reveal the sign-in screen already routed underneath, so a protected deep
-/// link's `?from=` destination survives.
+/// session restored). Three swipeable pages: booking, records, and report
+/// summaries. Skip / Get started save completion and reveal the sign-in screen
+/// already routed underneath, so a protected deep link's `?from=` destination
+/// survives.
 ///
-/// Designed phone-first (320 × 568): one centred column — header, artwork,
-/// text, page indicator and buttons — capped at [_maxContentWidth] on larger
-/// screens. Both pages share one artwork height, so the heading and the
-/// buttons stay put when paging. The height is what is left after the longer
-/// page's text at the reader's text size: a short screen shrinks the artwork
-/// first, and only when it would get too small (large accessibility text)
-/// does the page scroll, with the buttons always on screen below it.
+/// Designed phone-first (320 × 568): header, a clay hero card with the
+/// artwork, centred text, page dots and buttons, capped at [_maxContentWidth]
+/// on larger screens. All pages share one card height — the space left after
+/// the longest page's text at the reader's text size — so the heading and the
+/// buttons stay put when paging. A short screen shrinks the card first, and
+/// only when it would get too small (large accessibility text) does the page
+/// scroll, with the buttons always on screen below it.
 library;
 
 import 'dart:async';
@@ -44,17 +44,28 @@ class _OnboardingPage {
 /// The column's width cap on tablets and desktops.
 const double _maxContentWidth = 480;
 
-/// Side padding of the text and buttons.
-const double _gutter = 20;
+/// Side padding of the card and text.
+const double _gutter = Space.xl;
 
-/// Artwork height limits: it never grows past [_maxArt]; below [_minArt]
-/// the page scrolls instead of shrinking it further.
-const double _maxArt = 300;
-const double _minArt = 120;
+/// Below this height the card stops shrinking and the page scrolls instead.
+const double _minCard = 120;
 
-/// Space above the artwork and between it and the heading.
-const double _artTop = Space.xs;
-const double _artGap = Space.md;
+/// The artwork's corners, concentric with the card's.
+const BorderRadius _artRadius = BorderRadius.all(Radius.circular(20));
+
+/// How the artwork fills the card. The placeholder drawings are landscape and
+/// transparent, so they are shown whole; use [BoxFit.cover] once portrait
+/// (1080 × 1520) illustrations replace them.
+const BoxFit _artFit = BoxFit.contain;
+
+/// Scales the colour channels to 85% in dark mode, leaving saturation and
+/// transparency alone.
+const ColorFilter _dimArt = ColorFilter.matrix(<double>[
+  0.85, 0, 0, 0, 0, //
+  0, 0.85, 0, 0, 0, //
+  0, 0, 0.85, 0, 0, //
+  0, 0, 0, 1, 0, //
+]);
 
 TextStyle _headingStyle(BuildContext context) =>
     Theme.of(context).textTheme.headlineSmall!.copyWith(
@@ -110,17 +121,22 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
     if (!ready || hasSeen || signedIn) return const SizedBox.shrink();
 
     final t = AppLocalizations.of(context)!;
+    // One entry per page; swap an illustration by changing its path.
     final pages = [
       _OnboardingPage(
-        art: 'assets/images/doctor-appointment-legs-uncrossed',
+        art: 'assets/images/book-appointment-illustration.png',
         title: t.paOnboardBookTitle,
         body: t.paOnboardBookBody,
       ),
       _OnboardingPage(
-        // The MyHealth AI character holding a report.
-        art: 'assets/images/explain-report-illustration.png',
+        art: 'assets/images/doctor-appointment-legs-uncrossed',
         title: t.paOnboardRecordsTitle,
         body: t.paOnboardRecordsBody,
+      ),
+      _OnboardingPage(
+        art: 'assets/images/explain-report-illustration.png',
+        title: t.paOnboardReportsTitle,
+        body: t.paOnboardReportsBody,
       ),
     ];
 
@@ -136,7 +152,7 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
               children: [
                 const Padding(
                   padding: EdgeInsetsDirectional.fromSTEB(
-                    _gutter,
+                    Space.md,
                     Space.xxs,
                     Space.xxs,
                     0,
@@ -155,13 +171,13 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, box) {
-                      final art = _artHeight(context, box, pages);
+                      final card = _cardHeight(context, box, pages);
                       return PageView(
                         controller: _controller,
                         onPageChanged: (i) => setState(() => _page = i),
                         children: [
                           for (final page in pages)
-                            _OnboardingPageView(page: page, artHeight: art),
+                            _OnboardingPageView(page: page, cardHeight: card),
                         ],
                       );
                     },
@@ -172,7 +188,6 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
                   count: pages.length,
                   onSkip: _finish,
                   onNext: () => _go(_page + 1),
-                  onBack: () => _go(_page - 1),
                   onDone: _finish,
                 ),
               ],
@@ -183,10 +198,9 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
     );
   }
 
-  /// One artwork height for both pages: the space left once the longer
-  /// page's text is laid out at the reader's text size, within
-  /// [_minArt]–[_maxArt].
-  static double _artHeight(
+  /// One card height for every page: the space left once the longest page's
+  /// text is laid out at the reader's text size, and never below [_minCard].
+  static double _cardHeight(
     BuildContext context,
     BoxConstraints box,
     List<_OnboardingPage> pages,
@@ -211,13 +225,13 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
     for (final p in pages) {
       text = math.max(
         text,
-        measure(p.title, heading) + Space.xs + measure(p.body, body),
+        measure(p.title, heading) + Space.sm + measure(p.body, body),
       );
     }
     // A few pixels of slack: laid-out text can round a little taller than
     // its measurement.
-    final room = box.maxHeight - _artTop - _artGap - text - Space.sm - 8;
-    return room.clamp(_minArt, _maxArt);
+    final room = box.maxHeight - Space.xs - _gutter - text - Space.md - 8;
+    return math.max(room, _minCard);
   }
 }
 
@@ -321,57 +335,79 @@ class _IconCircle extends StatelessWidget {
   }
 }
 
-/// One page: the artwork centred in its area, then the heading and body
-/// aligned to the reading start. Scrolls only when the text alone needs more
-/// room than the screen has (large accessibility text).
+/// One page: the hero card, then the centred heading and body. Scrolls only
+/// when the text alone needs more room than the screen has (large
+/// accessibility text).
 class _OnboardingPageView extends StatelessWidget {
-  const _OnboardingPageView({required this.page, required this.artHeight});
+  const _OnboardingPageView({required this.page, required this.cardHeight});
 
   final _OnboardingPage page;
-  final double artHeight;
+  final double cardHeight;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    // The whole picture, in its original orientation in both languages
+    // (images are never mirrored unless asked).
+    Widget art = Image.asset(
+      page.art,
+      key: ValueKey('onboarding-art-${page.art}'),
+      fit: _artFit,
+      width: double.infinity,
+      height: double.infinity,
+    );
+    if (dark) art = ColorFiltered(colorFilter: _dimArt, child: art);
+
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: _gutter),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: _artTop),
-          SizedBox(
-            height: artHeight,
+          const SizedBox(height: Space.xs),
+          Container(
+            key: ValueKey('onboarding-card-${page.art}'),
+            height: cardHeight,
+            padding: const EdgeInsets.all(Space.xs),
+            decoration: BoxDecoration(
+              color: dark
+                  ? scheme.surfaceContainerHigh
+                  : PatientPalette.of(context).softAccent,
+              borderRadius: Radii.cardLarge,
+              border: Border.all(color: scheme.outlineVariant),
+              boxShadow: Shadows.clay(scheme, raised: true),
+            ),
             child: ExcludeSemantics(
-              // The whole picture, in its original orientation in both
-              // languages (images are never mirrored unless asked).
-              child: Image.asset(
-                page.art,
-                key: ValueKey('onboarding-art-${page.art}'),
-                fit: BoxFit.contain,
-              ),
+              child: ClipRRect(borderRadius: _artRadius, child: art),
             ),
           ),
-          const SizedBox(height: _artGap),
-          Text(page.title, style: _headingStyle(context)),
-          const SizedBox(height: Space.xs),
-          Text(page.body, style: _bodyStyle(context)),
+          const SizedBox(height: _gutter),
+          Text(
+            page.title,
+            textAlign: TextAlign.center,
+            style: _headingStyle(context),
+          ),
           const SizedBox(height: Space.sm),
+          Text(
+            page.body,
+            textAlign: TextAlign.center,
+            style: _bodyStyle(context),
+          ),
+          const SizedBox(height: Space.md),
         ],
       ),
     );
   }
 }
 
-/// The page indicator and the buttons, always on screen below the page:
-/// "Skip" and "Next" on the first page, "Back" and "Get started" on the
-/// last. The row follows the reading direction, so in Arabic it — and its
-/// arrows — mirror.
+/// The page dots and the buttons, always on screen below the page: "Skip" at
+/// the reading start, "Next" — "Get started" on the last page — at the end.
 class _OnboardingNav extends StatelessWidget {
   const _OnboardingNav({
     required this.page,
     required this.count,
     required this.onSkip,
     required this.onNext,
-    required this.onBack,
     required this.onDone,
   });
 
@@ -379,7 +415,6 @@ class _OnboardingNav extends StatelessWidget {
   final int count;
   final VoidCallback onSkip;
   final VoidCallback onNext;
-  final VoidCallback onBack;
   final VoidCallback onDone;
 
   @override
@@ -388,16 +423,10 @@ class _OnboardingNav extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final palette = PatientPalette.of(context);
     final last = page == count - 1;
-    const height = Size(0, 48);
-    final secondary = FilledButton.styleFrom(
-      backgroundColor: palette.softAccent,
-      foregroundColor: palette.onSoftAccent,
-      minimumSize: height,
-    );
-    final primary = FilledButton.styleFrom(minimumSize: height);
+    const target = Size(48, 48);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(_gutter, Space.xs, _gutter, Space.md),
+      padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -406,15 +435,14 @@ class _OnboardingNav extends StatelessWidget {
             label: t.onboardingProgress(page + 1, count),
             excludeSemantics: true,
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 0; i < count; i++)
                   AnimatedContainer(
                     duration: Motion.fast,
-                    margin: const EdgeInsetsDirectional.only(
-                      end: Space.xxs + 2,
-                    ),
-                    width: i == page ? 28 : 8,
-                    height: 8,
+                    margin: const EdgeInsets.symmetric(horizontal: Space.xxs),
+                    width: i == page ? 20 : 6,
+                    height: 6,
                     decoration: BoxDecoration(
                       color: i == page ? palette.action : scheme.outlineVariant,
                       borderRadius: Radii.pill,
@@ -423,7 +451,7 @@ class _OnboardingNav extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.lg),
           // Side by side when they fit; stacked (still in reading order) when
           // large text makes them too wide for the row.
           OverflowBar(
@@ -432,39 +460,38 @@ class _OnboardingNav extends StatelessWidget {
             overflowSpacing: Space.xs,
             overflowAlignment: OverflowBarAlignment.end,
             children: [
-              if (!last)
-                FilledButton(
-                  key: const ValueKey('onboarding-skip'),
-                  onPressed: onSkip,
-                  style: secondary,
-                  child: Text(t.onboardingSkip),
-                )
-              else
-                FilledButton.icon(
-                  key: const ValueKey('onboarding-back'),
-                  onPressed: onBack,
-                  style: secondary,
-                  // arrow_back mirrors itself in RTL.
-                  icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                  label: Text(t.backButton),
+              // Outlined, so it reads as a button while Next stays primary.
+              OutlinedButton(
+                key: const ValueKey('onboarding-skip'),
+                onPressed: onSkip,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: target,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.lg,
+                    vertical: Space.sm,
+                  ),
+                  foregroundColor: palette.action,
+                  backgroundColor: scheme.surfaceContainerLowest,
+                  side: BorderSide(color: palette.action, width: 1.5),
+                  shape: const StadiumBorder(),
                 ),
-              if (!last)
-                FilledButton.icon(
-                  key: const ValueKey('onboarding-next'),
-                  onPressed: onNext,
-                  style: primary,
-                  iconAlignment: IconAlignment.end,
-                  // arrow_forward mirrors itself in RTL.
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 20),
-                  label: Text(t.nextLabel),
-                )
-              else
-                FilledButton(
-                  key: const ValueKey('onboarding-get-started'),
-                  onPressed: onDone,
-                  style: primary,
-                  child: Text(t.onboardingGetStarted),
+                child: Text(t.onboardingSkip),
+              ),
+              FilledButton(
+                key: ValueKey(
+                  last ? 'onboarding-get-started' : 'onboarding-next',
                 ),
+                onPressed: last ? onDone : onNext,
+                style: FilledButton.styleFrom(
+                  minimumSize: target,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.lg,
+                    vertical: Space.sm,
+                  ),
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(last ? t.onboardingGetStarted : t.nextLabel),
+              ),
             ],
           ),
         ],

@@ -30,6 +30,28 @@ abstract interface class TaskRepository {
     DateTime? reviewAt,
   });
 
+  /// Adds the staff member's own to-do, or edits it when [id] is given.
+  /// The note is kept in the task's history.
+  Future<Result<void>> saveOwn({
+    required String staffId,
+    required String title,
+    required WorkPriority priority,
+    String? id,
+    DateTime? dueAt,
+    String note = '',
+    int? expectedVersion,
+  });
+
+  /// Takes the staff member's own to-do off their lists. History is kept.
+  Future<Result<void>> removeOwn({
+    required String id,
+    required String staffId,
+    int? expectedVersion,
+  });
+
+  /// The latest note on an own to-do; empty when there is none.
+  Future<Result<String>> ownNote({required String id, required String staffId});
+
   /// Writes AI priority + rationale onto an existing task (P5-10).
   Future<Result<void>> applyAiPriority({
     required String id,

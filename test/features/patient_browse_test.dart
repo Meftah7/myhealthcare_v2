@@ -81,9 +81,31 @@ void main() {
     expect(find.text('Chat with your doctors'), findsNothing);
     expect(find.text('Chat with doctor'), findsNothing);
 
-    // Go back to Home, then to Vitals via the Quick Actions tile — Vitals
-    // is a full-screen push now, not a bottom tab (patient dashboard rebuild).
-    await openQuickAccess(tester, 'vitals');
+    // Vitals and the patient's own health summary open from Records.
+    final recordsVitals = find.byKey(const ValueKey('records-vitals'));
+    position.jumpTo(0);
+    await _settle(tester);
+    await tester.ensureVisible(recordsVitals);
+    await _settle(tester);
+    await tester.tap(recordsVitals);
+    await _settle(tester);
+    expect(find.widgetWithText(AppBar, 'Vitals'), findsOneWidget);
+    await tester.pageBack();
+    await _settle(tester);
+    expect(find.widgetWithText(AppBar, 'Records'), findsOneWidget);
+
+    // The Health summary page is gone: MyHealth AI summarizes reports.
+    expect(find.byKey(const ValueKey('records-health-summary')), findsNothing);
+
+    // Vitals opens from Services → Health Tools — a full-screen push, not a
+    // bottom tab (patient dashboard rebuild).
+    await tester.tap(find.text('Services').first);
+    await _settle(tester);
+    final vitals = find.byKey(const ValueKey('catalog-vitals'));
+    await tester.ensureVisible(vitals);
+    await _settle(tester);
+    await tester.tap(vitals);
+    await _settle(tester);
     expect(find.widgetWithText(AppBar, 'Vitals'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());

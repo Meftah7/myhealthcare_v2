@@ -54,6 +54,15 @@ final departmentStaffProvider = FutureProvider.family<List<Staff>, String>((
   return staff.where((s) => s.takesAppointments).toList();
 });
 
+/// The front desk's extra "clinic" choice for booking a nurse visit.
+const nursingChoice = '_nursing';
+
+/// Active nurses, for the front desk only.
+final deskNursesProvider = FutureProvider<List<Staff>>((ref) async {
+  final staff = _unwrap(await ref.watch(userRepositoryProvider).allStaff());
+  return staff.where((s) => s.isNurse && s.user.isActive).toList();
+});
+
 /// A candidate slot with its predicted no-show risk and a plain-language reason.
 class RankedSlot {
   const RankedSlot({

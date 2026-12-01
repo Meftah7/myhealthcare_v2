@@ -4,7 +4,7 @@
 ///   patient and Find an appointment, today's figures, arrivals and the
 ///   documents awaiting an administrative copy check.
 /// * Schedule ([DeskSchedule]) — any day's clinic appointments: find one,
-///   view it, check in, reschedule, cancel, assign nursing intake, and book.
+///   view it, check in, edit, cancel, assign nursing intake, and book.
 /// * Patients ([ReceptionPatientLookup]) — patient lookup for booking,
 ///   check-in and permitted document work.
 ///
@@ -20,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../../../app/shared_mode.dart';
 import '../../../app/theme/theme.dart';
 import '../../../core/di.dart';
 import '../../../core/presentation/app_scaffold.dart';
@@ -29,6 +30,8 @@ import '../../../core/ui/patient/patient_components.dart';
 import '../../../core/utils/format.dart';
 import '../../../domain/entities/entities.dart';
 import '../../../domain/enums.dart';
+import '../../../domain/identity/permissions.dart';
+import '../../auth/application/session.dart';
 import '../../tasks/presentation/task_detail_screen.dart' show workText;
 import '../../workforce/role_navigation.dart'
     show
@@ -38,11 +41,17 @@ import '../../workforce/role_navigation.dart'
         deskDayAppointmentsProvider;
 import '../../workforce/workforce_repository.dart';
 import '../../workspace/workspace_repository.dart';
-import '../../workspace/workspace_widgets.dart' show wallTime, workspaceStat;
-import 'role_workspaces.dart'
-    show ConfirmCopySheet, DeskBookingSheet, staffFailureText;
+import '../../workspace/workspace_widgets.dart'
+    show rows, wallTime, workspaceStat;
+import 'desk_edit_appointment.dart';
+import 'desk_new_patient.dart';
+import 'desk_pending_copies.dart';
+import 'role_workspaces.dart' show DeskBookingSheet, staffFailureText;
 import 'staff_chat_screen.dart';
 import 'staff_home.dart';
+import '../../../domain/nurse_request.dart';
+import '../../booking/application/booking_providers.dart'
+    show departmentsProvider;
 import 'staff_top_actions.dart';
 
 String _t(BuildContext c, String en, String ar) => workText(c, en, ar);
@@ -83,9 +92,13 @@ final deskArrivalsProvider = FutureProvider.autoDispose<List<DeskArrival>>((
   )) {
     names[a.patientId] ??=
         (await patients.byId(a.patientId)).valueOrNull?.user.fullName ?? '';
-    names[a.staffId] ??= clinicianName(
-      (await users.staffById(a.staffId)).valueOrNull?.fullName ?? '',
-    );
+    if (!names.containsKey(a.staffId)) {
+      final staff = (await users.staffById(a.staffId)).valueOrNull;
+      names[a.staffId] = staffDisplayName(
+        staff?.fullName ?? '',
+        staff?.jobTitle,
+      );
+    }
     out.add((
       visit: a,
       patientName: names[a.patientId]!,
@@ -160,6 +173,7 @@ class FrontDeskWorkspace extends ConsumerWidget {
         ref
           ..invalidate(deskArrivalsProvider)
           ..invalidate(workforceDataProvider('home'))
+          ..invalidate(workforceDataProvider('nurseReferrals'))
           ..invalidate(workforceDataProvider('conversations'));
       },
       children: [
@@ -244,6 +258,8 @@ class FrontDeskWorkspace extends ConsumerWidget {
             children: [for (final a in list.take(6)) _ArrivalRow(arrival: a)],
           ),
         ),
+        // Patients a nurse has sent on, waiting for a doctor's booking.
+        const _NurseReferrals(),
         // 5. Documents awaiting the desk's administrative copy check.
         SectionHeading(
           t('Documents awaiting confirmation', 'مستندات بانتظار التأكيد'),
@@ -286,9 +302,87 @@ class FrontDeskWorkspace extends ConsumerWidget {
         ),
         // 6. Conversations, then the tools that used to live under My work.
         const StaffUnreadConversations(),
-        StaffToolsCard(staffTools(context, StaffRole.receptionist)),
+        StaffToolsCard(staffTools(context)),
       ],
     );
+  }
+}
+
+/// "From the nurse": nurse visits waiting for the desk to book a doctor.
+class _NurseReferrals extends ConsumerWidget {
+  const _NurseReferrals();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The shared server has no nurse referrals yet.
+    if (ref.watch(sharedModeProvider)) return const SizedBox.shrink();
+    final waiting = rows(
+      ref.watch(workforceDataProvider('nurseReferrals')).valueOrNull?['rows'],
+    );
+    if (waiting.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeading(
+          _t(context, 'From the nurse', 'من الممرض'),
+          subtitle: _t(
+            context,
+            'Choose the doctor and time for each patient.',
+            'اختر الطبيب والوقت لكل مريض.',
+          ),
+        ),
+        StaffListCard(
+          emptyIcon: Icons.forward_to_inbox_outlined,
+          emptyMessage: '',
+          children: [
+            for (final row in waiting)
+              if (parseNurseReferral(row['outcome_note'] as String?)
+                  case final referral?)
+                StaffRow(
+                  key: ValueKey('desk-nurse-referral-${row['id']}'),
+                  leadingText: wallTime(row['slot_start']),
+                  title: '${row['patient_name']}',
+                  subtitle: '${referral.department} · ${referral.message}',
+                  onTap: () => unawaited(_book(context, ref, row, referral)),
+                ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _book(
+    BuildContext context,
+    WidgetRef ref,
+    WorkspaceData row,
+    ({String department, String message}) referral,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final patient = await ref
+        .read(patientRepositoryProvider)
+        .byId(row['patient_id'] as String);
+    final departments = await ref.read(departmentsProvider.future);
+    if (!context.mounted) return;
+    switch (patient) {
+      case Err(:final failure):
+        messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+      case Ok(:final value):
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          showDragHandle: true,
+          builder: (_) => DeskBookingSheet(
+            patient: value,
+            initialDepartmentId: departments
+                .where((d) => d.name == referral.department)
+                .firstOrNull
+                ?.id,
+            reason: referral.message,
+            fromNurseVisitId: row['id'] as String,
+          ),
+        );
+    }
   }
 }
 
@@ -297,7 +391,8 @@ Future<void> _openConfirmCopy(BuildContext context) =>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const ConfirmCopySheet(),
+      showDragHandle: true,
+      builder: (_) => const DeskPendingCopiesSheet(),
     );
 
 class _NextArrivalCard extends ConsumerStatefulWidget {
@@ -664,10 +759,7 @@ class _DeskVisitRowState extends ConsumerState<_DeskVisitRow> {
       leadingText: deskTime(v.slotStart),
       muted: closed,
       title: widget.patientName ?? _t(context, 'Patient', 'مريض'),
-      subtitle: [
-        visitTypeLabel(v.visitType),
-        if (widget.clinician != null) clinicianName(widget.clinician!),
-      ].join(' · '),
+      subtitle: [visitTypeLabel(v.visitType), ?widget.clinician].join(' · '),
       status: appointmentStatus(context, v.status),
       trailing: canCheckIn(v)
           ? OutlinedButton(
@@ -786,8 +878,7 @@ class DeskAppointmentSheet extends ConsumerWidget {
               t('Time', 'الوقت'),
               '${fmtDate(v.slotStart)} · ${deskTime(v.slotStart)}–${deskTime(v.slotEnd)}',
             ),
-            if (clinician != null)
-              fact(t('Clinician', 'الطبيب'), clinicianName(clinician!)),
+            if (clinician != null) fact(t('Clinician', 'الطبيب'), clinician!),
             fact(t('Visit type', 'نوع الزيارة'), visitTypeLabel(v.visitType)),
             if ((v.reasonText ?? '').isNotEmpty)
               fact(t('Reason', 'السبب'), v.reasonText!),
@@ -804,11 +895,19 @@ class DeskAppointmentSheet extends ConsumerWidget {
               const SizedBox(height: Space.xs),
             ],
             if (open) ...[
-              SoftActionButton(
-                label: t('Reschedule', 'تغيير الموعد'),
-                icon: Icons.edit_calendar_outlined,
-                onPressed: () => sheet(DeskRescheduleSheet(visit: v)),
-              ),
+              if (ref.watch(sharedModeProvider))
+                SoftActionButton(
+                  label: t('Reschedule', 'تغيير الموعد'),
+                  icon: Icons.edit_calendar_outlined,
+                  onPressed: () => sheet(DeskRescheduleSheet(visit: v)),
+                )
+              else if (v.status != AppointmentStatus.inProgress)
+                SoftActionButton(
+                  key: const ValueKey('desk-edit-appointment'),
+                  label: t('Edit appointment', 'تعديل الموعد'),
+                  icon: Icons.edit_calendar_outlined,
+                  onPressed: () => sheet(DeskEditAppointmentSheet(visit: v)),
+                ),
               const SizedBox(height: Space.xs),
               SoftActionButton(
                 label: t('Assign nurse intake', 'إسناد تقييم تمريضي'),
@@ -901,6 +1000,10 @@ class DeskBookForPatientSheet extends ConsumerStatefulWidget {
 class _DeskBookForPatientState extends ConsumerState<DeskBookForPatientSheet> {
   late Patient? _candidate = widget.patient;
   bool _confirmed = false;
+  bool _creating = false;
+
+  /// The password of the account just created here, shown once.
+  String? _issuedPassword;
 
   @override
   Widget build(BuildContext context) {
@@ -929,7 +1032,9 @@ class _DeskBookForPatientState extends ConsumerState<DeskBookForPatientSheet> {
             ),
             const SizedBox(height: Space.xxs),
             Text(
-              candidate == null
+              _creating
+                  ? t('New patient account', 'حساب مريض جديد')
+                  : candidate == null
                   ? t(
                       'Step 1 of 3 · Find the patient',
                       'الخطوة ١ من ٣ · ابحث عن المريض',
@@ -943,22 +1048,50 @@ class _DeskBookForPatientState extends ConsumerState<DeskBookForPatientSheet> {
               ),
             ),
             const SizedBox(height: Space.md),
-            if (candidate == null)
+            if (_creating)
+              DeskNewPatientForm(
+                onBack: () => setState(() => _creating = false),
+                onCreated: (patient, password) => setState(() {
+                  _creating = false;
+                  _candidate = patient;
+                  _issuedPassword = password;
+                }),
+              )
+            else if (candidate == null) ...[
               DeskPatientSearch(
                 actionLabel: t('Select', 'اختيار'),
                 onPatient: (p) => setState(() => _candidate = p),
-              )
-            else ...[
+              ),
+              if (!ref.watch(sharedModeProvider) &&
+                  ref.watch(canProvider(Permission.bookForPatients))) ...[
+                const SizedBox(height: Space.sm),
+                OutlinedButton.icon(
+                  key: const ValueKey('desk-new-patient'),
+                  onPressed: () => setState(() => _creating = true),
+                  icon: const Icon(Icons.person_add_alt_1_outlined),
+                  label: Text(
+                    t('Create new patient account', 'إنشاء حساب مريض جديد'),
+                  ),
+                ),
+              ],
+            ] else ...[
+              if (_issuedPassword case final password?) ...[
+                DeskTemporaryPasswordCard(password: password),
+                const SizedBox(height: Space.sm),
+              ],
               _PatientIdentityCard(patient: candidate),
               const SizedBox(height: Space.md),
               PrimaryActionButton(
                 key: const ValueKey('desk-confirm-patient'),
-                label: t('This is the right patient', 'هذا هو المريض الصحيح'),
+                label: t('Next', 'التالي'),
                 onPressed: () => setState(() => _confirmed = true),
               ),
               const SizedBox(height: Space.xs),
               TextButton(
-                onPressed: () => setState(() => _candidate = null),
+                onPressed: () => setState(() {
+                  _candidate = null;
+                  _issuedPassword = null;
+                }),
                 child: Text(t('Choose another patient', 'اختر مريضاً آخر')),
               ),
             ],

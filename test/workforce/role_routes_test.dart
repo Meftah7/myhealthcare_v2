@@ -51,7 +51,6 @@ void main() {
               '/staff/schedule',
               '/staff/team',
               '/staff/documents',
-              '/staff/care-tools',
               '/staff/schedule/work',
               '/staff/help',
             ]) {

@@ -28,8 +28,16 @@ import 'staff_top_actions.dart';
 /// (inset, width cap, bottom clearance above the bar) with the compact staff
 /// header. Re-tapping Home scrolls back to the top.
 class StaffHomeScaffold extends StatefulWidget {
-  const StaffHomeScaffold({required this.children, this.onRefresh, super.key});
+  const StaffHomeScaffold({
+    required this.children,
+    this.onRefresh,
+    this.header = const StaffHomeHeader(),
+    this.maxWidth = 760,
+    super.key,
+  });
 
+  final Widget header;
+  final double maxWidth;
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
 
@@ -70,38 +78,78 @@ class _StaffHomeScaffoldState extends State<StaffHomeScaffold> {
   Widget build(BuildContext context) => PatientPageScaffold(
     controller: _scroll,
     onRefresh: widget.onRefresh,
-    header: const StaffHomeHeader(),
+    header: widget.header,
+    maxWidth: widget.maxWidth,
     children: widget.children,
   );
 }
 
-/// One greeting, then "Role · Department" underneath — two lines in all,
-/// beside the account avatar (opens Settings) and the existing notification
-/// and theme controls.
+/// The staff greeting: "Role · Department" under the name, beside the account
+/// avatar (opens Settings) and the notification and theme controls.
 class StaffHomeHeader extends ConsumerWidget {
   const StaffHomeHeader({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final palette = PatientPalette.of(context);
     final user = ref.watch(currentUserProvider);
     final line = ref.watch(staffRoleLineProvider);
     final name = user?.fullName ?? '';
-    final roleLine = line == null
-        ? null
-        : [
-            staffRoleLabel(context, line.role),
-            line.department ??
-                workText(context, 'Department not assigned', 'القسم غير مسند'),
-          ].where((s) => s.isNotEmpty).join(' · ');
+    return GreetingHeader(
+      name: name,
+      greetingName: name.split(' ').first,
+      line: line == null
+          ? null
+          : [
+              staffRoleLabel(context, line.role),
+              line.department ??
+                  workText(
+                    context,
+                    'Department not assigned',
+                    'القسم غير مسند',
+                  ),
+            ].where((s) => s.isNotEmpty).join(' · '),
+      avatarKey: const ValueKey('staff-home-avatar'),
+      lineKey: const ValueKey('staff-home-role-line'),
+      onAvatar: () => context.go(AppRoutes.staffProfile),
+      actions: const StaffTopActions(),
+    );
+  }
+}
+
+/// One greeting and one line beneath it — two lines in all — between the
+/// account avatar and the screen's top-bar controls.
+class GreetingHeader extends StatelessWidget {
+  const GreetingHeader({
+    required this.name,
+    required this.greetingName,
+    required this.onAvatar,
+    required this.actions,
+    this.line,
+    this.avatarKey,
+    this.lineKey,
+    super.key,
+  });
+
+  /// Full name, for the avatar's initials.
+  final String name;
+  final String greetingName;
+  final String? line;
+  final VoidCallback onAvatar;
+  final Widget actions;
+  final Key? avatarKey;
+  final Key? lineKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = PatientPalette.of(context);
     final avatar = Semantics(
       button: true,
       label: workText(context, 'Settings', 'الإعدادات'),
       child: InkWell(
-        key: const ValueKey('staff-home-avatar'),
+        key: avatarKey,
         customBorder: const CircleBorder(),
-        onTap: () => context.go(AppRoutes.staffProfile),
+        onTap: onAvatar,
         child: SizedBox.square(
           dimension: 48,
           child: CircleAvatar(
@@ -119,16 +167,16 @@ class StaffHomeHeader extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ReadableLabel(
-          greeting(name.split(' ').first),
+          greeting(greetingName),
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
             color: palette.text,
           ),
         ),
-        if (roleLine != null)
+        if (line != null)
           ReadableLabel(
-            roleLine,
-            key: const ValueKey('staff-home-role-line'),
+            line!,
+            key: lineKey,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: palette.textMuted,
             ),
@@ -140,16 +188,14 @@ class StaffHomeHeader extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           // Large text on a narrow phone: controls on one row, the greeting
-          // and role line full width beneath, so no word is squeezed apart.
+          // and its line full width beneath, so no word is squeezed apart.
           final stacked =
               box.maxWidth < MediaQuery.textScalerOf(context).scale(340);
           if (stacked) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [avatar, const Spacer(), const StaffTopActions()],
-                ),
+                Row(children: [avatar, const Spacer(), actions]),
                 const SizedBox(height: Space.xs),
                 identity,
               ],
@@ -160,7 +206,7 @@ class StaffHomeHeader extends ConsumerWidget {
               avatar,
               const SizedBox(width: Space.sm),
               Expanded(child: identity),
-              const StaffTopActions(),
+              actions,
             ],
           );
         },
@@ -469,8 +515,7 @@ class StaffTool {
 /// The role tools that used to sit behind "My work" and Quick Access, kept
 /// one tap from Home. Schedule, Chat and Settings are tabs, so not repeated.
 List<StaffTool> staffTools(
-  BuildContext context,
-  StaffRole? role, {
+  BuildContext context, {
   List<StaffTool> leading = const [],
 }) {
   String t(String en, String ar) => workText(context, en, ar);
@@ -504,14 +549,6 @@ List<StaffTool> staffTools(
       () => unawaited(context.push('${AppRoutes.staffSchedule}/work')),
       key: const ValueKey('tool-cover'),
     ),
-    if (role != StaffRole.receptionist)
-      StaffTool(
-        Icons.calculate_outlined,
-        t('Care tools', 'أدوات الرعاية'),
-        t('Calculators and lab converters', 'الحاسبات ومحولات المختبر'),
-        () => unawaited(context.push('/staff/care-tools')),
-        key: const ValueKey('tool-care-tools'),
-      ),
     StaffTool(
       Icons.groups_outlined,
       t('Team directory', 'دليل الفريق'),

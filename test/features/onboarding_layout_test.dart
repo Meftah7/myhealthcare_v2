@@ -1,9 +1,8 @@
-// The two onboarding screens at a 320 × 568 phone, in English and Arabic:
-// artwork, text, page indicator and buttons all fit without scrolling at the
-// standard text size, the longest paragraph clears the navigation, the
-// heading stays put between pages, the buttons and arrows mirror in Arabic,
-// Back returns to the first page, and large accessibility text scrolls while
-// the buttons stay on screen.
+// The three onboarding screens at a 320 × 568 phone, in English and Arabic:
+// card, text, page dots and buttons all fit without scrolling at the standard
+// text size, the heading stays put between pages, the buttons mirror in
+// Arabic, and large accessibility text scrolls while the buttons stay on
+// screen.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,36 +15,45 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fonts.dart';
 
-const _doctor = 'assets/images/doctor-appointment-legs-uncrossed';
-const _robot = 'assets/images/explain-report-illustration.png';
+const _arts = [
+  'assets/images/book-appointment-illustration.png',
+  'assets/images/doctor-appointment-legs-uncrossed',
+  'assets/images/explain-report-illustration.png',
+];
 
 const _en = (
-  title1: 'Good care starts with a time that suits you.',
-  body1: 'Choose a doctor and find an appointment that fits your day.',
-  title2: 'Your health records, in one place.',
-  body2:
-      'Find your reports, prescriptions and visit history. Use the '
-      'assistant to get a short summary of a document.',
+  pages: [
+    (
+      'Book your visit',
+      'Choose a clinic or doctor and pick a time that suits you.',
+    ),
+    (
+      'Your records in one place',
+      'See your appointments, results and documents.',
+    ),
+    (
+      'Reports made clearer',
+      'Attach a report and get a short summary. Not medical advice.',
+    ),
+  ],
   skip: 'Skip',
   next: 'Next',
-  back: 'Back',
   done: 'Get started',
-  progress1: 'Page 1 of 2',
 );
 
 const _ar = (
-  title1: 'احجز موعدك في الوقت الذي يناسبك',
-  body1: 'اختر طبيبك واحجز موعدًا يناسب يومك.',
-  title2: 'سجلاتك الصحية في مكان واحد',
-  body2:
-      'اطّلع على تقاريرك ووصفاتك الطبية وسجل زياراتك. استخدم المساعد '
-      'للحصول على ملخص قصير لمستند.',
+  pages: [
+    ('احجز زيارتك', 'اختر عيادة أو طبيبًا وحدد الوقت الذي يناسبك.'),
+    ('سجلاتك في مكان واحد', 'اطّلع على مواعيدك ونتائجك ومستنداتك.'),
+    ('تقارير أوضح', 'أرفق تقريرًا واحصل على ملخص قصير. ليس نصيحة طبية.'),
+  ],
   skip: 'تخطَّ',
   next: 'التالي',
-  back: 'رجوع',
   done: 'ابدأ الآن',
-  progress1: 'الصفحة 1 من 2',
 );
+
+String _progress(String locale, int page) =>
+    locale == 'ar' ? 'الصفحة $page من 3' : 'Page $page of 3';
 
 /// The app's real fonts, so text wraps — and the 320 × 568 fit is measured —
 /// as on a phone (the test default font has much wider glyphs).
@@ -120,15 +128,16 @@ void _expectFits(
   required String progress,
 }) {
   const screen = Rect.fromLTWH(0, 0, 320, 568);
-  final artRect = tester.getRect(find.byKey(ValueKey('onboarding-art-$art')));
+  final card = tester.getRect(find.byKey(ValueKey('onboarding-card-$art')));
   final titleRect = tester.getRect(find.text(title));
   final bodyRect = tester.getRect(find.text(body));
   final navTop = tester.getRect(find.bySemanticsLabel(progress)).top;
 
-  expect(artRect.height, greaterThanOrEqualTo(120), reason: 'art too small');
-  expect(artRect.bottom, lessThanOrEqualTo(titleRect.top), reason: title);
+  expect(card.height, greaterThanOrEqualTo(120), reason: 'card too small');
+  expect(card.bottom, lessThanOrEqualTo(titleRect.top), reason: title);
   expect(bodyRect.bottom, lessThanOrEqualTo(navTop), reason: 'body vs nav');
-  expect(screen.contains(artRect.topLeft), isTrue);
+  expect(screen.contains(card.topLeft), isTrue);
+  expect(titleRect.center.dx, moreOrLessEquals(160, epsilon: 1));
   // No scrolling needed at the standard text size.
   expect(_pageScroll(tester, title).maxScrollExtent, 0, reason: title);
 }
@@ -140,72 +149,55 @@ void main() {
   });
 
   for (final (locale, copy) in const [('en', _en), ('ar', _ar)]) {
-    testWidgets('$locale: both pages fit at 320 × 568', (tester) async {
+    testWidgets('$locale: all pages fit at 320 × 568', (tester) async {
       await _pump(tester, locale: locale);
-      final c = copy;
-
-      expect(find.text(c.title1), findsOneWidget);
-      _expectFits(
-        tester,
-        art: _doctor,
-        title: c.title1,
-        body: c.body1,
-        progress: c.progress1,
-      );
       final skip = find.byKey(const ValueKey('onboarding-skip'));
       final next = find.byKey(const ValueKey('onboarding-next'));
-      expect(find.descendant(of: skip, matching: find.text(c.skip)), findsOne);
-      expect(find.descendant(of: next, matching: find.text(c.next)), findsOne);
-      for (final b in [skip, next]) {
-        final r = tester.getRect(b);
-        expect(r.bottom, lessThanOrEqualTo(568));
-        expect(r.height, greaterThanOrEqualTo(48));
-      }
-
-      // Reading order: Skip at the start, Next at the end — mirrored in
-      // Arabic, with Next's arrow after its label in reading order.
-      final rtl = locale == 'ar';
-      final skipX = tester.getCenter(skip).dx;
-      final nextX = tester.getCenter(next).dx;
-      expect(rtl ? skipX > nextX : skipX < nextX, isTrue, reason: 'order');
-      final label = tester.getCenter(
-        find.descendant(of: next, matching: find.text(c.next)),
-      );
-      final arrow = tester.getCenter(
-        find.descendant(of: next, matching: find.byType(Icon)),
-      );
-      expect(rtl ? arrow.dx < label.dx : arrow.dx > label.dx, isTrue);
-      // Text starts at the reading start.
-      final title = tester.getRect(find.text(c.title1));
-      expect(rtl ? title.right > 280 : title.left < 40, isTrue);
-
-      final headingTop = title.top;
-      await tester.tap(next);
-      await _settle(tester);
-
-      // Page 2: same heading position, the longest paragraph clears the
-      // buttons, and Back / Get started.
-      expect(find.text(c.title2), findsOneWidget);
-      expect(tester.getRect(find.text(c.title2)).top, headingTop);
-      _expectFits(
-        tester,
-        art: _robot,
-        title: c.title2,
-        body: c.body2,
-        progress: rtl ? 'الصفحة 2 من 2' : 'Page 2 of 2',
-      );
-      final back = find.byKey(const ValueKey('onboarding-back'));
       final done = find.byKey(const ValueKey('onboarding-get-started'));
-      expect(find.descendant(of: back, matching: find.text(c.back)), findsOne);
-      expect(find.descendant(of: done, matching: find.text(c.done)), findsOne);
-      final backX = tester.getCenter(back).dx;
-      final doneX = tester.getCenter(done).dx;
-      expect(rtl ? backX > doneX : backX < doneX, isTrue, reason: 'order');
+      double? headingTop;
 
-      // Back returns to the first page.
-      await tester.tap(back);
-      await _settle(tester);
-      expect(find.text(c.title1), findsOneWidget);
+      for (final (i, (title, body)) in copy.pages.indexed) {
+        final last = i == copy.pages.length - 1;
+        final primary = last ? done : next;
+        _expectFits(
+          tester,
+          art: _arts[i],
+          title: title,
+          body: body,
+          progress: _progress(locale, i + 1),
+        );
+        headingTop ??= tester.getRect(find.text(title)).top;
+        expect(tester.getRect(find.text(title)).top, headingTop);
+        expect(
+          find.descendant(of: skip, matching: find.text(copy.skip)),
+          findsOne,
+        );
+        expect(
+          find.descendant(
+            of: primary,
+            matching: find.text(last ? copy.done : copy.next),
+          ),
+          findsOne,
+        );
+        for (final button in [skip, primary]) {
+          final r = tester.getRect(button);
+          expect(r.bottom, lessThanOrEqualTo(568));
+          expect(r.height, greaterThanOrEqualTo(48));
+        }
+        // Skip at the reading start, the primary button at the end.
+        final skipX = tester.getCenter(skip).dx;
+        final primaryX = tester.getCenter(primary).dx;
+        expect(
+          locale == 'ar' ? skipX > primaryX : skipX < primaryX,
+          isTrue,
+          reason: 'order',
+        );
+
+        if (!last) {
+          await tester.tap(next);
+          await _settle(tester);
+        }
+      }
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -213,15 +205,19 @@ void main() {
     testWidgets('$locale: large text scrolls, buttons stay reachable', (
       tester,
     ) async {
-      await _pump(tester, locale: locale, textScale: 2);
-      final c = copy;
+      await _pump(tester, locale: locale, textScale: 3);
       final next = find.byKey(const ValueKey('onboarding-next'));
       expect(tester.getRect(next).bottom, lessThanOrEqualTo(568));
-      expect(_pageScroll(tester, c.title1).maxScrollExtent, greaterThan(0));
+      expect(
+        _pageScroll(tester, copy.pages.first.$1).maxScrollExtent,
+        greaterThan(0),
+      );
       expect(tester.takeException(), isNull);
 
-      await tester.tap(next);
-      await _settle(tester);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(next);
+        await _settle(tester);
+      }
       final done = find.byKey(const ValueKey('onboarding-get-started'));
       expect(tester.getRect(done).bottom, lessThanOrEqualTo(568));
       expect(tester.takeException(), isNull);

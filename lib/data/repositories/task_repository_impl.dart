@@ -37,8 +37,10 @@ class TaskRepositoryImpl implements TaskRepository {
   Future<List<StaffTask>> _visibleTasks(List<StaffTaskRow> rows) async {
     final visible = await _access.clinicallyVisiblePatientIds();
     final principal = await _access.principal();
+    final removed = await _removedOwnTasks(rows);
     final eligible = <StaffTaskRow>[];
     for (final row in rows) {
+      if (removed.contains(row.id)) continue;
       if (principal?.isStaff == true &&
           row.staffId != principal!.accountId &&
           !await activeTaskCover(_db, row.id, principal.accountId)) {
@@ -62,6 +64,20 @@ class TaskRepositoryImpl implements TaskRepository {
             ruleScore: 0,
           ),
     ];
+  }
+
+  Future<Set<String>> _removedOwnTasks(List<StaffTaskRow> rows) async {
+    final own = [
+      for (final row in rows)
+        if (row.id.startsWith(ownTaskPrefix)) row.id,
+    ];
+    if (own.isEmpty) return const {};
+    final history =
+        await (_db.select(_db.taskHistory)..where(
+              (h) => h.taskId.isIn(own) & h.action.equals('task.own.removed'),
+            ))
+            .get();
+    return {for (final h in history) h.taskId};
   }
 
   SimpleSelectStatement<$StaffTasksTable, StaffTaskRow> _query(
@@ -373,6 +389,173 @@ class TaskRepositoryImpl implements TaskRepository {
       }
     });
   });
+
+  @override
+  Future<Result<void>> saveOwn({
+    required String staffId,
+    required String title,
+    required WorkPriority priority,
+    String? id,
+    DateTime? dueAt,
+    String note = '',
+    int? expectedVersion,
+  }) => Result.guardAsync(() async {
+    await _access.actAsStaff(
+      staffId,
+      Permission.manageTasks,
+      entityType: 'task',
+      entityId: id,
+    );
+    final name = title.trim();
+    if (name.isEmpty || name.length > 200 || note.length > 2000) {
+      throw const ValidationFailure(
+        'Write a title (up to 200 characters). A note can be up to 2000.',
+      );
+    }
+    await _db.transaction(() async {
+      final taskId = id ?? '$ownTaskPrefix${const Uuid().v4()}';
+      if (id == null) {
+        await _db
+            .into(_db.staffTasks)
+            .insert(
+              StaffTasksCompanion.insert(
+                id: taskId,
+                staffId: staffId,
+                title: name,
+                kind: TaskKind.other,
+                priority: Value(priority),
+                dueAt: Value(dueAt),
+              ),
+            );
+      } else {
+        final task = await _ownTask(id, staffId, expectedVersion);
+        if (task.status == TaskStatus.done ||
+            task.status == TaskStatus.dismissed) {
+          throw const ValidationFailure('Closed work cannot be edited.');
+        }
+        await (_db.update(_db.staffTasks)..where((t) => t.id.equals(id))).write(
+          StaffTasksCompanion(
+            title: Value(name),
+            priority: Value(priority),
+            dueAt: Value(dueAt),
+          ),
+        );
+      }
+      await _recordOwn(
+        taskId,
+        staffId,
+        id == null ? 'task.own.created' : 'task.own.updated',
+        {'note': note.trim()},
+      );
+    });
+  });
+
+  @override
+  Future<Result<void>> removeOwn({
+    required String id,
+    required String staffId,
+    int? expectedVersion,
+  }) => Result.guardAsync(() async {
+    await _access.actAsStaff(
+      staffId,
+      Permission.manageTasks,
+      entityType: 'task',
+      entityId: id,
+    );
+    await _db.transaction(() async {
+      final task = await _ownTask(id, staffId, expectedVersion);
+      final open =
+          task.status != TaskStatus.done && task.status != TaskStatus.dismissed;
+      await _recordOwn(id, staffId, 'task.own.removed', const {});
+      // Always written, so open lists refresh.
+      await (_db.update(_db.staffTasks)..where((t) => t.id.equals(id))).write(
+        StaffTasksCompanion(
+          status: open
+              ? const Value(TaskStatus.dismissed)
+              : const Value.absent(),
+          nextReviewAt: const Value(null),
+        ),
+      );
+    });
+  });
+
+  @override
+  Future<Result<String>> ownNote({
+    required String id,
+    required String staffId,
+  }) => Result.guardAsync(() async {
+    await _ownTasks(staffId);
+    final task = await (_db.select(
+      _db.staffTasks,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (task == null ||
+        (task.staffId != staffId && task.coverageStaffId != staffId)) {
+      throw const AccessDeniedFailure('Task ownership is required.');
+    }
+    final saved =
+        await (_db.select(_db.taskHistory)
+              ..where(
+                (h) =>
+                    h.taskId.equals(id) &
+                    h.action.isIn(['task.own.created', 'task.own.updated']),
+              )
+              // Two saves can share a second; the later row wins.
+              ..orderBy([
+                (_) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
+              ])
+              ..limit(1))
+            .getSingleOrNull();
+    if (saved == null) return '';
+    final data = jsonDecode(saved.afterJson) as Map<String, dynamic>;
+    return data['note'] as String? ?? '';
+  });
+
+  Future<StaffTaskRow> _ownTask(
+    String id,
+    String staffId,
+    int? expectedVersion,
+  ) async {
+    final task = await (_db.select(
+      _db.staffTasks,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (task == null ||
+        task.staffId != staffId ||
+        !task.id.startsWith(ownTaskPrefix)) {
+      throw const AccessDeniedFailure('Only a task you added can be changed.');
+    }
+    if (expectedVersion != null && expectedVersion != task.version) {
+      throw ConflictFailure(
+        'Task changed. Reload it.',
+        currentVersion: task.version,
+      );
+    }
+    return task;
+  }
+
+  /// The audit entry names the task only: notes stay out of the audit log.
+  Future<void> _recordOwn(
+    String taskId,
+    String staffId,
+    String action,
+    Map<String, Object?> after,
+  ) async {
+    await _db
+        .into(_db.taskHistory)
+        .insert(
+          TaskHistoryCompanion.insert(
+            id: const Uuid().v4(),
+            taskId: taskId,
+            actorAccountId: Value(
+              (await _access.principal())?.accountId ?? staffId,
+            ),
+            action: action,
+            beforeJson: '{}',
+            afterJson: jsonEncode(after),
+            at: DateTime.now(),
+          ),
+        );
+    await _access.audit(action, entityType: 'staff_task', entityId: taskId);
+  }
 
   @override
   Future<Result<void>> applyAiPriority({

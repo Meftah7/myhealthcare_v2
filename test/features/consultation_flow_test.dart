@@ -3,10 +3,12 @@
 // doctor→admin referral request being actioned into a walk-in ticket / a
 // downloadable referral letter, and a doctor starting a walk-in.
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
+import 'package:myhealthcare/data/db/app_database.dart';
 import 'package:myhealthcare/data/seed/seeder.dart';
 import 'package:myhealthcare/domain/enums.dart';
 import 'package:myhealthcare/domain/repositories/appointment_repository.dart';
@@ -69,7 +71,18 @@ Future<String> _bookAppointment(ProviderContainer c) async {
         ),
       );
   if (previous != null) await _login(c, previous);
-  return r.valueOrNull!.id;
+  final id = r.valueOrNull!.id;
+  // The booked day arrives: a visit cannot start before it.
+  final db = c.read(appDatabaseProvider);
+  final today = DateTime.now();
+  await (db.update(db.appointments)..where((a) => a.id.equals(id))).write(
+    AppointmentsCompanion(
+      slotStart: Value(today),
+      slotEnd: Value(today.add(const Duration(minutes: 20))),
+      ticketTag: const Value(null),
+    ),
+  );
+  return id;
 }
 
 void main() {

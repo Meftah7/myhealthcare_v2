@@ -23,6 +23,7 @@ import '../../../domain/repositories/record_repository.dart';
 import '../../../services/pdf/clinic_pdf.dart';
 import '../../../services/pdf/reports.dart';
 import '../../appointments/application/appointment_records_provider.dart';
+import '../../patient_chart/application/chart_providers.dart';
 import 'patient_data_providers.dart';
 
 bool get _ar => Intl.getCurrentLocale().startsWith('ar');
@@ -159,6 +160,25 @@ Future<Uint8List> buildVitalsReport(WidgetRef ref) async {
   return _checkedPdf(
     ref,
     identity.patientId,
+    vitalsReportPdf(patient: identity, readings: readings, arabic: _ar),
+  );
+}
+
+/// The same vital-signs report for a patient in a staff member's care; the
+/// repositories refuse anyone outside that care.
+Future<Uint8List> buildVitalsReportFor(WidgetRef ref, String patientId) async {
+  await _authorize(ref, patientId, ExportDocument.vitalsReport);
+  ref
+    ..invalidate(pdfIdentityForPatientProvider(patientId))
+    ..invalidate(chartVitalsProvider(patientId));
+  final identity = await ref.read(
+    pdfIdentityForPatientProvider(patientId).future,
+  );
+  _samePatient(identity, patientId);
+  final readings = await ref.read(chartVitalsProvider(patientId).future);
+  return _checkedPdf(
+    ref,
+    patientId,
     vitalsReportPdf(patient: identity, readings: readings, arabic: _ar),
   );
 }

@@ -55,6 +55,7 @@ import '../../admin/application/admin_providers.dart'
 import '../../auth/application/session.dart';
 import '../../booking/application/booking_providers.dart';
 import '../../tasks/presentation/task_detail_screen.dart' show workText;
+import '../../../app/shared_mode.dart';
 import 'staff_top_actions.dart';
 
 /// The Today workspace for a non-clinical staff role, or `null` to keep the
@@ -91,8 +92,17 @@ class DeskBookingSheet extends ConsumerStatefulWidget {
     this.identityConfirmed = false,
     this.referral,
     this.initialClinician,
+    this.initialDepartmentId,
+    this.reason,
+    this.fromNurseVisitId,
     super.key,
   });
+
+  /// From a nurse: the suggested clinic, their message (kept as the visit's
+  /// reason) and the nurse visit this booking answers.
+  final String? initialDepartmentId;
+  final String? reason;
+  final String? fromNurseVisitId;
 
   final Patient patient;
   final ReferralRequest? referral;
@@ -110,7 +120,8 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
   // One key per sheet: a retry after a lost response books once.
   final _key = IdempotencyKey.generate();
   late bool _identityChecked = widget.identityConfirmed;
-  late String? _departmentId = widget.referral?.receivingDepartmentId;
+  late String? _departmentId =
+      widget.referral?.receivingDepartmentId ?? widget.initialDepartmentId;
   late Staff? _clinician = widget.initialClinician;
   DateTime _day = DateTime.now();
   OpenSlot? _slot;
@@ -153,10 +164,20 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
             visitType: _visitType,
             departmentId: widget.referral?.receivingDepartmentId,
             referralRequestId: widget.referral?.id,
+            reasonText: widget.reason,
             idempotencyKey: _key,
           ),
         );
     if (!mounted) return;
+    if (widget.fromNurseVisitId case final visit? when r.isOk) {
+      await Result.guardAsync(
+        () => ref
+            .read(workforceRepositoryProvider)
+            .markNurseReferralBooked(visit),
+      );
+      if (!mounted) return;
+      ref.invalidate(workforceDataProvider('nurseReferrals'));
+    }
     setState(() {
       _busy = false;
       switch (r) {
@@ -188,8 +209,18 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
   Widget build(BuildContext context) {
     final booked = _booked;
     final departments = ref.watch(departmentsProvider);
+    // The front desk may also book a nurse visit.
+    final offersNursing =
+        widget.referral == null &&
+        widget.fromNurseVisitId == null &&
+        !ref.watch(sharedModeProvider) &&
+        ref.watch(currentUserProvider)?.role == UserRole.staff &&
+        ref.watch(canProvider(Permission.bookForPatients));
+    final nursing = _departmentId == nursingChoice;
     final staff = _departmentId == null
         ? null
+        : nursing
+        ? ref.watch(deskNursesProvider)
         : ref.watch(departmentStaffProvider(_departmentId!));
     return Padding(
       padding: EdgeInsets.only(
@@ -214,7 +245,7 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                     '${widget.patient.user.fullName}\n'
                     '${fmtDate(booked.slotStart)} ${fmtTime(booked.slotStart)}'
                     '${booked.ticketTag == null ? '' : ' · ${booked.ticketTag}'}\n'
-                    '${clinicianName(_clinician?.fullName ?? '')} · ${visitTypeLabel(booked.visitType)}',
+                    '${staffDisplayName(_clinician?.fullName ?? '', _clinician?.jobTitle)} · ${visitTypeLabel(booked.visitType)}',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: Space.md),
@@ -274,12 +305,19 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                       ),
                     ),
                   ),
+                  if (widget.reason case final reason?) ...[
+                    InlineBanner.info(
+                      '${workText(context, 'From the nurse', 'من الممرض')}: $reason',
+                    ),
+                    const SizedBox(height: Space.sm),
+                  ],
                   departments.when(
                     loading: () => const LinearProgressIndicator(),
                     error: (e, _) => Text(staffFailureText(e)),
                     data: (list) => DropdownButtonFormField<String>(
                       initialValue:
-                          list.any((entry) => entry.id == _departmentId)
+                          nursing ||
+                              list.any((entry) => entry.id == _departmentId)
                           ? _departmentId
                           : null,
                       isExpanded: true,
@@ -293,6 +331,13 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                       items: [
                         for (final d in list)
                           DropdownMenuItem(value: d.id, child: Text(d.name)),
+                        if (offersNursing)
+                          DropdownMenuItem(
+                            value: nursingChoice,
+                            child: Text(
+                              workText(context, 'Nursing', 'التمريض'),
+                            ),
+                          ),
                       ],
                       onChanged: widget.referral != null
                           ? null
@@ -311,7 +356,9 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                       data: (list) {
                         final bookable = [
                           for (final s in list)
-                            if (s.takesAppointments && s.user.isActive) s,
+                            if ((nursing || s.takesAppointments) &&
+                                s.user.isActive)
+                              s,
                         ];
                         return DropdownButtonFormField<String>(
                           initialValue:
@@ -322,13 +369,17 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                               : null,
                           isExpanded: true,
                           decoration: InputDecoration(
-                            labelText: workText(context, 'Clinician', 'الطبيب'),
+                            labelText: nursing
+                                ? workText(context, 'Nurse', 'الممرض')
+                                : workText(context, 'Clinician', 'الطبيب'),
                           ),
                           items: [
                             for (final s in bookable)
                               DropdownMenuItem(
                                 value: s.id,
-                                child: Text(clinicianName(s.fullName)),
+                                child: Text(
+                                  staffDisplayName(s.fullName, s.jobTitle),
+                                ),
                               ),
                           ],
                           onChanged: (v) => setState(() {
@@ -418,7 +469,7 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
                   if (_slot != null && _clinician != null) ...[
                     const SizedBox(height: Space.md),
                     InlineBanner.info(
-                      '${widget.patient.user.fullName} · ${clinicianName(_clinician!.fullName)}\n'
+                      '${widget.patient.user.fullName} · ${staffDisplayName(_clinician!.fullName, _clinician!.jobTitle)}\n'
                       '${fmtDate(_slot!.start)} ${fmtTime(_slot!.start)} · ${visitTypeLabel(_visitType)}',
                     ),
                   ],
@@ -448,7 +499,10 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
 
 /// Front-desk administrative confirmation of an issued copy.
 class ConfirmCopySheet extends ConsumerStatefulWidget {
-  const ConfirmCopySheet({super.key});
+  const ConfirmCopySheet({this.reference, super.key});
+
+  /// Looked up as soon as the sheet opens.
+  final String? reference;
 
   @override
   ConsumerState<ConfirmCopySheet> createState() => _ConfirmCopyState();
@@ -464,6 +518,17 @@ class _ConfirmCopyState extends ConsumerState<ConfirmCopySheet> {
   DateTime? _done;
   IssuedDocument? _found;
   String? _foundPatient;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.reference case final reference?) {
+      _reference.text = reference;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_lookUp());
+      });
+    }
+  }
 
   Future<void> _lookUp() async {
     if (_busy) return;

@@ -271,7 +271,18 @@ class DemoWorkforce {
       final prior = await (db.select(
         db.appointments,
       )..where((a) => a.id.equals(key))).getSingleOrNull();
-      if (prior != null) return prior;
+      if (prior != null) {
+        // The intake visit stands for a patient who has reached the nurse, so
+        // databases seeded before the arrival time was recorded gain it here.
+        if (!arrived ||
+            prior.checkedInAt != null ||
+            prior.status != AppointmentStatus.confirmed) {
+          return prior;
+        }
+        await (db.update(db.appointments)..where((a) => a.id.equals(key)))
+            .write(AppointmentsCompanion(checkedInAt: Value(day)));
+        return prior;
+      }
       for (var offset = 0; offset < 7; offset++) {
         final date = day.add(Duration(days: offset));
         final templates =
@@ -330,6 +341,7 @@ class DemoWorkforce {
                           ? AppointmentStatus.confirmed
                           : AppointmentStatus.booked,
                     ),
+                    checkedInAt: Value(arrived ? day : null),
                     visitType: VisitType.followUp,
                     reasonText: const Value('Synthetic demonstration visit'),
                     bookedAt: Value(day),
@@ -487,6 +499,343 @@ class DemoWorkforce {
             );
       }
     }
+  }
+
+  /// Recent synthetic work for the nurse, pharmacist and dentist, so their
+  /// pages are not empty. Added once, dated back from [now].
+  Future<void> recentActivity({DateTime? now}) async {
+    if (!demoEnabled)
+      throw StateError('Synthetic workforce provisioning is disabled.');
+    const marker = 'demo.staff.activity';
+    final at = now ?? DateTime.now();
+    await db.transaction(() async {
+      final done = await (db.select(
+        db.clinicConfigurations,
+      )..where((c) => c.id.equals(marker))).getSingleOrNull();
+      if (done != null) return;
+      final patients =
+          (await (db.select(db.users)
+                    ..where((u) => u.role.equalsValue(UserRole.patient))
+                    ..orderBy([(u) => OrderingTerm(expression: u.id)]))
+                  .get())
+              .where(
+                (u) => RegExp(r'^patient\d+@myhealth\.demo$').hasMatch(u.email),
+              )
+              .toList();
+      if (patients.isEmpty) return;
+      // The dentist first: their visits are history for the others.
+      final dentist = await _demoStaff(StaffRole.dentist);
+      if (dentist != null) await _dentistWork(dentist, patients, at);
+      final nurse = await _demoStaff(StaffRole.nurse);
+      if (nurse != null) await _nurseWork(nurse.userId, at);
+      final pharmacist = await _demoStaff(StaffRole.pharmacist);
+      if (pharmacist != null) await _pharmacyWork(pharmacist.userId, at);
+      await db
+          .into(db.clinicConfigurations)
+          .insert(
+            ClinicConfigurationsCompanion.insert(
+              id: marker,
+              valueJson: '{"synthetic":true}',
+              updatedAt: at,
+            ),
+          );
+    });
+  }
+
+  Future<StaffProfileRow?> _demoStaff(StaffRole role) async {
+    for (final account in demoWorkforceAccounts) {
+      if (account['role'] != role.name) continue;
+      final user =
+          await (db.select(db.users)
+                ..where((u) => u.email.equals(account['email'] as String)))
+              .getSingleOrNull();
+      if (user == null || !user.isActive) continue;
+      final profile = await (db.select(
+        db.staffProfiles,
+      )..where((p) => p.userId.equals(user.id))).getSingleOrNull();
+      if (profile != null && StaffRole.parse(profile.jobTitle) == role) {
+        return profile;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _dentistWork(
+    StaffProfileRow dentist,
+    List<UserRow> patients,
+    DateTime at,
+  ) async {
+    final wall = at.toUtc().add(const Duration(hours: 3));
+    final today = DateTime.utc(
+      wall.year,
+      wall.month,
+      wall.day,
+    ).subtract(const Duration(hours: 3));
+    const daysBack = [1, 3, 6, 9, 13, 18, 24, 33, 47, 66];
+    const medicines = {0: 'Amoxicillin', 2: 'Ibuprofen', 5: 'Chlorhexidine'};
+    await db.batch((batch) {
+      for (final (i, back) in daysBack.indexed) {
+        final start = today
+            .subtract(Duration(days: back))
+            .add(Duration(hours: 9, minutes: 30 * (i % 4)));
+        final end = start.add(const Duration(minutes: 20));
+        final status = switch (i) {
+          4 => AppointmentStatus.noShow,
+          7 => AppointmentStatus.cancelled,
+          _ => AppointmentStatus.completed,
+        };
+        final attended = status == AppointmentStatus.completed;
+        final called = start.add(Duration(minutes: 4 + i));
+        final id = 'demo_work_dental_$i';
+        final patient = patients[(i * 3 + 5) % patients.length].id;
+        batch.insert(
+          db.appointments,
+          AppointmentsCompanion.insert(
+            id: id,
+            patientId: patient,
+            staffId: dentist.userId,
+            departmentId: Value(dentist.departmentId),
+            slotStart: start,
+            slotEnd: end,
+            visitType: VisitType.routineCheckup,
+            status: Value(status),
+            checkedInAt: Value(attended ? called : null),
+            calledInAt: Value(attended ? called : null),
+            completedAt: Value(attended ? end : null),
+            reasonText: const Value('Synthetic demonstration visit'),
+            bookedAt: Value(start.subtract(const Duration(days: 5))),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+        if (!attended) continue;
+        batch.insert(
+          db.signedNotes,
+          SignedNotesCompanion.insert(
+            id: 'demo_work_dental_note_$i',
+            appointmentId: id,
+            patientId: patient,
+            authorStaffId: dentist.userId,
+            body: 'Synthetic completed dental visit for demonstration only.',
+            signedAt: Value(end),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+        final medicine = medicines[i];
+        if (medicine == null) continue;
+        // A finished course: it never waits in the pharmacy queue.
+        batch.insert(
+          db.medications,
+          MedicationsCompanion.insert(
+            id: 'demo_work_dental_rx_$i',
+            patientId: patient,
+            prescriberId: Value(dentist.userId),
+            appointmentId: Value(id),
+            name: medicine,
+            dose: const Value('As recorded in synthetic order'),
+            startDate: start,
+            endDate: Value(start.add(const Duration(days: 5))),
+            issuedAt: Value(end),
+            isActive: const Value(false),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
+  }
+
+  Future<void> _nurseWork(String nurse, DateTime at) async {
+    final taken = {
+      for (final intake in await db.select(db.nursingIntakes).get())
+        intake.appointmentId,
+    };
+    final recent =
+        (await (db.select(db.appointments)
+                  ..where(
+                    (a) =>
+                        a.status.equalsValue(AppointmentStatus.completed) &
+                        a.slotStart.isBiggerThanValue(
+                          at.subtract(const Duration(days: 80)),
+                        ) &
+                        a.slotStart.isSmallerThanValue(at),
+                  )
+                  ..orderBy([
+                    (a) => OrderingTerm.desc(a.slotStart),
+                    (a) => OrderingTerm(expression: a.id),
+                  ]))
+                .get())
+            .where((a) => !taken.contains(a.id))
+            .toList();
+    await db.batch((batch) {
+      // Every third visit, so each period shows a different number.
+      for (var i = 0; i < 20 && i * 3 < recent.length; i++) {
+        final visit = recent[i * 3];
+        final recorded = visit.slotStart.add(const Duration(minutes: 2));
+        final vitals = 'demo_work_vitals_$i';
+        batch.insert(
+          db.vitals,
+          VitalsCompanion.insert(
+            id: vitals,
+            patientId: visit.patientId,
+            appointmentId: Value(visit.id),
+            recordedAt: recorded,
+            recordedByStaffId: Value(nurse),
+            tempC: Value(36.5 + (i % 5) / 10),
+            heartRate: Value(68 + i % 12),
+            spo2: Value(97 + i % 3),
+            systolic: Value(114 + i % 10),
+            diastolic: Value(74 + i % 6),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+        batch.insert(
+          db.nursingIntakes,
+          NursingIntakesCompanion.insert(
+            id: 'demo_work_intake_$i',
+            appointmentId: visit.id,
+            nurseId: nurse,
+            assignedAt: recorded,
+            status: const Value('completed'),
+            observationNote: const Value('Synthetic demonstration intake.'),
+            vitalsId: Value(vitals),
+            recordedAt: Value(recorded),
+            recordedBy: Value(nurse),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+        batch.insert(
+          db.encounterParticipants,
+          EncounterParticipantsCompanion.insert(
+            appointmentId: visit.id,
+            staffId: nurse,
+            participatedAt: recorded,
+            recordedBy: nurse,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+      // Days ago it was finished; null while it is still open.
+      const tasks = [
+        ('Restock the intake trolley', 2),
+        ('Calibrate the blood pressure monitor', 5),
+        ('Prepare the vaccination fridge log', 16),
+        ('Hand over the morning observations', 45),
+        ('Check the glucose meter strips', null),
+        ('Update the dressing supplies list', null),
+      ];
+      for (final (i, (title, back)) in tasks.indexed) {
+        final id = 'demo_work_task_$i';
+        final finished = back == null
+            ? null
+            : at.subtract(Duration(days: back));
+        batch.insert(
+          db.staffTasks,
+          StaffTasksCompanion.insert(
+            id: id,
+            staffId: nurse,
+            title: title,
+            kind: TaskKind.other,
+            status: Value(finished == null ? TaskStatus.open : TaskStatus.done),
+            createdAt: Value(
+              (finished ?? at).subtract(const Duration(days: 1)),
+            ),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+        if (finished == null) continue;
+        batch.insert(
+          db.taskHistory,
+          TaskHistoryCompanion.insert(
+            id: 'demo_work_task_done_$i',
+            taskId: id,
+            actorAccountId: Value(nurse),
+            action: 'task.transition',
+            beforeJson: '{"status":"open"}',
+            afterJson: '{"status":"done"}',
+            outcome: const Value('Synthetic demonstration outcome.'),
+            at: finished,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
+  }
+
+  Future<void> _pharmacyWork(String pharmacist, DateTime at) async {
+    // Only orders outside the waiting queue, so the queue stays as it was.
+    final orders = await db
+        .customSelect(
+          'SELECT m.id,m.patient_id,m.prescriber_id FROM medications m '
+          'WHERE NOT (m.is_active=1 AND EXISTS(SELECT 1 FROM signed_notes s '
+          'WHERE s.appointment_id=m.appointment_id)) AND NOT EXISTS('
+          'SELECT 1 FROM medication_dispenses x WHERE x.medication_id=m.id) '
+          'ORDER BY m.id LIMIT 14',
+        )
+        .get();
+    const daysBack = [1, 2, 3, 5, 6, 9, 12, 15, 19, 23, 28, 35, 44, 58];
+    await db.batch((batch) {
+      for (final (i, order) in orders.indexed) {
+        final medication = order.read<String>('id');
+        final recorded = at.subtract(Duration(days: daysBack[i], hours: 1));
+        final outcome = switch (i) {
+          3 => DispenseOutcome.partial,
+          8 => DispenseOutcome.held,
+          4 => DispenseOutcome.clarificationRequested,
+          _ => DispenseOutcome.dispensed,
+        };
+        batch.insert(
+          db.medicationDispenses,
+          MedicationDispensesCompanion.insert(
+            id: 'demo_work_dispense_$i',
+            medicationId: medication,
+            patientId: order.read<String>('patient_id'),
+            pharmacistId: pharmacist,
+            outcome: outcome,
+            note: const Value('Synthetic demonstration record.'),
+            idempotencyKey: 'demo_work_dispense_$i',
+            recordedAt: recorded,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+        if (outcome != DispenseOutcome.clarificationRequested) continue;
+        batch.insert(
+          db.medicationClarifications,
+          MedicationClarificationsCompanion.insert(
+            id: 'demo_work_question_$i',
+            medicationId: medication,
+            requestedBy: pharmacist,
+            question: 'Synthetic question: please confirm the dose.',
+            requestedAt: recorded,
+            resolvedBy: Value(
+              order.readNullable<String>('prescriber_id') ?? pharmacist,
+            ),
+            resolution: const Value('Synthetic answer: dose confirmed.'),
+            resolvedAt: Value(recorded.add(const Duration(hours: 2))),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+      // One batch running low and one close to its expiry date.
+      for (final (key, item, quantity, days) in const [
+        ('low', 'Amoxicillin', 4, 200),
+        ('expiring', 'Ibuprofen', 40, 20),
+      ]) {
+        batch.insert(
+          db.pharmacyStockBatches,
+          PharmacyStockBatchesCompanion.insert(
+            id: 'demo_work_stock_$key',
+            idempotencyKey: 'demo_work_stock_$key',
+            itemName: item,
+            batch: 'SYNTHETIC-${key.toUpperCase()}',
+            expiry: at.add(Duration(days: days)),
+            quantity: quantity,
+            unit: const Value('tablets'),
+            receivedBy: pharmacist,
+            receivedAt: at.subtract(const Duration(days: 30)),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
   }
 
   /// Safe export: no hash, salt, password, token, or clinical content.

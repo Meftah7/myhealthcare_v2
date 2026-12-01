@@ -83,6 +83,10 @@ final workspaceChangesProvider = StreamProvider<int>((ref) {
     'staff_conversations',
     'staff_conversation_members',
     'medication_clarifications',
+    'medication_dispenses',
+    'pharmacy_stock_batches',
+    'sick_leave_certificates',
+    'result_reviews',
     'vitals',
   };
   var revision = 0;

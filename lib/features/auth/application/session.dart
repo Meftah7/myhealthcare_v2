@@ -30,9 +30,14 @@ class Session {
     this.endedByInactivity = false,
     this.resumeAccountId,
     this.resumeLocation,
+    this.mustChangePassword = false,
   });
 
   final User? user;
+
+  /// The account signed in with a temporary password; the router holds it on
+  /// the change-password screen until it chooses its own.
+  final bool mustChangePassword;
 
   /// True while the persisted session is being loaded on startup.
   final bool isRestoring;
@@ -88,9 +93,23 @@ class SessionController extends Notifier<Session> {
         .read(authRepositoryProvider)
         .login(email: email, password: password);
     if (result case Ok(:final value)) {
-      await _begin(value, resumeFrom: previous);
+      await _begin(
+        value,
+        resumeFrom: previous,
+        mustChangePassword: await _mustChangePassword(value.id),
+      );
     }
     return result;
+  }
+
+  Future<bool> _mustChangePassword(String userId) async =>
+      (await ref.read(authRepositoryProvider).requiresPasswordChange(userId))
+          .valueOrNull ??
+      false;
+
+  /// The temporary password has been replaced — let the account in.
+  void passwordChanged() {
+    if (state.user != null) state = Session(user: state.user);
   }
 
   Future<Result<Patient>> register(PatientRegistration registration) async {
@@ -105,7 +124,12 @@ class SessionController extends Notifier<Session> {
   /// the auth repository, which refuses in production.
   Future<Result<User>> switchTo(User user) async {
     final result = await ref.read(authRepositoryProvider).demoSignIn(user.id);
-    if (result case Ok(:final value)) await _begin(value);
+    if (result case Ok(:final value)) {
+      await _begin(
+        value,
+        mustChangePassword: await _mustChangePassword(value.id),
+      );
+    }
     return result;
   }
 
@@ -160,7 +184,11 @@ class SessionController extends Notifier<Session> {
 
   Future<void> logout() => endSession();
 
-  Future<void> _begin(User user, {Session? resumeFrom}) async {
+  Future<void> _begin(
+    User user, {
+    Session? resumeFrom,
+    bool mustChangePassword = false,
+  }) async {
     final policy = ref.read(accessPolicyProvider);
     var previousAccess = await policy.authorizationSnapshot();
     final sessionId = previousAccess.sessionId;
@@ -175,6 +203,7 @@ class SessionController extends Notifier<Session> {
       user: user,
       resumeAccountId: resume == null ? null : user.id,
       resumeLocation: resume,
+      mustChangePassword: mustChangePassword,
     );
     _watchAccount(user.id);
     unawaited(_accessChanges?.cancel());

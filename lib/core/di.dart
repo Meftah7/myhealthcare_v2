@@ -501,7 +501,13 @@ final seederProvider = Provider<Seeder>(
 /// The router holds on the splash while this is still running.
 final appBootstrapProvider = FutureProvider<void>((ref) async {
   if (ref.read(appModeProvider).isDemo) {
-    await ref.read(seederProvider).run();
+    final seeder = ref.read(seederProvider);
+    await seeder.run();
+    try {
+      await seeder.addDemoActivity();
+    } on Object {
+      // Sample figures only: they never stop the app from starting.
+    }
   }
   // The clinic schedule is shared data in the database; SharedPreferences
   // only caches it so the first frame has something to show.

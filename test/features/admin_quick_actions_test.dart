@@ -30,7 +30,7 @@ Future<void> _reveal(WidgetTester tester, Finder target) async {
     500,
     scrollable: find
         .descendant(
-          of: find.byType(CustomScrollView).first,
+          of: find.byType(ListView).first,
           matching: find.byType(Scrollable),
         )
         .first,

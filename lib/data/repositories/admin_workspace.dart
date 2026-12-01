@@ -31,6 +31,7 @@ class AdminWork {
     required this.route,
     required this.nextAction,
     this.owner,
+    this.personId,
     this.due,
     this.state = 'open',
     this.version = 0,
@@ -39,6 +40,9 @@ class AdminWork {
   final AdminQueue type;
   final String sourceId, route, nextAction, state;
   final String? owner;
+
+  /// Who the work is about: the patient, or the person who sent feedback.
+  final String? personId;
   final DateTime created;
   final DateTime? due;
   final int version;
@@ -99,6 +103,7 @@ class AdminWorkspace {
           AdminWork(
             type: AdminQueue.referral,
             sourceId: r.id,
+            personId: r.patientId,
             created: r.createdAt,
             owner: r.ownerStaffId,
             due: r.dueAt,
@@ -120,6 +125,7 @@ class AdminWorkspace {
           AdminWork(
             type: AdminQueue.homeVisit,
             sourceId: r.id,
+            personId: r.patientId,
             created: r.createdAt,
             owner: r.assignedStaffId,
             due: r.preferredDate,
@@ -131,12 +137,23 @@ class AdminWorkspace {
       }
     }
     if (actor.permissions.contains(Permission.manageCareTeams)) {
-      for (final r in await db.select(db.resultReviews).get()) {
+      final reviews = await db.select(db.resultReviews).get();
+      // A review points at a record; the record names the patient.
+      final reviewed = {
+        for (final record
+            in await (db.select(db.medicalRecords)..where(
+                  (m) => m.id.isIn([for (final r in reviews) r.recordId]),
+                ))
+                .get())
+          record.id: record.patientId,
+      };
+      for (final r in reviews) {
         if (r.status == ResultReviewStatus.resolved) continue;
         work.add(
           AdminWork(
             type: AdminQueue.review,
             sourceId: r.id,
+            personId: reviewed[r.recordId],
             created: r.createdAt,
             owner: r.ownerStaffId,
             due: r.dueAt,
@@ -164,6 +181,7 @@ class AdminWorkspace {
           AdminWork(
             type: AdminQueue.reply,
             sourceId: m.id,
+            personId: m.patientId,
             created: m.sentAt,
             owner: m.queueOwnerStaffId ?? m.staffId,
             due: m.responseDueAt,
@@ -185,6 +203,7 @@ class AdminWorkspace {
           AdminWork(
             type: AdminQueue.document,
             sourceId: r.id,
+            personId: r.patientId,
             created: r.createdAt,
             owner: r.requestedBy,
             due: r.createdAt.add(const Duration(days: 1)),
@@ -196,16 +215,26 @@ class AdminWorkspace {
       }
     }
     if (actor.permissions.contains(Permission.broadcastNotifications)) {
-      for (final r
-          in await (db.select(db.reminders)..where(
+      final failed =
+          await (db.select(db.reminders)..where(
                 (m) =>
                     m.deliveryStatus.equalsValue(ReminderDeliveryStatus.failed),
               ))
-              .get()) {
+              .get();
+      final reminded = {
+        for (final a
+            in await (db.select(db.appointments)..where(
+                  (a) => a.id.isIn([for (final r in failed) r.appointmentId]),
+                ))
+                .get())
+          a.id: a.patientId,
+      };
+      for (final r in failed) {
         work.add(
           AdminWork(
             type: AdminQueue.delivery,
             sourceId: 'reminder:${r.id}',
+            personId: reminded[r.appointmentId],
             created: r.scheduledFor,
             due: r.nextAttemptAt ?? r.scheduledFor,
             route: '/admin/dashboard/work',
@@ -248,6 +277,7 @@ class AdminWorkspace {
         AdminWork(
           type: AdminQueue.feedback,
           sourceId: r.id,
+          personId: r.reporterId,
           created: r.createdAt,
           owner: r.handledByAdminId,
           due: r.createdAt.add(const Duration(days: 3)),
@@ -265,6 +295,7 @@ class AdminWorkspace {
           AdminWork(
             type: w.type,
             sourceId: w.sourceId,
+            personId: w.personId,
             created: w.created,
             route: w.route,
             nextAction: w.nextAction,

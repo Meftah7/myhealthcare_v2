@@ -853,7 +853,7 @@
   "setYourAvailabilityTooltip": "تحديد حالة توفرك",
   "couldNotUpdatePresence": "تعذّر تحديث حالة تواجدك.",
 
-  "panelAnalyticsTitle": "تحليلات اللوحة",
+  "panelAnalyticsTitle": "إحصائياتي",
   "couldNotComputeAnalytics": "تعذّر حساب التحليلات.",
   "lastNDays": "{days, plural, zero{آخر يوم} one{آخر يوم واحد} two{آخر يومين} few{آخر {days} أيام} many{آخر {days} يوماً} other{آخر {days} يوم}}",
   "@lastNDays": {
@@ -862,7 +862,7 @@
     }
   },
   "noShowRateLabel": "معدل عدم الحضور",
-  "noShowRateCaption": "{kept} من أصل {total} مواعيد تم الالتزام بها",
+  "noShowRateCaption": "{kept} من أصل {total} زيارة لم يحضرها المريض",
   "@noShowRateCaption": {
     "placeholders": {
       "kept": { "type": "int" },
@@ -1053,7 +1053,7 @@
   "accountSubtitle": "التخصص والقسم والترخيص",
   "myActivitySubtitle": "الملاحظات والوصفات التي قمت بإنشائها",
   "staffDirectorySubtitle": "الأطباء والتخصصات وحالة التواجد المباشرة",
-  "panelAnalyticsSubtitle": "معدل عدم الحضور، الإلغاءات، الاستخدام",
+  "panelAnalyticsSubtitle": "المرضى والإجازات المرضية والوصفات والحضور",
   "preferencesSubtitle": "المظهر، حجم الخط، اللغة، التنبيهات",
 
   "resetPasswordTitle": "إعادة تعيين كلمة المرور",
@@ -2231,10 +2231,12 @@
   "paWeather": "الطقس",
   "paWeightKg": "الوزن (كغ)",
   "paYesPlease": "نعم، من فضلك",
-  "paOnboardBookTitle": "احجز موعدك في الوقت الذي يناسبك",
-  "paOnboardBookBody": "اختر طبيبك واحجز موعدًا يناسب يومك.",
-  "paOnboardRecordsTitle": "سجلاتك الصحية في مكان واحد",
-  "paOnboardRecordsBody": "اطّلع على تقاريرك ووصفاتك الطبية وسجل زياراتك. استخدم المساعد للحصول على ملخص قصير لمستند.",
+  "paOnboardBookTitle": "احجز زيارتك",
+  "paOnboardBookBody": "اختر عيادة أو طبيبًا وحدد الوقت الذي يناسبك.",
+  "paOnboardRecordsTitle": "سجلاتك في مكان واحد",
+  "paOnboardRecordsBody": "اطّلع على مواعيدك ونتائجك ومستنداتك.",
+  "paOnboardReportsTitle": "تقارير أوضح",
+  "paOnboardReportsBody": "أرفق تقريرًا واحصل على ملخص قصير. ليس نصيحة طبية.",
   "paChatLiveStatus": "ذكاء اصطناعي مباشر",
   "paChatOfflineStatus": "مساعد على الجهاز · بلا ذكاء اصطناعي مباشر",
   "paChatReportLabel": "المستند: {title}",
@@ -2362,6 +2364,7 @@
   "paNextServices": "الخدمات التالية",
   "htEmergencyTitle": "خدمات الطوارئ",
   "htDepartmentUnavailable": "تعذر تحميل عوامل تصفية الأقسام. لا يزال البحث بالاسم والتخصص متاحاً.",
+  "splashWelcome": "أهلًا بك",
   "splashLoadingLabel": "جارٍ تحميل myhealth",
   "splashSlowTitle": "يستغرق هذا وقتًا أطول من المعتاد",
   "splashSlowBody": "لا يزال myhealth قيد الإعداد. تحقق من الاتصال أو إعدادات تخزين المتصفح، ثم أعد المحاولة.",

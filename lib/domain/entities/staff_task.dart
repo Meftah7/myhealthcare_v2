@@ -7,6 +7,10 @@ import '../enums.dart';
 
 part 'staff_task.freezed.dart';
 
+/// Marks a to-do that staff added themselves. Only these can be edited or
+/// removed; work raised by the system must stay on record.
+const ownTaskPrefix = 'own:';
+
 @freezed
 abstract class StaffTask with _$StaffTask {
   const factory StaffTask({
@@ -39,6 +43,8 @@ abstract class StaffTask with _$StaffTask {
       status != TaskStatus.done && status != TaskStatus.dismissed;
 
   bool get isEscalated => escalatedAt != null;
+
+  bool get isOwn => id.startsWith(ownTaskPrefix);
 
   bool get isOverdue {
     final due = dueAt;

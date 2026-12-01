@@ -3371,7 +3371,7 @@ abstract class AppLocalizations {
   /// No description provided for @panelAnalyticsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Panel analytics'**
+  /// **'My statistics'**
   String get panelAnalyticsTitle;
 
   /// No description provided for @couldNotComputeAnalytics.
@@ -3395,7 +3395,7 @@ abstract class AppLocalizations {
   /// No description provided for @noShowRateCaption.
   ///
   /// In en, this message translates to:
-  /// **'{kept} of {total} kept slots'**
+  /// **'{kept} of {total} visits missed'**
   String noShowRateCaption(int kept, int total);
 
   /// No description provided for @cancellationRateLabel.
@@ -4043,7 +4043,7 @@ abstract class AppLocalizations {
   /// No description provided for @panelAnalyticsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'No-show rate, cancellations, utilisation'**
+  /// **'Patients, sick leaves, prescriptions and attendance'**
   String get panelAnalyticsSubtitle;
 
   /// No description provided for @preferencesSubtitle.
@@ -9329,26 +9329,38 @@ abstract class AppLocalizations {
   /// No description provided for @paOnboardBookTitle.
   ///
   /// In en, this message translates to:
-  /// **'Good care starts with a time that suits you.'**
+  /// **'Book your visit'**
   String get paOnboardBookTitle;
 
   /// No description provided for @paOnboardBookBody.
   ///
   /// In en, this message translates to:
-  /// **'Choose a doctor and find an appointment that fits your day.'**
+  /// **'Choose a clinic or doctor and pick a time that suits you.'**
   String get paOnboardBookBody;
 
   /// No description provided for @paOnboardRecordsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your health records, in one place.'**
+  /// **'Your records in one place'**
   String get paOnboardRecordsTitle;
 
   /// No description provided for @paOnboardRecordsBody.
   ///
   /// In en, this message translates to:
-  /// **'Find your reports, prescriptions and visit history. Use the assistant to get a short summary of a document.'**
+  /// **'See your appointments, results and documents.'**
   String get paOnboardRecordsBody;
+
+  /// No description provided for @paOnboardReportsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports made clearer'**
+  String get paOnboardReportsTitle;
+
+  /// No description provided for @paOnboardReportsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach a report and get a short summary. Not medical advice.'**
+  String get paOnboardReportsBody;
 
   /// No description provided for @paChatLiveStatus.
   ///
@@ -10111,6 +10123,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Department filters could not load. Name and specialty search still work.'**
   String get htDepartmentUnavailable;
+
+  /// No description provided for @splashWelcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome'**
+  String get splashWelcome;
 
   /// No description provided for @splashLoadingLabel.
   ///

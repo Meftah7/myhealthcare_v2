@@ -20,7 +20,6 @@ const _routes = <String, List<String>>{
     '/patient/home/notifications',
     '/patient/appointments',
     '/patient/appointments/book',
-    '/patient/summary',
     '/patient/settings',
     '/patient/settings/personal',
     '/patient/settings/health',

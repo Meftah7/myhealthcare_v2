@@ -853,7 +853,7 @@
   "setYourAvailabilityTooltip": "Set your availability",
   "couldNotUpdatePresence": "Could not update your presence.",
 
-  "panelAnalyticsTitle": "Panel analytics",
+  "panelAnalyticsTitle": "My statistics",
   "couldNotComputeAnalytics": "Could not compute analytics.",
   "lastNDays": "{days, plural, one{Last {days} day} other{Last {days} days}}",
   "@lastNDays": {
@@ -862,7 +862,7 @@
     }
   },
   "noShowRateLabel": "No-show rate",
-  "noShowRateCaption": "{kept} of {total} kept slots",
+  "noShowRateCaption": "{kept} of {total} visits missed",
   "@noShowRateCaption": {
     "placeholders": {
       "kept": { "type": "int" },
@@ -1053,7 +1053,7 @@
   "accountSubtitle": "Specialty, department, licence",
   "myActivitySubtitle": "Notes and prescriptions you have authored",
   "staffDirectorySubtitle": "Clinicians, specialties and live presence",
-  "panelAnalyticsSubtitle": "No-show rate, cancellations, utilisation",
+  "panelAnalyticsSubtitle": "Patients, sick leaves, prescriptions and attendance",
   "preferencesSubtitle": "Theme, text size, language, alerts",
 
   "resetPasswordTitle": "Reset your password",
@@ -2303,10 +2303,12 @@
   "paWeather": "Weather",
   "paWeightKg": "Weight (kg)",
   "paYesPlease": "Yes, Please",
-  "paOnboardBookTitle": "Good care starts with a time that suits you.",
-  "paOnboardBookBody": "Choose a doctor and find an appointment that fits your day.",
-  "paOnboardRecordsTitle": "Your health records, in one place.",
-  "paOnboardRecordsBody": "Find your reports, prescriptions and visit history. Use the assistant to get a short summary of a document.",
+  "paOnboardBookTitle": "Book your visit",
+  "paOnboardBookBody": "Choose a clinic or doctor and pick a time that suits you.",
+  "paOnboardRecordsTitle": "Your records in one place",
+  "paOnboardRecordsBody": "See your appointments, results and documents.",
+  "paOnboardReportsTitle": "Reports made clearer",
+  "paOnboardReportsBody": "Attach a report and get a short summary. Not medical advice.",
   "paChatLiveStatus": "Live AI",
   "paChatOfflineStatus": "On-device assistant · no live AI",
   "paChatReportLabel": "Document: {title}",
@@ -2442,6 +2444,7 @@
   "paNextServices": "Next services",
   "htEmergencyTitle": "Emergency Services",
   "htDepartmentUnavailable": "Department filters could not load. Name and specialty search still work.",
+  "splashWelcome": "Welcome",
   "splashLoadingLabel": "Loading myhealth",
   "splashSlowTitle": "This is taking longer than usual",
   "splashSlowBody": "myhealth is still setting up. Check your connection or browser storage settings, then try again.",
