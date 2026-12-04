@@ -597,7 +597,43 @@ void main() {
       expect(summarized, isNot(contains('998877')));
       expect(summarized, contains('HbA1c 7.9 % High'));
       expect(requests.last.body, {'topic': 'hba1c', 'lang': locale});
-      expect(find.textContaining('A laboratory report.'), findsOneWidget);
+      final formattedReply = find.byWidgetPredicate(
+        (widget) =>
+            widget is SelectableText &&
+            widget.textSpan?.toPlainText().contains('A laboratory report.') ==
+                true,
+      );
+      final reply = tester.widget<SelectableText>(formattedReply);
+      final headings = reply.textSpan!.children!
+          .whereType<TextSpan>()
+          .where((span) => span.style?.fontWeight == FontWeight.w700)
+          .map((span) => span.text!.trim());
+      expect(
+        headings,
+        locale == 'ar'
+            ? ['ماذا يقول مستندك؟', 'معلومات مهمة']
+            : ['What does your document say?', 'Important information'],
+      );
+      expect(
+        reply.textDirection,
+        locale == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+      );
+      final evidence = find.byType(ExpansionTile);
+      final quote = find.text('HbA1c 7.9 % High');
+      expect(quote, findsNothing);
+      final evidenceButton = find.descendant(
+        of: evidence,
+        matching: find.byType(ListTile),
+      );
+      await Scrollable.ensureVisible(
+        tester.element(evidenceButton),
+        alignment: .5,
+      );
+      await tester.pump();
+      await tester.tap(evidenceButton);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
+      expect(quote, findsOneWidget);
       expect(find.byKey(const ValueKey('assistant-attachment')), findsNothing);
       expect(
         find.textContaining(

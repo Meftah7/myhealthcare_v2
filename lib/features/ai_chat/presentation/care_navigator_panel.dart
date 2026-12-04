@@ -746,8 +746,11 @@ class _Bubble extends StatelessWidget {
         ? (palette.dangerContainer, palette.text)
         : (scheme.surfaceContainerHighest, scheme.onSurface);
 
+    final summary = message.reportSummary;
     final aboutDocument =
-        message.quotes.isNotEmpty || message.supported != null;
+        summary != null ||
+        message.quotes.isNotEmpty ||
+        message.supported != null;
     final source =
         isUser ||
             message.isEmergency ||
@@ -779,6 +782,9 @@ class _Bubble extends StatelessWidget {
       color: fg.withValues(alpha: .8),
       fontWeight: FontWeight.w600,
     );
+
+    final body = theme.textTheme.bodyMedium?.copyWith(color: fg);
+    const heading = TextStyle(fontWeight: FontWeight.w700);
 
     return Align(
       alignment: isUser
@@ -817,32 +823,77 @@ class _Bubble extends StatelessWidget {
               ),
               const SizedBox(height: Space.xxs),
             ],
-            SelectableText(
-              message.isGreeting
-                  ? _greetingFor(user, t, arabic: t.localeName == 'ar')
-                  : message.text,
-              style: theme.textTheme.bodyMedium?.copyWith(color: fg),
-            ),
+            if (summary != null)
+              SelectableText.rich(
+                TextSpan(
+                  children: [
+                    if (summary.overview.isNotEmpty) ...[
+                      TextSpan(
+                        text: message.arabic
+                            ? 'ماذا يقول مستندك؟\n'
+                            : 'What does your document say?\n',
+                        style: heading,
+                      ),
+                      TextSpan(text: summary.overview.join('\n')),
+                    ],
+                    if (summary.findings.isNotEmpty) ...[
+                      if (summary.overview.isNotEmpty)
+                        const TextSpan(text: '\n\n'),
+                      TextSpan(
+                        text: message.arabic
+                            ? 'معلومات مهمة\n'
+                            : 'Important information\n',
+                        style: heading,
+                      ),
+                      TextSpan(
+                        text: summary.findings
+                            .map((point) => '• $point')
+                            .join('\n'),
+                      ),
+                    ],
+                    if (summary.scanNotes.isNotEmpty) ...[
+                      if (summary.overview.isNotEmpty ||
+                          summary.findings.isNotEmpty)
+                        const TextSpan(text: '\n\n'),
+                      TextSpan(text: summary.scanNotes.join('\n')),
+                    ],
+                  ],
+                ),
+                textDirection: message.arabic
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+                style: body,
+              )
+            else
+              SelectableText(
+                message.isGreeting
+                    ? _greetingFor(user, t, arabic: t.localeName == 'ar')
+                    : message.text,
+                style: body,
+              ),
             if (message.quotes.isNotEmpty) ...[
               const SizedBox(height: Space.xs),
-              Text(t.paFromYourReport, style: small),
-              for (final q in message.quotes)
-                Container(
-                  margin: const EdgeInsets.only(top: Space.xxs),
-                  padding: const EdgeInsetsDirectional.only(start: Space.xs),
-                  decoration: BoxDecoration(
-                    border: BorderDirectional(
-                      start: BorderSide(color: palette.link, width: 3),
-                    ),
-                  ),
-                  child: SelectableText(
-                    q,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: fg,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
+              Material(
+                type: MaterialType.transparency,
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text(t.paFromYourReport, style: small),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final quote in message.quotes)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: Space.xs),
+                        child: SelectableText(
+                          quote,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: fg,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ],
             if (message.note != null) ...[
               const SizedBox(height: Space.xs),
