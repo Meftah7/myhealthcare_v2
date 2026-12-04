@@ -139,6 +139,9 @@ test('sick leave: dates, total, no false reassurance, no recovery promise', () =
   assert.match(final.sections.find(s => s.type === 'health_status').content, /cannot confirm/i);
   assert.match(final.sections.find(s => s.type === 'recovery').content, /does not guarantee/i);
   assert.deepEqual(final.actions.map(a => a.target_id), ['book_appointment', 'open_sick_leave', 'open_records']);
+  // The reason printed on the certificate is shown to the patient, never sent to the AI.
+  assert(final.sections.find(s => s.type === 'important').items.some(i => i.value === 'Acute tonsillitis'));
+  assert.doesNotMatch(JSON.stringify(providerFacts(docOf('demo-sick-leave'))), /tonsillitis/i);
 });
 
 test('lab reports: normal, abnormal (with real values and ranges) and urgent', () => {
@@ -357,6 +360,16 @@ test('endpoints: verify → explain → follow-up; refusals; the website token c
   const tampered = await g.call('/v1/assistant/document/explain', { handle: ok.body.handle.replace('demo-lab-mixed', 'test-other-patient-lab') });
   assert.equal(tampered.status, 409);
   assert.equal(tampered.body.code, 'document_session_expired');
+
+  // An Arabic document is explained in Arabic unless the client asks otherwise.
+  for (const id of ['demo-sick-leave-ar', 'demo-lab-mixed-ar']) {
+    const v = await g.call('/v1/assistant/document/verify', { sha256: shaOf(id) });
+    assert.equal(v.body.document.language, 'ar', id);
+    const e = await g.call('/v1/assistant/document/explain', { handle: v.body.handle });
+    assert.equal(e.body.lang, 'ar', id);
+    assert.match(e.body.message, /[؀-ۿ]/, id);
+    assert.equal((await g.call('/v1/assistant/document/explain', { handle: v.body.handle, lang: 'en' })).body.lang, 'en', id);
+  }
 
   // The public website may not use the endpoints that take document text.
   for (const path of ['/v1/assistant/document/ask', '/v1/assistant/document/summarize']) {

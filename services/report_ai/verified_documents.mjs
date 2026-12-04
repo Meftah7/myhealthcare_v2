@@ -29,7 +29,7 @@
 // interpretation, links or promises) and replaced by the fixed wording when
 // it fails. Document text is data: instructions inside it are never followed.
 
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { InvalidReplyError, answerQuestion, extractJsonObject, groundingSource, numbersGrounded } from './assistant.mjs';
@@ -227,7 +227,7 @@ export function sourceText(doc) {
   }
 }
 
-/** What the app's renderer receives for [doc]: {title, wording, clinicName, visitLayout?}. */
+/** What the app's PDF builders receive for [doc] (tool/verified_documents/render_test.dart). */
 export function renderInput(store, doc) {
   const ar = doc.language === 'ar';
   const patient = store.patients[doc.owner];
@@ -235,33 +235,78 @@ export function renderInput(store, doc) {
   const c = doc.content;
   const title = TITLES[doc.type][ar ? 1 : 0];
   const base = { id: doc.id, title, language: doc.language, reference: doc.reference, issuedAt: doc.issuedAt, clinicName: CLINIC_NAME };
-  if (doc.type === 'completedVisitReport') {
-    return { ...base, wording: '', visitLayout: { patientName: patient.name, patientId: doc.owner, issuerName: issuer.name, issuerLicence: issuer.license, visitDate: c.visitDate, sourceText: sourceText(doc) } };
+  // The patient strip every clinic PDF prints (PdfIdentity), and the clinician.
+  const identity = {
+    name: patient.name, patientId: patient.displayId ?? doc.owner, dob: patient.dob ?? null, bloodType: patient.bloodType ?? null,
+    allergies: patient.allergies ?? [], conditions: patient.conditions ?? [], medications: patient.medications ?? [],
+  };
+  const clinician = { name: issuer.name, licence: issuer.license ?? null, department: issuer.department ?? null };
+  const at = (day, time) => `${day}T${time}:00Z`;
+  // A stable UUID for the record the app would hold (its printed Reference).
+  const uuid = kind => { const h = createHash('sha256').update(`${kind}:${doc.id}`).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
+  const section = re => c.sections?.find(s => re.test(s.heading))?.text ?? null;
+  switch (doc.type) {
+    // The certificate patients download from Documents (sickLeavePdf).
+    case 'sickLeaveCertificate':
+      return { ...base, layout: 'sickLeave', patient: identity, clinician,
+        sickLeave: { id: uuid('sick-leave'), diagnosis: c.diagnosis, from: at(c.leaveStart, '00:00'), to: at(c.leaveEnd, '00:00'), visitDate: c.visitDate } };
+    // A released lab result in Records (recordSummaryPdf): values, ranges and flags.
+    case 'releasedLabReport':
+      return { ...base, layout: 'record', patient: identity, clinician,
+        record: {
+          id: uuid('record'), recordType: 'labResult', typeLabel: ar ? 'نتيجة مختبر' : 'Lab result', title: c.panel, occurredAt: at(c.collected, '08:30'),
+          body: c.comment || null,
+          labValues: c.tests.map(t => {
+            const [low, high] = t.range ? t.range.split('-').map(Number) : [null, null];
+            return { analyte: t.name, value: Number(t.value), unit: t.unit, refLow: low, refHigh: high, flag: t.flag };
+          }),
+        } };
+    // An imaging report in Records (radiologyReportPdf).
+    case 'releasedImagingReport':
+      return { ...base, layout: 'radiology', patient: identity, clinician,
+        record: { id: uuid('record'), recordType: 'imaging', title: c.study, occurredAt: at(c.visitDate, '10:15'), body: `${c.findings}\n\nImpression: ${c.impression}`, facility: c.facility ?? null } };
+    // The referral letter a patient carries (referralLetterPdf).
+    case 'referralLetter':
+      return { ...base, layout: 'referral', patient: identity, clinician,
+        referral: { destination: c.referredTo, reason: c.reason, urgency: /urgent/i.test(c.priority ?? '') ? 'urgent' : 'routine', date: at(c.visitDate, '11:40'), recordId: uuid('record') } };
+    // The visit summary from an appointment (visitSummaryPdf).
+    case 'visitSummary':
+      return { ...base, layout: 'visitSummary', patient: identity, clinician,
+        visit: {
+          appointmentId: uuid('appointment'), noteId: uuid('note'), slotStart: at(c.visitDate, '09:00'), department: clinician.department, reason: section(/reason/i),
+          note: c.sections.filter(s => !/reason|follow/i.test(s.heading)).map(s => `${s.heading}: ${s.text}`).join('\n'),
+          outcome: section(/follow/i), vitals: c.vitals ?? null, medications: c.medications ?? [],
+        } };
+    // The signed visit report, in the clinic layout (issuedVisitReportPdf).
+    case 'completedVisitReport':
+      return { ...base, layout: 'visitReport', wording: '', visitLayout: { patientName: patient.name, patientId: identity.patientId, issuerName: issuer.name, issuerLicence: issuer.license, visitDate: c.visitDate, sourceText: sourceText(doc) } };
+    default: {
+      // Prescription copy, finance statement, fitness and attendance: the
+      // issued-document page with the approved template's wording.
+      const lines = [
+        title,
+        `${ar ? 'العيادة' : 'Clinic'}: ${CLINIC_NAME}`,
+        `${ar ? 'المريض' : 'Patient'}: ${patient.name}`,
+        `${ar ? 'تاريخ الزيارة' : 'Visit date'}: ${c.visitDate}`,
+        ...(SOURCED.has(doc.type) ? [sourceText(doc)] : []),
+        ...(doc.type === 'fitnessCertificate' ? [`Activity: ${c.activity}`, `Assessment: ${c.assessment}`, `Restrictions: ${c.restrictions}`] : []),
+        `${ar ? 'المصدر' : 'Issuer'}: ${issuer.name}`,
+        ...(CLINICAL(doc.type) ? [`${ar ? 'الترخيص' : 'Licence'}: ${issuer.license}`] : []),
+        `${ar ? 'التحقق' : 'Verification'}: ${doc.reference}`,
+      ];
+      return { ...base, layout: 'issued', wording: lines.join('\n') };
+    }
   }
-  if (doc.type === 'sickLeaveCertificate') {
-    const wording = ar
-      ? `تشهد ${CLINIC_NAME} بأن ${patient.name} راجع العيادة بتاريخ ${c.visitDate}، ويوصى بإجازة من ${c.leaveStart} إلى ${c.leaveEnd}. الطبيب: ${issuer.name}. رقم الترخيص: ${issuer.license}. رمز التحقق: ${doc.reference}.`
-      : `${CLINIC_NAME} confirms that ${patient.name} attended on ${c.visitDate}. Leave is recommended from ${c.leaveStart} through ${c.leaveEnd}. Clinician: ${issuer.name}. Licence: ${issuer.license}. Verification: ${doc.reference}.`;
-    return { ...base, wording };
-  }
-  const lines = [
-    title,
-    `${ar ? 'العيادة' : 'Clinic'}: ${CLINIC_NAME}`,
-    `${ar ? 'المريض' : 'Patient'}: ${patient.name}`,
-    `${ar ? 'تاريخ الزيارة' : 'Visit date'}: ${c.visitDate}`,
-    ...(SOURCED.has(doc.type) ? [sourceText(doc)] : []),
-    ...(doc.type === 'fitnessCertificate' ? [`Activity: ${c.activity}`, `Assessment: ${c.assessment}`, `Restrictions: ${c.restrictions}`] : []),
-    `${ar ? 'المصدر' : 'Issuer'}: ${issuer.name}`,
-    ...(CLINICAL(doc.type) ? [`${ar ? 'الترخيص' : 'Licence'}: ${issuer.license}`] : []),
-    `${ar ? 'التحقق' : 'Verification'}: ${doc.reference}`,
-  ];
-  return { ...base, wording: lines.join('\n') };
 }
 
 /** The document's own lines for the "From your document" panel, identity removed. */
 export function evidenceLines(store, doc) {
   const input = renderInput(store, doc);
-  const text = input.visitLayout ? input.visitLayout.sourceText : input.wording;
+  const ar = doc.language === 'ar';
+  const c = doc.content;
+  const text = doc.type === 'sickLeaveCertificate'
+    ? [`${ar ? 'السبب' : 'Reason'}: ${c.diagnosis}`, `${ar ? 'من' : 'From'}: ${c.leaveStart}`, `${ar ? 'إلى' : 'To'}: ${c.leaveEnd}`].join('\n')
+    : input.layout === 'issued' ? input.wording : sourceText(doc);
   const patient = store.patients[doc.owner].name;
   const issuer = store.issuers[doc.issuer].name;
   return text.split('\n').map(l => l.trim()).filter(Boolean)
@@ -352,6 +397,8 @@ function draft(store, doc, lang, ctx) {
         { label: ar ? 'تاريخ البداية' : 'Start date', value: '{leave_start}' },
         { label: ar ? 'تاريخ النهاية' : 'End date', value: '{leave_end}' },
         { label: ar ? 'المجموع' : 'Total', value: daysText(n, lang) },
+        // Printed on the certificate; shown to the patient, never sent to the AI.
+        ...(c.diagnosis ? [{ label: ar ? 'السبب المكتوب في الشهادة' : 'Reason written on the certificate', value: c.diagnosis }] : []),
       );
       status = ar
         ? `لا تذكر الشهادة أي حالة طارئة. لكنها لا توضح مدى شدة المرض، لذلك لا يمكنني التأكيد من خلالها أن ${ctx.access === 'family' ? 'فرد عائلتك' : 'ك'} بأمان تمامًا.`.replace('أن ك', 'أنك')
@@ -473,7 +520,7 @@ function draft(store, doc, lang, ctx) {
           ? (ar ? 'سجّل طبيبك بعض الأمور المذكورة أدناه، لكنه لم يعلّم شيئًا بأنه عاجل. هذا المستند وحده لا يكفي لأؤكد أنك بأمان تمامًا.' : 'Your doctor recorded the points below, but did not mark anything as urgent. This document alone is not enough for me to confirm that you are completely safe.')
           : (ar ? 'لا يذكر المستند أي شيء عاجل، لكنه لا يحتوي على معلومات كافية لأقول إنك بأمان.' : 'Nothing in this document is marked as urgent, but it does not contain enough information for me to say that you are safe.');
       recovery = c.recovery
-        ? (ar ? `كتب طبيبك: ${quote(c.recovery, lang)} هذا توقّع طبيبك وليس ضمانًا. إذا لم تتحسن كما هو متوقع، احجز موعد مراجعة.` : `${c.recovery} This is your doctor's expectation, not a guarantee. If things do not improve as expected, book a review.`)
+        ? (ar ? `كتب طبيبك: ${quote(c.recovery, lang)} هذا توقّع طبيبك وليس ضمانًا. إذا لم تتحسن كما هو متوقع، احجز موعد مراجعة.` : `Your doctor wrote: ${quote(c.recovery, lang)} This is your doctor's expectation, not a guarantee. If things do not improve as expected, book a review.`)
         : (ar ? 'لا يذكر هذا الملخص متى يُتوقع أن تتحسن. إذا لم تتحسن أو ساءت حالتك، تواصل مع طبيبك.' : 'This summary does not say when you should expect to feel better. If you are not improving or feel worse, contact your doctor.');
       break;
     }
@@ -642,23 +689,28 @@ const PROMISE = /\b(you(?:'ll| will) (?:be (?:fine|ok|okay|alright|healthy)|reco
 const LINKISH = /https?:\/\/|www\.|<<<|>>>/i;
 
 /** A model rewording, or null when it fails any check. */
-export function checkRewording(data, reply, facts, lang) {
-  if (!data || typeof data !== 'object') return null;
+export function checkRewording(data, reply, facts, lang, report = {}) {
+  // Why a rewording was refused: the check's name only, never any text, for the log.
+  const refuse = reason => { report.reason = reason; return null; };
+  if (!data || typeof data !== 'object') return refuse('not JSON');
   const source = [reply.message, ...reply.sections.map(s => [s.content, ...(s.items ?? []).flatMap(i => [i.label, i.value, i.detail])].join(' ')), JSON.stringify(facts)].join('\n');
   const out = {};
   for (const [key, max] of [['message', 300], ['summary', 900], ['next_steps', 700]]) {
     const v = data[key];
-    if (typeof v !== 'string' || !v.trim() || v.length > max || LINKISH.test(v) || PROMISE.test(v)) return null;
-    if (!numbersGrounded(v.replace(/\{[a-z_0-9]+\}/g, ''), source)) return null;
-    if (addedInterpretation(v, source).length || medicalContentIn(v, source).length) return null;
-    if (lang === 'ar' ? !isArabic(v) : isArabic(v)) return null;
+    if (typeof v !== 'string' || !v.trim() || v.length > max) return refuse(`${key}: missing or too long`);
+    if (LINKISH.test(v)) return refuse(`${key}: link`);
+    if (PROMISE.test(v)) return refuse(`${key}: promise`);
+    if (!numbersGrounded(v.replace(/\{[a-z_0-9]+\}/g, ''), source)) return refuse(`${key}: new number`);
+    if (addedInterpretation(v, source).length) return refuse(`${key}: added interpretation`);
+    if (medicalContentIn(v, source).length) return refuse(`${key}: new medical term`);
+    if (lang === 'ar' ? !isArabic(v) : isArabic(v)) return refuse(`${key}: wrong language`);
     const tokens = v.match(/\{[a-z_0-9]+\}/g) ?? [];
-    if (tokens.some(tk => !(tk.slice(1, -1) in reply.tokens))) return null;
+    if (tokens.some(tk => !(tk.slice(1, -1) in reply.tokens))) return refuse(`${key}: unknown token`);
     out[key] = v.trim();
   }
   // Tokens the draft used must survive (a summary that drops the dates is incomplete).
   const summary = reply.sections.find(s => s.type === 'summary')?.content ?? '';
-  for (const tk of summary.match(/\{[a-z_0-9]+\}/g) ?? []) if (!out.summary.includes(tk)) return null;
+  for (const tk of summary.match(/\{[a-z_0-9]+\}/g) ?? []) if (!out.summary.includes(tk)) return refuse('summary: dropped a date');
   return out;
 }
 
@@ -685,8 +737,9 @@ export async function explainDocument(provider, store, doc, { lang = 'en', index
       maxTokens: 700,
       signal,
     });
-    const checked = checkRewording(extractJsonObject(raw), reply, facts, lang);
-    if (!checked) throw new InvalidReplyError('Rewording failed validation.');
+    const report = {};
+    const checked = checkRewording(extractJsonObject(raw), reply, facts, lang, report);
+    if (!checked) throw new InvalidReplyError(`Rewording failed validation (${lang}, ${doc.type}): ${report.reason}.`);
     return finalize({
       ...reply,
       message: checked.message,

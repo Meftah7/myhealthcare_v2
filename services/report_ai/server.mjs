@@ -283,7 +283,8 @@ export function createGateway({
       const body = await readJson(req, 2048);
       onlyFields(body, ['handle', 'lang', 'simple']);
       const { doc, access, relationship } = openHandle(body.handle);
-      const lang = body.lang === 'ar' ? 'ar' : 'en';
+      // Without a language from the client, explain in the document's own language.
+      const lang = ['en', 'ar'].includes(body.lang) ? body.lang : doc.language;
       const simple = body.simple === true;
       limit(`${client}:${address(req)}`, 'document-explain', ASSISTANT_PER_MINUTE);
       const key = `${doc.id}:${lang}:${simple}:${access}`;

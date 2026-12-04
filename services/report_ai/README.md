@@ -118,8 +118,12 @@ and treatment questions get the fixed refusal; emergencies get the emergency
 message first.
 
 The registry holds the FICTIONAL demo documents of the public demo account
-(`public-demo`), one or more per issued type, rendered with the app's own
-`IssuedSickLeavePdf`:
+(`public-demo`), one or more per issued type, in English and Arabic, rendered with
+the app's own PDF builders, so each is what a patient downloads in the app: the
+clinic layout (`sickLeavePdf`, `recordSummaryPdf`, `radiologyReportPdf`,
+`referralLetterPdf`, `visitSummaryPdf`, the visit report) and the issued-document
+page for prescription copies, finance statements, fitness and attendance. An
+Arabic document is explained in Arabic unless the client asks otherwise:
 
 ```text
 node tools/verified_documents.mjs prepare
