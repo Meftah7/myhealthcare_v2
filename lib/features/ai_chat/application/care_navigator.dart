@@ -53,6 +53,25 @@ enum ChatKind {
   error,
 }
 
+/// Parts of a document summary as shown in the chat.
+class ReportSummaryContent {
+  const ReportSummaryContent({
+    required this.overview,
+    required this.findings,
+    this.scanNotes = const [],
+  });
+
+  final List<String> overview;
+  final List<String> findings;
+  final List<String> scanNotes;
+
+  String get text => [
+    ...overview,
+    for (final point in findings) '• $point',
+    ...scanNotes,
+  ].join('\n');
+}
+
 class ChatMessage {
   const ChatMessage(
     this.role,
@@ -61,6 +80,7 @@ class ChatMessage {
     this.kind = ChatKind.guide,
     this.quotes = const [],
     this.documentExplanation,
+    this.reportSummary,
     this.supported,
     this.note,
     this.processing,
@@ -85,6 +105,7 @@ class ChatMessage {
   /// Excerpts verified on the server to appear verbatim in the document.
   final List<String> quotes;
   final DocumentExplanation? documentExplanation;
+  final ReportSummaryContent? reportSummary;
 
   /// For document lookups: false when the document does not say.
   final bool? supported;
@@ -856,10 +877,15 @@ class CareNavigator extends Notifier<CareNavigatorState> {
       if (!summary.readable) return false;
       _documentSentRedacted = true;
       _processing = (topic: null, kind: ChatKind.live, document: true);
+      final content = ReportSummaryContent(
+        overview: [summary.overview],
+        findings: summary.points,
+      );
       _append(
         ChatMessage(
           ChatRole.model,
-          [summary.overview, for (final p in summary.points) '• $p'].join('\n'),
+          content.text,
+          reportSummary: content,
           kind: ChatKind.live,
           arabic: arabic,
           quotes: summary.quotes,
@@ -1376,22 +1402,28 @@ class CareNavigator extends Notifier<CareNavigatorState> {
     final excerpts = points.isEmpty
         ? readableReportExcerpts(report.text)
         : const <String>[];
+    final content = ReportSummaryContent(
+      overview: [
+        if (points.isEmpty)
+          arabic
+              ? 'لم أتمكن من مطابقة نتائج واضحة مع فحوصات مدعومة. راجع النص في المستند الأصلي.'
+              : 'I could not reliably match any values to a supported test. Review the text in the original document.',
+        if (points.isEmpty && report.text.isNotEmpty) summary.overview,
+        for (final excerpt in excerpts)
+          '${arabic ? 'يذكر المستند' : 'The document states'} “$excerpt”',
+      ],
+      findings: points,
+      scanNotes: [
+        for (final page in report.scannedText.entries)
+          _scanNote(page.key, page.value, arabic),
+      ],
+    );
     _processing = (topic: null, kind: ChatKind.summary, document: true);
     _append(
       ChatMessage(
         ChatRole.model,
-        [
-          if (points.isEmpty)
-            arabic
-                ? 'لم أتمكن من مطابقة نتائج واضحة مع فحوصات مدعومة. راجع النص في المستند الأصلي.'
-                : 'I could not reliably match any values to a supported test. Review the text in the original document.',
-          if (points.isEmpty && report.text.isNotEmpty) summary.overview,
-          for (final excerpt in excerpts)
-            '${arabic ? 'يذكر المستند' : 'The document states'} “$excerpt”',
-          for (final p in points) '• $p',
-          for (final page in report.scannedText.entries)
-            _scanNote(page.key, page.value, arabic),
-        ].join('\n'),
+        content.text,
+        reportSummary: content,
         kind: ChatKind.summary,
         arabic: arabic,
         note: report.unreadablePages.isNotEmpty

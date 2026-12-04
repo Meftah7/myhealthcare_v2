@@ -338,14 +338,13 @@ void main() {
     final removeDoctor = find.byKey(
       const ValueKey('shortcut-remove-find-doctor'),
     );
-    final palette = PatientPalette.of(tester.element(removeDoctor));
     expect(
       tester
           .widget<IconButton>(removeDoctor)
           .style!
-          .foregroundColor!
+          .backgroundColor!
           .resolve({}),
-      palette.danger,
+      Colors.red,
     );
     await tester.tap(removeDoctor);
     await _settle(tester);
@@ -362,9 +361,9 @@ void main() {
       tester
           .widget<IconButton>(addMedications)
           .style!
-          .foregroundColor!
+          .backgroundColor!
           .resolve({}),
-      palette.success,
+      Colors.green,
     );
     final medicationsTile = find.byKey(const ValueKey('catalog-medications'));
     expect(

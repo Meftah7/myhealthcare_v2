@@ -90,6 +90,10 @@ void main() {
           state.messages.where((m) => m.kind == ChatKind.summary),
           hasLength(1),
         );
+        final summary = state.messages
+            .singleWhere((message) => message.kind == ChatKind.summary)
+            .reportSummary!;
+        expect(summary.findings.join(' '), contains('140 mg/dL'));
         expect(state.messages.last.kind, ChatKind.live);
         expect(fake.topics.single.topic, CareGuideTopic.hba1c);
         final result = await _say(

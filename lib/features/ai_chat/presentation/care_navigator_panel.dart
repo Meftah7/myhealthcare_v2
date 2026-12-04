@@ -746,8 +746,11 @@ class _Bubble extends StatelessWidget {
         ? (palette.dangerContainer, palette.text)
         : (scheme.surfaceContainerHighest, scheme.onSurface);
 
+    final summary = message.reportSummary;
     final aboutDocument =
-        message.quotes.isNotEmpty || message.supported != null;
+        summary != null ||
+        message.quotes.isNotEmpty ||
+        message.supported != null;
     final source =
         isUser ||
             message.isEmergency ||
@@ -781,6 +784,8 @@ class _Bubble extends StatelessWidget {
     );
     final bodyStyle = theme.textTheme.bodyMedium?.copyWith(color: fg);
     final document = message.documentExplanation;
+
+    const heading = TextStyle(fontWeight: FontWeight.w700);
 
     return Align(
       alignment: isUser
@@ -836,6 +841,47 @@ class _Bubble extends StatelessWidget {
                   ],
                 ),
                 textDirection: document.arabic
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+                style: bodyStyle,
+              )
+            else if (summary != null)
+              SelectableText.rich(
+                TextSpan(
+                  children: [
+                    if (summary.overview.isNotEmpty) ...[
+                      TextSpan(
+                        text: message.arabic
+                            ? 'ماذا يقول مستندك؟\n'
+                            : 'What does your document say?\n',
+                        style: heading,
+                      ),
+                      TextSpan(text: summary.overview.join('\n')),
+                    ],
+                    if (summary.findings.isNotEmpty) ...[
+                      if (summary.overview.isNotEmpty)
+                        const TextSpan(text: '\n\n'),
+                      TextSpan(
+                        text: message.arabic
+                            ? 'معلومات مهمة\n'
+                            : 'Important information\n',
+                        style: heading,
+                      ),
+                      TextSpan(
+                        text: summary.findings
+                            .map((point) => '• $point')
+                            .join('\n'),
+                      ),
+                    ],
+                    if (summary.scanNotes.isNotEmpty) ...[
+                      if (summary.overview.isNotEmpty ||
+                          summary.findings.isNotEmpty)
+                        const TextSpan(text: '\n\n'),
+                      TextSpan(text: summary.scanNotes.join('\n')),
+                    ],
+                  ],
+                ),
+                textDirection: message.arabic
                     ? TextDirection.rtl
                     : TextDirection.ltr,
                 style: bodyStyle,
