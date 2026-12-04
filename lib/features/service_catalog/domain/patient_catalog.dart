@@ -432,6 +432,7 @@ abstract final class PatientCatalog {
       medications,
     ],
     QuickAccessGroup.care: [
+      findDoctor,
       bookAppointment,
       visitedDoctors,
       messages,

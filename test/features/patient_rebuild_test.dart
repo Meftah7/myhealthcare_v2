@@ -141,6 +141,7 @@ void main() {
           'documents',
           'explain-report',
           'nutrition',
+          'find-doctor',
           'book-appointment',
           'visited-doctors',
           'messages',
@@ -327,16 +328,54 @@ void main() {
     // Supplementary features carry a visible Future work label.
     expect(find.text('Future work'), findsWidgets);
 
+    for (final id in ['book-appointment', 'documents', 'explain-report']) {
+      expect(find.byKey(ValueKey('tool-$id')), findsOneWidget);
+      expect(find.byKey(ValueKey('catalog-$id')), findsNothing);
+    }
+
     await tester.tap(find.byKey(const ValueKey('shortcuts-edit')));
     await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('shortcut-remove-find-doctor')));
+    final removeDoctor = find.byKey(
+      const ValueKey('shortcut-remove-find-doctor'),
+    );
+    final palette = PatientPalette.of(tester.element(removeDoctor));
+    expect(
+      tester
+          .widget<IconButton>(removeDoctor)
+          .style!
+          .foregroundColor!
+          .resolve({}),
+      palette.danger,
+    );
+    await tester.tap(removeDoctor);
     await _settle(tester);
+    expect(find.byKey(const ValueKey('catalog-find-doctor')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('shortcut-add-find-doctor')),
+      findsOneWidget,
+    );
     final addMedications = find.byKey(
       const ValueKey('shortcut-add-medications'),
     );
     await tester.ensureVisible(addMedications);
+    expect(
+      tester
+          .widget<IconButton>(addMedications)
+          .style!
+          .foregroundColor!
+          .resolve({}),
+      palette.success,
+    );
+    final medicationsTile = find.byKey(const ValueKey('catalog-medications'));
+    expect(
+      tester
+          .getRect(medicationsTile)
+          .contains(tester.getCenter(addMedications)),
+      isTrue,
+    );
     await tester.tap(addMedications);
     await _settle(tester);
+    expect(medicationsTile, findsNothing);
 
     c.read(routerProvider).go(AppRoutes.patientServices);
     await _settle(tester);
@@ -360,6 +399,9 @@ void main() {
     expect(find.byKey(const ValueKey('tool-find-doctor')), findsNothing);
     expect(find.byKey(const ValueKey('tool-medications')), findsOneWidget);
     expect(find.byKey(const ValueKey('tool-nutrition')), findsOneWidget);
+    expect(find.byKey(const ValueKey('catalog-nutrition')), findsNothing);
+    expect(find.byKey(const ValueKey('catalog-medications')), findsNothing);
+    expect(find.byKey(const ValueKey('catalog-find-doctor')), findsOneWidget);
     expect(find.byKey(const ValueKey('shortcuts-edit')), findsOneWidget);
 
     // Messages is its own branch at its preserved path.

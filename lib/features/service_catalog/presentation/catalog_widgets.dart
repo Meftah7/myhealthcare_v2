@@ -147,13 +147,23 @@ class CatalogGrid extends StatelessWidget {
   }
 }
 
-/// Home "Quick Access": every relocated patient feature, grouped, directly
-/// below the Services carousel.
-class QuickAccessSection extends StatelessWidget {
+/// Home features that are not already pinned in the shortcut row.
+class QuickAccessSection extends ConsumerWidget {
   const QuickAccessSection({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pinned = ref
+        .watch(homeShortcutsProvider.select((state) => state.items))
+        .toSet();
+    final groups = {
+      for (final entry in PatientCatalog.quickAccess.entries)
+        entry.key: entry.value.where((item) => !pinned.contains(item)).toList(),
+    };
+    if (groups.values.every((items) => items.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final palette = PatientPalette.of(context);
@@ -166,20 +176,21 @@ class QuickAccessSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeading(t.paQuickAccess, subtitle: t.paQuickAccessSubtitle),
-        for (final entry in PatientCatalog.quickAccess.entries) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: Space.xs, bottom: Space.sm),
-            child: Text(
-              groupTitle(entry.key),
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: palette.textMuted,
-                fontWeight: FontWeight.w600,
+        for (final entry in groups.entries)
+          if (entry.value.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: Space.xs, bottom: Space.sm),
+              child: Text(
+                groupTitle(entry.key),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: palette.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-          CatalogGrid(items: entry.value),
-          const SizedBox(height: Space.sm),
-        ],
+            CatalogGrid(items: entry.value),
+            const SizedBox(height: Space.sm),
+          ],
       ],
     );
   }
@@ -325,7 +336,9 @@ class _ShortcutControl extends ConsumerWidget {
     if (!showControl) return child;
     final t = AppLocalizations.of(context)!;
     final action = remove ? t.removeButton : t.addButton;
+    final palette = PatientPalette.of(context);
     return Stack(
+      fit: StackFit.passthrough,
       children: [
         child,
         PositionedDirectional(
@@ -336,6 +349,12 @@ class _ShortcutControl extends ConsumerWidget {
             key: ValueKey('shortcut-${remove ? 'remove' : 'add'}-${item.id}'),
             tooltip: '$action · ${item.title(t)}',
             icon: Icon(remove ? Icons.remove : Icons.add, size: 20),
+            style: IconButton.styleFrom(
+              foregroundColor: remove ? palette.danger : palette.success,
+              backgroundColor: remove
+                  ? palette.dangerContainer
+                  : palette.successContainer,
+            ),
             onPressed: saving
                 ? null
                 : () => ref
