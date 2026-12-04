@@ -380,14 +380,20 @@ void main() {
     await _settle(tester);
     expect(find.text('Health Tools'), findsNothing);
     expect(find.text('Future work extensions'), findsNothing);
-    expect(find.byType(ServicePromotionCard), findsOneWidget);
-    expect(
-      tester
-          .widget<ServicePromotionCard>(find.byType(ServicePromotionCard))
-          .item,
+    final carousel = find.byType(ServiceCarousel);
+    expect(tester.widget<ServiceCarousel>(carousel).items, [
+      PatientCatalog.bookAppointment,
+      PatientCatalog.explainReport,
+      PatientCatalog.virtualCare,
       PatientCatalog.homeVisits,
-    );
-    await tester.tap(find.byKey(const ValueKey('shortcut-add-nutrition')));
+    ]);
+    for (final item in PatientCatalog.promotions) {
+      expect(find.byKey(ValueKey('catalog-${item.id}')), findsNothing);
+    }
+    final addNutrition = find.byKey(const ValueKey('shortcut-add-nutrition'));
+    await tester.ensureVisible(addNutrition);
+    await tester.pump();
+    await tester.tap(addNutrition);
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('shortcuts-save')));
     await _settle(tester);

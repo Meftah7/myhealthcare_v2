@@ -1,4 +1,4 @@
-/// The Services tab features Home Visits above a single catalogue grid.
+/// The Services tab shares Home's featured cards above the catalogue grid.
 library;
 
 import 'package:flutter/material.dart';
@@ -27,7 +27,7 @@ class ServicesScreen extends StatelessWidget {
       ),
       children: [
         const SizedBox(height: Space.sm),
-        ServicePromotionCard(item: PatientCatalog.homeVisits),
+        ServiceCarousel(items: PatientCatalog.promotions),
         const SizedBox(height: Space.md),
         CatalogGrid(items: PatientCatalog.services),
       ],

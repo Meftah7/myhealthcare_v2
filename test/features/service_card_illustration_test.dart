@@ -186,10 +186,7 @@ void main() {
 
     c.read(routerProvider).go(AppRoutes.patientServices);
     await _settle(tester);
-    final featured = _card('home-visits');
-    expect(featured, findsOneWidget);
-    await tester.tap(featured);
-    await _settle(tester);
+    await open('home-visits');
     expect(_path(c), AppRoutes.patientHomeVisit);
 
     // Explain a Report goes straight to choosing a document (no form).
@@ -197,7 +194,7 @@ void main() {
     final original = FilePickerPlatform.instance;
     FilePickerPlatform.instance = picker;
     addTearDown(() => FilePickerPlatform.instance = original);
-    c.read(routerProvider).go(AppRoutes.patientHome);
+    c.read(routerProvider).go(AppRoutes.patientServices);
     await _settle(tester);
     await open('explain-report');
     expect(picker.fileType, FileType.any);

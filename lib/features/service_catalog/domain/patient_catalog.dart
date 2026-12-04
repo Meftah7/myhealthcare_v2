@@ -412,7 +412,7 @@ abstract final class PatientCatalog {
     explainReport,
   ];
 
-  /// Featured service cards on Home.
+  /// Featured cards shared by Home and Services.
   static final promotions = [
     bookAppointment,
     explainReport,
@@ -444,15 +444,12 @@ abstract final class PatientCatalog {
   /// Drawer: supplementary account tools (account basics are core rows).
   static final drawerTools = [family, billing, feedback];
 
-  /// Services tab tiles, below the featured Home Visits card.
+  /// Services tab tiles below the featured cards.
   static final services = [
-    bookAppointment,
     records,
     documents,
-    explainReport,
     nutrition,
     specialtyGuide,
-    virtualCare,
     eReferral,
     healthTrackers,
     wearables,
