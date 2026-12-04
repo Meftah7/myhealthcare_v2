@@ -19,6 +19,17 @@
 //   POST /v1/reports/explain      earlier explain contract (now a summary)
 //   POST /v1/demo/sample-answer   public website demo: {sampleId, intent, lang}
 //                                 about a bundled FICTIONAL sample report only
+//   POST /v1/assistant/document/verify    {sha256, reference?} -> a handle for
+//                                 a MyHealth-issued document found in the
+//                                 trusted registry, or the fixed refusal
+//   POST /v1/assistant/document/explain   {handle, lang?, simple?}
+//   POST /v1/assistant/document/followup  {handle, question, history?, lang?}
+//                                 (verified_documents.mjs: content comes from
+//                                 the registry, never from the client)
+//
+// Clients listed in REPORT_AI_VERIFIED_ONLY_TOKENS (the public website) may
+// discuss verified documents only: every endpoint that accepts document text
+// refuses them with 403 verification_required.
 //
 // Boundary: the gateway authenticates the client installation (a configured
 // client token, compared by hash), not the patient — a token in a public web
@@ -43,6 +54,10 @@ import { answerSample, loadDemoSamples } from './demo_sample.mjs';
 import { answerAssistant, createAnswerCache } from './in_app_assistant.mjs';
 import { askRedacted, summarizeRedacted } from './document_assistant.mjs';
 import { createKnowledgeIndex, loadKnowledge } from './knowledge.mjs';
+import {
+  DEFAULT_ACCOUNT, answerDocumentFollowUp, createDocumentSessions, documentCard, evidenceLines, explainDocument,
+  loadDocumentStore, accessFor, unverifiedReply, verifyDocument,
+} from './verified_documents.mjs';
 
 const MAX_BODY = 192 * 1024;
 /** Document text up to LIMITS.summaryTextChars, in UTF-8 (Arabic: 2 bytes). */
@@ -86,6 +101,8 @@ class GatewayError extends Error {
 }
 
 const sha256 = value => createHash('sha256').update(value).digest();
+/** Endpoints that take document text from the caller. */
+const RAW_TEXT_PATHS = new Set(['/v1/assistant/document/summarize', '/v1/assistant/document/ask', '/v1/documents/summarize', '/v1/reports/chat', '/v1/reports/explain']);
 
 /** A provider failure as a gateway error — never the provider's details. */
 function providerFailure(error) {
@@ -105,9 +122,12 @@ function providerFailure(error) {
 export function createGateway({
   tokenHashes, origins = [], provider, now = () => Date.now(), allowLegacyText = false,
   demoSamples = loadDemoSamples(), demoTimeoutMs, knowledge = loadKnowledge(), trustProxy = false,
-  log = console,
+  log = console, documentStore = loadDocumentStore(), verifiedOnlyHashes = [], documentSessionKey,
 }) {
   const hashes = (tokenHashes ?? []).map(h => Buffer.from(h, 'hex'));
+  const verifiedOnly = new Set(verifiedOnlyHashes.map(h => h.slice(0, 16)));
+  const sessions = createDocumentSessions({ key: documentSessionKey, now });
+  const explanations = new Map(); // `${doc}:${lang}:${simple}:${access}` -> explanation (documents never change)
   const buckets = new Map();
   const results = new Map(); // idempotency: key -> { at, promise }
   const careGuideCache = new Map();
@@ -188,14 +208,26 @@ export function createGateway({
     }
   }
 
+  /** The verified document a handle names, re-checked now (validity, grant). */
+  function openHandle(handle) {
+    const session = sessions.open(handle);
+    const doc = session && documentStore.byId.get(session.docId);
+    const access = doc && doc.validity === 'valid' ? accessFor(documentStore, session.account, doc) : null;
+    if (!access) throw new GatewayError(409, 'document_session_expired', 'Check the document again.');
+    return { doc, ...access };
+  }
+
   async function dispatch(req, path, signal) {
     const client = authorize(req);
+    if (verifiedOnly.has(client) && RAW_TEXT_PATHS.has(path)) {
+      throw new GatewayError(403, 'verification_required', 'Only verified MyHealth documents can be discussed here.');
+    }
     if (path === '/v1/health' && req.method === 'GET') {
       // Readiness: this client is authorized and a provider is configured.
       // It is not proof that a provider call will succeed.
       const configured = typeof provider === 'function';
       const legacy = configured && allowLegacyText;
-      return { ready: configured, careGuide: configured, assistant: configured, assistantDocuments: configured, knowledgeRevision: knowledgeIndex.revision, demoSample: configured && demoSamples.size > 0, chat: legacy, summarize: legacy, explain: legacy, provider: 'deepseek' };
+      return { ready: configured, careGuide: configured, assistant: configured, assistantDocuments: configured, knowledgeRevision: knowledgeIndex.revision, verifiedDocuments: Boolean(documentStore), documentRegistry: documentStore?.revision ?? null, demoSample: configured && demoSamples.size > 0, chat: legacy, summarize: legacy, explain: legacy, provider: 'deepseek' };
     }
     if (path === '/v1/assistant' && req.method === 'POST') {
       // Open conversation about MyHealth (in_app_assistant.mjs): strict
@@ -230,6 +262,46 @@ export function createGateway({
       const result = await run(() => askRedacted(provider, body, { signal, onFailure: documentFailure }));
       if (result === null) requireProvider();
       return result;
+    }
+    if (path === '/v1/assistant/document/verify' && req.method === 'POST') {
+      // Only a fingerprint and the printed reference: never the file or its text.
+      const body = await readJson(req, 1024);
+      onlyFields(body, ['sha256', 'reference', 'lang']);
+      limit(`${client}:${address(req)}`, 'document-verify', ASSISTANT_PER_MINUTE);
+      const lang = body.lang === 'ar' ? 'ar' : 'en';
+      let result;
+      try { result = verifyDocument(documentStore, body, { account: DEFAULT_ACCOUNT }); } catch { throw new GatewayError(400, 'invalid', 'Invalid document fingerprint.'); }
+      if (!result.verified) return unverifiedReply(result.reason, lang, knowledgeIndex);
+      return {
+        status: 'verified', document_verified: true,
+        handle: sessions.issue(result.doc.id, DEFAULT_ACCOUNT),
+        document: documentCard(documentStore, result.doc, knowledgeIndex, { access: result.access, relationship: result.relationship ?? null }),
+        evidence: evidenceLines(documentStore, result.doc),
+      };
+    }
+    if (path === '/v1/assistant/document/explain' && req.method === 'POST') {
+      const body = await readJson(req, 2048);
+      onlyFields(body, ['handle', 'lang', 'simple']);
+      const { doc, access, relationship } = openHandle(body.handle);
+      const lang = body.lang === 'ar' ? 'ar' : 'en';
+      const simple = body.simple === true;
+      limit(`${client}:${address(req)}`, 'document-explain', ASSISTANT_PER_MINUTE);
+      const key = `${doc.id}:${lang}:${simple}:${access}`;
+      const cached = explanations.get(key);
+      if (cached) return { ...cached, cached: true };
+      const reply = await run(() => explainDocument(provider, documentStore, doc, { lang, index: knowledgeIndex, access, relationship, simple, signal, onFailure: documentFailure }));
+      if (reply.source === 'deepseek') {
+        if (explanations.size >= 300) explanations.delete(explanations.keys().next().value);
+        explanations.set(key, reply);
+      }
+      return reply;
+    }
+    if (path === '/v1/assistant/document/followup' && req.method === 'POST') {
+      const body = await readJson(req, MAX_ASSISTANT_BODY);
+      onlyFields(body, ['handle', 'question', 'history', 'lang']);
+      const { doc, access, relationship } = openHandle(body.handle);
+      limit(`${client}:${address(req)}`, 'document-followup', ASSISTANT_PER_MINUTE);
+      return run(() => answerDocumentFollowUp(provider, documentStore, doc, body, { index: knowledgeIndex, access, relationship, signal, onFailure: documentFailure }));
     }
     if (path === '/v1/care-guide' && req.method === 'POST') {
       const body = await readJson(req, 512);
@@ -378,7 +450,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.error(error.message);
     process.exit(2);
   }
-  const { key, tokens, origins, port, host } = settings;
+  const { key, tokens, origins, port, host, verifiedOnlyTokens, documentSessionKey } = settings;
   const model = process.env.DEEPSEEK_MODEL || DEFAULT_DEEPSEEK_MODEL;
   const server = createGateway({
     tokenHashes: hashTokens(tokens.join(',')),
@@ -386,6 +458,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     provider: key ? deepseekProvider({ apiKey: key, model }) : undefined,
     // Behind a proxy (Render, Caddy) the caller's address is its first hop.
     trustProxy: process.env.REPORT_AI_TRUST_PROXY === 'true',
+    verifiedOnlyHashes: hashTokens(verifiedOnlyTokens.join(',')),
+    documentSessionKey,
   });
   server.listen(port, host, () => {
     // Never the key: only whether one is set, and the model name.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "2026-11-29.3",
+  "revision": "2026-12-04.1",
   "application": {
     "name": "MyHealth",
     "category": "Healthcare Management",
@@ -972,5 +972,1249 @@
     "status": "success",
     "statuses": ["success", "clarification_required", "out_of_scope", "access_denied", "security_rejection", "information_unavailable", "error"],
     "action_types": ["navigate"]
+  },
+  "document_analysis": {
+    "enabled": true,
+    "accepted_issuer": "MyHealth",
+    "allow_external_documents": false,
+    "require_authenticity_verification": true,
+    "require_access_permission": true,
+    "require_integrity_verification": true,
+    "allow_modified_documents": false,
+    "allow_follow_up_conversations": true,
+    "allow_medical_advice": false,
+    "allow_diagnosis": false,
+    "allow_recovery_guarantees": false,
+    "verification": {
+      "where": "The MyHealth AI gateway (trusted backend), before anything is sent to the AI provider.",
+      "mechanisms": [
+        "SHA-256 of the exact issued file matched against the trusted registry",
+        "Printed verification reference must belong to that same record",
+        "Issuer is MyHealth (registry entry, not the logo or letterhead)",
+        "Owner is the account's patient or a family member with an active grant",
+        "Version validity: superseded and revoked versions are refused",
+        "Content is read from the registry snapshot, never from uploaded text"
+      ],
+      "not_proof_of_authenticity": [
+        "MyHealth name or logo",
+        "Doctor name",
+        "A printed reference on its own",
+        "Document layout"
+      ],
+      "unverified_reply": {
+        "en": "I'm sorry, but I can only analyze official documents issued by MyHealth. Please select a verified document from your MyHealth account.",
+        "ar": "عذرًا، يمكنني تحليل المستندات الرسمية الصادرة عن ماي هيلث فقط. يرجى اختيار مستند موثّق من حسابك في ماي هيلث."
+      },
+      "unverified_action": "open_sick_leave",
+      "unverifiable_exports": [
+        "vitalsReport",
+        "radiologyReport",
+        "recordSummary",
+        "originalFile"
+      ],
+      "unverifiable_exports_reason": "These app exports carry no verification reference and are not in the issued-document registry, so they are not analyzed."
+    },
+    "supported_document_types": [
+      {
+        "id": "sick_leave_certificate",
+        "app_type": "sickLeaveCertificate",
+        "name": {
+          "en": "Sick leave certificate",
+          "ar": "شهادة إجازة مرضية"
+        },
+        "purpose": {
+          "en": "Confirms that a clinician examined the patient and recommended time off work or study for the dates shown.",
+          "ar": "تؤكد أن الطبيب فحص المريض وأوصى بإجازة من العمل أو الدراسة للتواريخ المذكورة."
+        },
+        "health_related": true,
+        "expected_structure": [
+          "title",
+          "clinicName",
+          "patientName",
+          "visitDate",
+          "leaveStart",
+          "leaveEnd",
+          "issuerName",
+          "license",
+          "verificationCode",
+          "diagnosis (clinic copy only)"
+        ],
+        "important_fields": [
+          "visitDate",
+          "leaveStart",
+          "leaveEnd"
+        ],
+        "fields_not_shared_with_ai": [
+          "patientName",
+          "patientId",
+          "verificationCode",
+          "externalToken",
+          "issuerName",
+          "license",
+          "clinicName",
+          "issuedAt",
+          "visitDate",
+          "dateOfBirth",
+          "cpr",
+          "phone",
+          "email",
+          "address",
+          "diagnosis",
+          "leaveStart",
+          "leaveEnd"
+        ],
+        "health_information": {
+          "en": "The patient was unwell enough for leave on these dates. The employer and school copies do not say why or how serious the illness is.",
+          "ar": "كان المريض متعبًا بما يكفي لمنحه إجازة في هذه التواريخ. لا تذكر نسخة جهة العمل أو المدرسة السبب أو مدى شدة المرض."
+        },
+        "health_status": {
+          "applicable": true,
+          "possible_levels": [
+            "insufficient_information"
+          ],
+          "basis": {
+            "en": "A certificate shows leave dates only; it never establishes that the patient is safe or will recover by the end date.",
+            "ar": "تبيّن الشهادة تواريخ الإجازة فقط؛ ولا تثبت أن المريض بأمان أو أنه سيتعافى بنهايتها."
+          }
+        },
+        "sections": [
+          "document_summary",
+          "important_information",
+          "health_status_if_applicable",
+          "documented_concerns",
+          "recovery_information_if_available",
+          "next_steps",
+          "navigation_actions"
+        ],
+        "follow_up_actions": [
+          "book_appointment",
+          "open_sick_leave"
+        ],
+        "related_services": [
+          "clinic_documents",
+          "appointments"
+        ],
+        "navigation_targets": [
+          "open_sick_leave",
+          "book_appointment",
+          "open_records"
+        ],
+        "roles": {
+          "patient": {
+            "access": "Own documents, and documents of a family member with an active clinical access grant",
+            "permissions": [
+              "viewOwnHealthData",
+              "manageProxyGrants"
+            ]
+          },
+          "staff": {
+            "access": "The issuing clinician; other staff only with a scoped reprint grant for an external (employer/school) copy — never the clinic copy",
+            "permissions": [
+              "signEncounter",
+              "reprintApprovedDocument"
+            ]
+          },
+          "admin": {
+            "access": "Registry export and revocation only; content is not opened in the assistant",
+            "permissions": [
+              "manageSettings",
+              "manageDocumentTemplates"
+            ]
+          }
+        },
+        "verification": {
+          "issued_by_myhealth": true,
+          "match_exact_file_sha256": true,
+          "reference_must_match_record": true,
+          "validity_must_be": "valid",
+          "owner_or_active_family_grant": true,
+          "content_source": "trusted_registry"
+        }
+      },
+      {
+        "id": "attendance_certificate",
+        "app_type": "attendanceCertificate",
+        "name": {
+          "en": "Attendance certificate",
+          "ar": "شهادة حضور"
+        },
+        "purpose": {
+          "en": "Confirms that the patient attended the clinic on the date shown, for an employer or school.",
+          "ar": "تؤكد أن المريض حضر إلى العيادة في التاريخ المذكور، لجهة العمل أو المدرسة."
+        },
+        "health_related": false,
+        "expected_structure": [
+          "title",
+          "clinicName",
+          "patientName",
+          "visitDate",
+          "issuerName",
+          "verificationCode"
+        ],
+        "important_fields": [
+          "visitDate"
+        ],
+        "fields_not_shared_with_ai": [
+          "patientName",
+          "patientId",
+          "verificationCode",
+          "externalToken",
+          "issuerName",
+          "license",
+          "clinicName",
+          "issuedAt",
+          "visitDate",
+          "dateOfBirth",
+          "cpr",
+          "phone",
+          "email",
+          "address"
+        ],
+        "health_information": {
+          "en": "None. It records attendance only.",
+          "ar": "لا شيء. تسجّل الحضور فقط."
+        },
+        "health_status": {
+          "applicable": false,
+          "possible_levels": [
+            "not_applicable"
+          ],
+          "basis": {
+            "en": "Not a health document.",
+            "ar": "ليس مستندًا صحيًا."
+          }
+        },
+        "sections": [
+          "document_summary",
+          "important_information",
+          "next_steps",
+          "navigation_actions"
+        ],
+        "follow_up_actions": [
+          "open_sick_leave"
+        ],
+        "related_services": [
+          "clinic_documents",
+          "appointments"
+        ],
+        "navigation_targets": [
+          "open_sick_leave",
+          "open_appointment_history"
+        ],
+        "roles": {
+          "patient": {
+            "access": "Own documents, and documents of a family member with an active access grant",
+            "permissions": [
+              "viewOwnHealthData",
+              "manageProxyGrants"
+            ]
+          },
+          "staff": {
+            "access": "Front desk with a scoped reprint grant for the issued copy",
+            "permissions": [
+              "reprintApprovedDocument"
+            ]
+          },
+          "admin": {
+            "access": "Registry export and revocation only",
+            "permissions": [
+              "manageSettings",
+              "manageDocumentTemplates"
+            ]
+          }
+        },
+        "verification": {
+          "issued_by_myhealth": true,
+          "match_exact_file_sha256": true,
+          "reference_must_match_record": true,
+          "validity_must_be": "valid",
+          "owner_or_active_family_grant": true,
+          "content_source": "trusted_registry"
+        }
+      },
+      {
+        "id": "visit_summary",
+        "app_type": "visitSummary",
+        "name": {
+          "en": "Visit summary",
+          "ar": "ملخص الزيارة"
+        },
+        "purpose": {
+          "en": "The clinician's summary of one visit: why the patient came, what was found, the plan and the follow-up.",
+          "ar": "ملخص الطبيب لزيارة واحدة: سبب الزيارة وما وُجد والخطة والمتابعة."
+        },
+        "health_related": true,
+        "expected_structure": [
+          "title",
+          "clinicName",
+          "patientName",
+          "visitDate",
+          "sourceText (Reason for visit, Findings, Plan, Follow-up)",
+          "issuerName",
+          "license",
+          "verificationCode"
+        ],
+        "important_fields": [
+          "sourceText.Reason for visit",
+          "sourceText.Findings",
+          "sourceText.Plan",
+          "sourceText.Follow-up"
+        ],
+        "fields_not_shared_with_ai": [
+          "patientName",
+          "patientId",
+          "verificationCode",
+          "externalToken",
+          "issuerName",
+          "license",
+          "clinicName",
+          "issuedAt",
+          "visitDate",
+          "dateOfBirth",
+          "cpr",
+          "phone",
+          "email",
+          "address"
+        ],
+        "health_information": {
+          "en": "What the clinician recorded at the visit, in their words.",
+          "ar": "ما سجّله الطبيب في الزيارة، بكلماته."
+        },
+        "health_status": {
+          "applicable": true,
+          "possible_levels": [
+            "documented_concern",
+            "documented_urgent",
+            "insufficient_information"
+          ],
+          "basis": {
+            "en": "Concerns and urgency come only from what the clinician recorded.",
+            "ar": "تأتي المخاوف ودرجة الاستعجال فقط مما سجّله الطبيب."
+          }
+        },
+        "sections": [
+          "document_summary",
+          "important_information",
+          "health_status_if_applicable",
+          "documented_concerns",
+          "recovery_information_if_available",
+          "next_steps",
+          "navigation_actions"
+        ],
+        "follow_up_actions": [
+          "book_appointment",
+          "open_messages",
+          "open_records"
+        ],
+        "related_services": [
+          "medical_records",
+          "appointments",
+          "messaging"
+        ],
+        "navigation_targets": [
+          "open_records",
+          "book_appointment",
+          "open_messages",
+          "open_medications"
+        ],
+        "roles": {
+          "patient": {
+            "access": "Own documents, and documents of a family member with an active clinical access grant",
+            "permissions": [
+              "viewOwnHealthData",
+              "manageProxyGrants"
+            ]
+          },
+          "staff": {
+            "access": "The issuing clinician; other staff only with a scoped reprint grant for an external (employer/school) copy — never the clinic copy",
+            "permissions": [
+              "signEncounter",
+              "reprintApprovedDocument"
+            ]
+          },
+          "admin": {
+            "access": "Registry export and revocation only; content is not opened in the assistant",
+            "permissions": [
+              "manageSettings",
+              "manageDocumentTemplates"
+            ]
+          }
+        },
+        "verification": {
+          "issued_by_myhealth": true,
+          "match_exact_file_sha256": true,
+          "reference_must_match_record": true,
+          "validity_must_be": "valid",
+          "owner_or_active_family_grant": true,
+          "content_source": "trusted_registry"
+        }
+      },
+      {
+        "id": "completed_visit_report",
+        "app_type": "completedVisitReport",
+        "name": {
+          "en": "Visit report",
+          "ar": "تقرير الزيارة"
+        },
+        "purpose": {
+          "en": "The official report of a completed, signed visit, printed in the clinic layout.",
+          "ar": "التقرير الرسمي لزيارة مكتملة وموقّعة، بتنسيق العيادة."
+        },
+        "health_related": true,
+        "expected_structure": [
+          "title",
+          "issuedOn",
+          "patient strip (name, patient ID)",
+          "provenance (issuer, source, status, reference)",
+          "Visit details (Label: value)",
+          "sections (title + text)",
+          "signature block",
+          "verificationCode"
+        ],
+        "important_fields": [
+          "sections",
+          "recovery (when the clinician wrote one)",
+          "Follow-up"
+        ],
+        "fields_not_shared_with_ai": [
+          "patientName",
+          "patientId",
+          "verificationCode",
+          "externalToken",
+          "issuerName",
+          "license",
+          "clinicName",
+          "issuedAt",
+          "visitDate",
+          "dateOfBirth",
+          "cpr",
+          "phone",
+          "email",
+          "address"
+        ],
+        "health_information": {
+          "en": "The signed record of the visit: examination, plan and any expected recovery the clinician wrote.",
+          "ar": "السجل الموقّع للزيارة: الفحص والخطة وأي تعافٍ متوقع كتبه الطبيب."
+        },
+        "health_status": {
+          "applicable": true,
+          "possible_levels": [
+            "documented_concern",
+            "documented_urgent",
+            "insufficient_information"
+          ],
+          "basis": {
+            "en": "Concerns, urgency and recovery come only from what the clinician recorded.",
+            "ar": "تأتي المخاوف والاستعجال والتعافي فقط مما سجّله الطبيب."
+          }
+        },
+        "sections": [
+          "document_summary",
+          "important_information",
+          "health_status_if_applicable",
+          "documented_concerns",
+          "recovery_information_if_available",
+          "next_steps",
+          "navigation_actions"
+        ],
+        "follow_up_actions": [
+          "book_appointment",
+          "open_messages",
+          "open_records"
+        ],
+        "related_services": [
+          "medical_records",
+          "appointments",
+          "messaging"
+        ],
+        "navigation_targets": [
+          "open_records",
+          "book_appointment",
+          "open_messages"
+        ],
+        "roles": {
+          "patient": {
+            "access": "Own documents, and documents of a family member with an active clinical access grant",
+            "permissions": [
+              "viewOwnHealthData",
+              "manageProxyGrants"
+            ]
+          },
+          "staff": {
+            "access": "The issuing clinician; other staff only with a scoped reprint grant for an external (employer/school) copy — never the clinic copy",
+            "permissions": [
+              "signEncounter",
+              "reprintApprovedDocument"
+            ]
+          },
+          "admin": {
+            "access": "Registry export and revocation only; content is not opened in the assistant",
+            "permissions": [
+              "manageSettings",
+              "manageDocumentTemplates"
+            ]
+          }
+        },
+        "verification": {
+          "issued_by_myhealth": true,
+          "match_exact_file_sha256": true,
+          "reference_must_match_record": true,
+          "validity_must_be": "valid",
+          "owner_or_active_family_grant": true,
+          "content_source": "trusted_registry"
+        }
+      },
+      {
+        "id": "referral_letter",
+        "app_type": "referralLetter",
+        "name": {
+          "en": "Referral letter",
+          "ar": "خطاب إحالة"
+        },
+        "purpose": {
+          "en": "Asks another clinic or specialist to see the patient, with the reason and priority.",
+          "ar": "يطلب من عيادة أو أخصائي آخر رؤية المريض، مع السبب والأولوية."
+        },
+        "health_related": true,
+        "expected_structure": [
+          "title",
+          "clinicName",
+          "patientName",
+          "visitDate",
+          "sourceText (Referred to, Reason, Priority)",
+          "issuerName",
+          "license",
+          "verificationCode"
+        ],
+        "important_fields": [
+          "referredTo",
+          "reason",
+          "priority"
+        ],
+        "fields_not_shared_with_ai": [
+          "patientName",
+          "patientId",
+          "verificationCode",
+          "externalToken",
+          "issuerName",
+          "license",
+          "clinicName",
+          "issuedAt",
+          "visitDate",
+          "dateOfBirth",
+          "cpr",
+          "phone",
+          "email",
+          "address"
+        ],
+        "health_information": {
+          "en": "Why the clinician wants a specialist opinion and how soon.",
+          "ar": "سبب رغبة الطبيب في رأي أخصائي ومدى السرعة."
+        },
+        "health_status": {
+          "applicable": true,
+          "possible_levels": [
+            "documented_urgent",
+            "insufficient_information"
+          ],
+          "basis": {
+            "en": "Only an urgent priority written on the letter is treated as documented urgency.",
+            "ar": "تُعد الأولوية العاجلة المكتوبة في الخطاب فقط استعجالًا موثقًا."
+          }
+        },
+        "sections": [
+          "document_summary",
+          "important_information",
+          "health_status_if_applicable",
+          "documented_concerns",
+          "recovery_information_if_available",
+          "next_steps",
+          "navigation_actions"
+        ],
+        "follow_up_actions": [
+          "book_appointment",
+          "patient_find_doctor"
+        ],
+        "related_services": [
+          "appointments",
+          "medical_records"
+        ],
+        "navigation_targets": [
+          "book_appointment",
+          "patient_find_doctor",
+          "patient_specialty_guide",
+          "open_records"
+        ],
+        "roles": {
+          "patient": {
+            "access": "Own documents, and documents of a family member with an active clinical access grant",
+            "permissions": [
+              "viewOwnHealthData",
+              "manageProxyGrants"
+            ]
+          },
+          "staff": {
+            "access": "The issuing clinician; other staff only with a scoped reprint grant for an external (employer/school) copy — never the clinic copy",
+            "permissions": [
+              "signEncounter",
+              "reprintApprovedDocument"
+            ]
+          },
+          "admin": {
+            "access": "Registry export and revocation only; content is not opened in the assistant",
+            "permissions": [
+              "manageSettings",
+              "manageDocumentTemplates"
+            ]
+          }
+        },
+        "verification": {
+          "issued_by_myhealth": true,
+          "match_exact_file_sha256": true,
+          "reference_must_match_record": true,
+          "validity_must_be": "valid",
+          "owner_or_active_family_grant": true,
+          "content_source": "trusted_registry"
+        }
+      },
+      {
+        "id": "prescription_copy",
+        "app_type": "prescriptionCopy",
+        "name": {
+          "en": "Prescription copy",
+          "ar": "نسخة الوصفة الطبية"
+        },
+        "purpose": {
+          "en": "Lists the medicines the clinician prescribed and the directions for each, exactly as written.",
+          "ar": "تذكر الأدوية التي وصفها الطبيب وتعليمات كل منها، كما كُتبت تمامًا."
+        },
+        "health_related": true,
+        "expected_structure": [
+          "title",
+          "clinicName",
+          "patientName",
+          "visitDate",
+          "sourceText (medicine, strength, form, directions; comment)",
+          "issuerName",
+          "license",
+          "verificationCode"
+        ],
+        "important_fields": [
+          "medications[].name",
+          "medications[].strength",
+          "medications[].directions",
+          "comment"
+        ],
+        "fields_not_shared_with_ai": [
+          "patientName",
+          "patientId",
+          "verificationCode",
+          "externalToken",
+          "issuerName",
+          "license",
+          "clinicName",
+          "issuedAt",
+          "visitDate",
+          "dateOfBirth",
+          "cpr",
+          "phone",
+          "email",
+          "address"
+        ],
+        "health_information": {
+          "en": "Which medicines were prescribed and how to take them. It does not say how quickly the patient will recover.",
+          "ar": "ما الأدوية الموصوفة وكيفية تناولها. لا تذكر مدى سرعة التعافي."
+        },
+        "health_status": {
+          "applicable": true,
+          "possible_levels": [
+            "insufficient_information"
+          ],
+          "basis": {
+            "en": "A prescription does not describe how serious the condition is.",
+            "ar": "لا تصف الوصفة مدى خطورة الحالة."
+          }
+        },
+        "sections": [
+          "document_summary",
+          "important_information",
+          "health_status_if_applicable",
+          "documented_concerns",
+          "recovery_information_if_available",
+          "next_steps",
+          "navigation_actions"
+        ],
+        "follow_up_actions": [
+          "open_medications",
+          "open_messages",
+          "book_appointment"
+        ],
+        "related_services": [
+          "medical_records",
+          "messaging"
+        ],
+        "navigation_targets": [
+          "open_medications",
+          "open_messages",
+          "book_appointment"
+        ],
+        "roles": {
+          "patient": {
+            "access": "Own documents, and documents of a family member with an active clinical access grant",
+            "permissions": [
+              "viewOwnHealthData",
+              "manageProxyGrants"
+            ]
+          },
+          "staff": {
+            "access": "The issuing clinician; other staff only with a scoped reprint grant for an external (employer/school) copy — never the clinic copy",
+            "permissions": [
+              "signEncounter",
+              "reprintApprovedDocument"
+            ]
+          },
+          "admin": {
+            "access": "Registry export and revocation only; content is not opened in the assistant",
+            "permissions": [
+              "manageSettings",
+              "manageDocumentTemplates"
+            ]
+          }
+        },
+        "verification": {
+          "issued_by_myhealth": true,
+          "match_exact_file_sha256": true,
+          "reference_must_match_record": true,
+          "validity_must_be": "valid",
+          "owner_or_active_family_grant": true,
+          "content_source": "trusted_registry",
+          "never_change_directions": true,
+          "never_add_medicines_or_doses": true
+        }
+      },
+      {
+        "id": "released_lab_report",
+        "app_type": "releasedLabReport",
+        "name": {
+          "en": "Laboratory report",
+          "ar": "تقرير المختبر"
+        },
+        "purpose": {
+          "en": "Released laboratory results with the reference ranges and flags printed by the laboratory.",
+          "ar": "نتائج المختبر المعتمدة للنشر مع النطاقات المرجعية والعلامات التي طبعها المختبر."
+        },
+        "health_related": true,
+        "expected_structure": [
+          "title",
+          "clinicName",
+          "patientName",
+          "visitDate",
+          "sourceText (panel, collected, test: value unit (reference range) FLAG, comment)",
+          "issuerName",
+          "license",
+          "verificationCode"
+        ],
+        "important_fields": [
+          "tests[].name",
+          "tests[].value",
+          "tests[].unit",
+          "tests[].range",
+          "tests[].flag",
+          "comment"
+        ],
+        "fields_not_shared_with_ai": [
+          "patientName",
+          "patientId",
+          "verificationCode",
+          "externalToken",
+          "issuerName",
+          "license",
+          "clinicName",
+          "issuedAt",
+          "visitDate",
+          "dateOfBirth",
+          "cpr",
+          "phone",
+          "email",
+          "address"
+        ],
+        "health_information": {
+          "en": "Each result, the range the laboratory printed and its flag (normal, low, high, critical).",
+          "ar": "كل نتيجة والنطاق الذي طبعه المختبر وعلامتها (طبيعي، منخفض، مرتفع، حرج)."
+        },
+        "health_status": {
+          "applicable": true,
+          "possible_levels": [
+            "documented_normal",
+            "documented_concern",
+            "documented_urgent",
+            "insufficient_information"
+          ],
+          "basis": {
+            "en": "Only the laboratory's own flags and ranges are used. Results without a printed range are never classified.",
+            "ar": "تُستخدم علامات المختبر ونطاقاته فقط. لا تُصنَّف النتائج التي لا يُطبع لها نطاق."
+          }
+        },
+        "sections": [
+          "document_summary",
+          "important_information",
+          "health_status_if_applicable",
+          "documented_concerns",
+          "next_steps",
+          "navigation_actions"
+        ],
+        "follow_up_actions": [
+          "book_appointment",
+          "open_records",
+          "open_messages"
+        ],
+        "related_services": [
+          "medical_records",
+          "report_summary",
+          "appointments"
+        ],
+        "navigation_targets": [
+          "open_records",
+          "book_appointment",
+          "open_messages",
+          "patient_emergency"
+        ],
+        "roles": {
+          "patient": {
+            "access": "Own documents, and documents of a family member with an active clinical access grant",
+            "permissions": [
+              "viewOwnHealthData",
+              "manageProxyGrants"
+            ]
+          },
+          "staff": {
+            "access": "The issuing clinician; other staff only with a scoped reprint grant for an external (employer/school) copy — never the clinic copy",
+            "permissions": [
+              "signEncounter",
+              "reprintApprovedDocument"
+            ]
+          },
+          "admin": {
+            "access": "Registry export and revocation only; content is not opened in the assistant",
+            "permissions": [
+              "manageSettings",
+              "manageDocumentTemplates"
+            ]
+          }
+        },
+        "verification": {
+          "issued_by_myhealth": true,
+          "match_exact_file_sha256": true,
+          "reference_must_match_record": true,
+          "validity_must_be": "valid",
+          "owner_or_active_family_grant": true,
+          "content_source": "trusted_registry",
+          "never_invent_reference_ranges": true
+        }
+      },
+      {
+        "id": "released_imaging_report",
+        "app_type": "releasedImagingReport",
+        "name": {
+          "en": "Imaging report",
+          "ar": "تقرير الأشعة"
+        },
+        "purpose": {
+          "en": "The radiologist's released report: the study, the findings and the impression.",
+          "ar": "تقرير أخصائي الأشعة المعتمد للنشر: نوع الفحص والنتائج والانطباع."
+        },
+        "health_related": true,
+        "expected_structure": [
+          "title",
+          "clinicName",
+          "patientName",
+          "visitDate",
+          "sourceText (Study, Findings, Impression)",
+          "issuerName",
+          "license",
+          "verificationCode"
+        ],
+        "important_fields": [
+          "study",
+          "findings",
+          "impression",
+          "flag"
+        ],
+        "fields_not_shared_with_ai": [
+          "patientName",
+          "patientId",
+          "verificationCode",
+          "externalToken",
+          "issuerName",
+          "license",
+          "clinicName",
+          "issuedAt",
+          "visitDate",
+          "dateOfBirth",
+          "cpr",
+          "phone",
+          "email",
+          "address"
+        ],
+        "health_information": {
+          "en": "What the images showed, in the radiologist's words.",
+          "ar": "ما أظهرته الصور، بكلمات أخصائي الأشعة."
+        },
+        "health_status": {
+          "applicable": true,
+          "possible_levels": [
+            "documented_normal",
+            "documented_concern",
+            "documented_urgent",
+            "insufficient_information"
+          ],
+          "basis": {
+            "en": "From the radiologist's recorded impression only, and only for the study shown.",
+            "ar": "من انطباع أخصائي الأشعة المسجّل فقط، وللفحص المذكور فقط."
+          }
+        },
+        "sections": [
+          "document_summary",
+          "important_information",
+          "health_status_if_applicable",
+          "documented_concerns",
+          "recovery_information_if_available",
+          "next_steps",
+          "navigation_actions"
+        ],
+        "follow_up_actions": [
+          "patient_imaging",
+          "book_appointment"
+        ],
+        "related_services": [
+          "medical_records",
+          "appointments"
+        ],
+        "navigation_targets": [
+          "patient_imaging",
+          "book_appointment",
+          "open_messages"
+        ],
+        "roles": {
+          "patient": {
+            "access": "Own documents, and documents of a family member with an active clinical access grant",
+            "permissions": [
+              "viewOwnHealthData",
+              "manageProxyGrants"
+            ]
+          },
+          "staff": {
+            "access": "The issuing clinician; other staff only with a scoped reprint grant for an external (employer/school) copy — never the clinic copy",
+            "permissions": [
+              "signEncounter",
+              "reprintApprovedDocument"
+            ]
+          },
+          "admin": {
+            "access": "Registry export and revocation only; content is not opened in the assistant",
+            "permissions": [
+              "manageSettings",
+              "manageDocumentTemplates"
+            ]
+          }
+        },
+        "verification": {
+          "issued_by_myhealth": true,
+          "match_exact_file_sha256": true,
+          "reference_must_match_record": true,
+          "validity_must_be": "valid",
+          "owner_or_active_family_grant": true,
+          "content_source": "trusted_registry"
+        }
+      },
+      {
+        "id": "fitness_certificate",
+        "app_type": "fitnessCertificate",
+        "name": {
+          "en": "Fitness certificate",
+          "ar": "شهادة لياقة"
+        },
+        "purpose": {
+          "en": "States whether the patient was assessed as fit for one named activity, and any restrictions.",
+          "ar": "تبيّن ما إذا قُيّم المريض بأنه لائق لنشاط محدد، وأي قيود."
+        },
+        "health_related": true,
+        "expected_structure": [
+          "title",
+          "clinicName",
+          "patientName",
+          "visitDate",
+          "activity",
+          "assessment",
+          "restrictions",
+          "issuerName",
+          "license",
+          "verificationCode"
+        ],
+        "important_fields": [
+          "activity",
+          "assessment",
+          "restrictions"
+        ],
+        "fields_not_shared_with_ai": [
+          "patientName",
+          "patientId",
+          "verificationCode",
+          "externalToken",
+          "issuerName",
+          "license",
+          "clinicName",
+          "issuedAt",
+          "visitDate",
+          "dateOfBirth",
+          "cpr",
+          "phone",
+          "email",
+          "address"
+        ],
+        "health_information": {
+          "en": "Fitness for the named activity only, on the assessment date.",
+          "ar": "اللياقة للنشاط المذكور فقط، في تاريخ التقييم."
+        },
+        "health_status": {
+          "applicable": true,
+          "possible_levels": [
+            "insufficient_information"
+          ],
+          "basis": {
+            "en": "Being fit for one activity is not a statement about overall health.",
+            "ar": "اللياقة لنشاط واحد ليست حكمًا على الصحة العامة."
+          }
+        },
+        "sections": [
+          "document_summary",
+          "important_information",
+          "health_status_if_applicable",
+          "next_steps",
+          "navigation_actions"
+        ],
+        "follow_up_actions": [
+          "open_sick_leave",
+          "book_appointment"
+        ],
+        "related_services": [
+          "clinic_documents",
+          "appointments"
+        ],
+        "navigation_targets": [
+          "open_sick_leave",
+          "book_appointment"
+        ],
+        "roles": {
+          "patient": {
+            "access": "Own documents, and documents of a family member with an active clinical access grant",
+            "permissions": [
+              "viewOwnHealthData",
+              "manageProxyGrants"
+            ]
+          },
+          "staff": {
+            "access": "The issuing clinician; other staff only with a scoped reprint grant for an external (employer/school) copy — never the clinic copy",
+            "permissions": [
+              "signEncounter",
+              "reprintApprovedDocument"
+            ]
+          },
+          "admin": {
+            "access": "Registry export and revocation only; content is not opened in the assistant",
+            "permissions": [
+              "manageSettings",
+              "manageDocumentTemplates"
+            ]
+          }
+        },
+        "verification": {
+          "issued_by_myhealth": true,
+          "match_exact_file_sha256": true,
+          "reference_must_match_record": true,
+          "validity_must_be": "valid",
+          "owner_or_active_family_grant": true,
+          "content_source": "trusted_registry"
+        }
+      },
+      {
+        "id": "finance_statement",
+        "app_type": "financeStatement",
+        "name": {
+          "en": "Payment statement",
+          "ar": "كشف مالي"
+        },
+        "purpose": {
+          "en": "Lists the services billed, the amounts, how and when they were paid, and any balance.",
+          "ar": "يذكر الخدمات المفوترة والمبالغ وطريقة الدفع وتاريخه وأي رصيد متبقٍ."
+        },
+        "health_related": false,
+        "expected_structure": [
+          "title",
+          "clinicName",
+          "patientName",
+          "visitDate",
+          "sourceText (service, amount, status, date, method; total, balance)",
+          "issuerName",
+          "verificationCode"
+        ],
+        "important_fields": [
+          "items[].service",
+          "items[].amount",
+          "items[].status",
+          "items[].date",
+          "total",
+          "balance"
+        ],
+        "fields_not_shared_with_ai": [
+          "patientName",
+          "patientId",
+          "verificationCode",
+          "externalToken",
+          "issuerName",
+          "license",
+          "clinicName",
+          "issuedAt",
+          "visitDate",
+          "dateOfBirth",
+          "cpr",
+          "phone",
+          "email",
+          "address"
+        ],
+        "health_information": {
+          "en": "None. It is a financial record.",
+          "ar": "لا شيء. إنه سجل مالي."
+        },
+        "health_status": {
+          "applicable": false,
+          "possible_levels": [
+            "not_applicable"
+          ],
+          "basis": {
+            "en": "Not a health document.",
+            "ar": "ليس مستندًا صحيًا."
+          }
+        },
+        "sections": [
+          "document_summary",
+          "important_information",
+          "next_steps",
+          "navigation_actions"
+        ],
+        "follow_up_actions": [
+          "open_payments"
+        ],
+        "related_services": [
+          "billing"
+        ],
+        "navigation_targets": [
+          "open_payments"
+        ],
+        "roles": {
+          "patient": {
+            "access": "Own statements (financial scope), and those of a family member with an active financial grant",
+            "permissions": [
+              "viewOwnHealthData",
+              "payBills"
+            ]
+          },
+          "staff": {
+            "access": "Billing staff with manageBilling and a scoped reprint grant",
+            "permissions": [
+              "manageBilling",
+              "reprintApprovedDocument"
+            ]
+          },
+          "admin": {
+            "access": "Registry export and revocation only",
+            "permissions": [
+              "manageSettings",
+              "manageDocumentTemplates"
+            ]
+          }
+        },
+        "verification": {
+          "issued_by_myhealth": true,
+          "match_exact_file_sha256": true,
+          "reference_must_match_record": true,
+          "validity_must_be": "valid",
+          "owner_or_active_family_grant": true,
+          "content_source": "trusted_registry",
+          "never_claim_a_payment_was_made_unless_recorded": true
+        }
+      }
+    ],
+    "response_sections": [
+      "document_summary",
+      "important_information",
+      "health_status_if_applicable",
+      "documented_concerns",
+      "recovery_information_if_available",
+      "next_steps",
+      "navigation_actions"
+    ],
+    "section_titles": {
+      "document_summary": {
+        "en": "What does your document say?",
+        "ar": "ماذا يقول مستندك؟"
+      },
+      "important_information": {
+        "en": "Important information",
+        "ar": "معلومات مهمة"
+      },
+      "health_status_if_applicable": {
+        "en": "Am I in danger?",
+        "ar": "هل أنا في خطر؟"
+      },
+      "documented_concerns": {
+        "en": "What your document points out",
+        "ar": "ما يشير إليه مستندك"
+      },
+      "recovery_information_if_available": {
+        "en": "Will I be okay?",
+        "ar": "هل سأكون بخير؟"
+      },
+      "next_steps": {
+        "en": "What should I do next?",
+        "ar": "ماذا أفعل بعد ذلك؟"
+      },
+      "navigation_actions": {
+        "en": "How can I help you further?",
+        "ar": "كيف يمكنني مساعدتك أكثر؟"
+      }
+    },
+    "health_status_levels": {
+      "documented_normal": "The document explicitly describes the relevant findings as normal.",
+      "documented_concern": "The document contains abnormal findings or documented concerns.",
+      "documented_urgent": "The document explicitly identifies an urgent or critical finding.",
+      "insufficient_information": "The document does not provide enough information to determine the patient's condition.",
+      "not_applicable": "The document is not intended to describe the patient's health."
+    },
+    "health_status_rules": [
+      "Levels describe the document, never an independent diagnosis.",
+      "The level is set by the gateway from recorded flags; the AI never sets it.",
+      "No emergency mentioned does not mean the patient is safe.",
+      "One normal result does not mean the patient is healthy; one abnormal result does not mean serious illness.",
+      "Sick leave ending is not recovery; a medicine is not a guaranteed cure; an issued document is not evidence of good health.",
+      "Green is shown only for documented_normal, and only about the findings in the document."
+    ],
+    "privacy": {
+      "remove_personal_identifiers": true,
+      "send_raw_documents_to_ai_provider": false,
+      "send_patient_identity_to_ai_provider": false,
+      "send_minimum_required_information": true,
+      "never_sent": [
+        "Patient name and ID",
+        "CPR",
+        "Phone, email, address",
+        "Date of birth",
+        "Verification reference and token",
+        "Clinician name and licence",
+        "Clinic name",
+        "Any date"
+      ],
+      "sent_for_wording_only": "The document type and its de-identified clinical facts (test names, values, ranges and flags; medicine names and directions; recorded findings, plan and follow-up text)."
+    }
   }
 }

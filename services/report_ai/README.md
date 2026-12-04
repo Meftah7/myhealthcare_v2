@@ -26,6 +26,9 @@ listed in `REPORT_AI_ORIGINS`.
 | `POST /v1/assistant/document/summarize` | `{text, lang?, sourceChars?, extractionComplete?}` (identifiers removed) | `{overview, points, quotes, coverage, source}` |
 | `POST /v1/assistant/document/ask` | `{text, question, history?}` (identifiers removed) | `{answer, supported, quotes, refusal, source}` |
 | `POST /v1/care-guide` | `{topic, lang}` | `{answer, source}` |
+| `POST /v1/assistant/document/verify` | `{sha256, reference?, lang?}` (fingerprint only) | `{status:'verified', handle, document, evidence}` or `{status:'unverified', reason, message, actions}` |
+| `POST /v1/assistant/document/explain` | `{handle, lang?, simple?}` | `{status, document_type, document_verified, message, sections, health_status, actions, allow_follow_up, disclaimer, source}` |
+| `POST /v1/assistant/document/followup` | `{handle, question, history?, lang?}` | same shape as `explain` |
 
 ## MyHealth AI (`POST /v1/assistant`)
 
@@ -85,6 +88,53 @@ client builds, suppresses request and response bodies in logs, and returns
 `Cache-Control: no-store`. The public installation token identifies a client
 build for revocation and rate limiting. The app or shared API checks access to
 patient records.
+
+## Verified MyHealth documents (`verified_documents.mjs`)
+
+Only documents MyHealth itself issued are explained. The client sends the
+SHA-256 of the exact file and, when it can read one, the printed verification
+reference — never the file or its text. A document is accepted only when the
+trusted registry (`verified_documents/documents.json`) has a record with
+exactly that fingerprint, the reference (if sent) belongs to the same record,
+the version is still `valid`, and the record belongs to the account's patient
+or to a family member with an active grant of the right scope. A logo,
+letterhead, doctor name or reference on its own is never proof. Anything else
+gets the fixed reply *"I'm sorry, but I can only analyze official documents
+issued by MyHealth…"* with an **Open Documents** button.
+
+A verified document gets an expiring, HMAC-signed handle. `explain` and
+`followup` read the document from the registry snapshot, not from anything the
+client sends. The gateway decides the sections, the facts, the health status
+level (`documented_normal`, `documented_concern`, `documented_urgent`,
+`insufficient_information`, `not_applicable` — from the document's recorded
+flags only) and the buttons (checked against the knowledge base). DeepSeek only
+rewords the summary and next steps from de-identified facts (no names, IDs,
+references, clinic, clinician, licence or dates); a rewording with a new
+number, medicine, interpretation, link or promise is discarded for the fixed
+wording. Instruction-like text inside a document is never shown or sent.
+Follow-ups ("Am I okay?", "When does my leave end?", "Explain it in Arabic",
+"Take me to my appointments") are answered from the same record; diagnosis
+and treatment questions get the fixed refusal; emergencies get the emergency
+message first.
+
+The registry holds the FICTIONAL demo documents of the public demo account
+(`public-demo`), one or more per issued type, rendered with the app's own
+`IssuedSickLeavePdf`:
+
+```text
+node tools/verified_documents.mjs prepare
+flutter test tool/verified_documents/render_test.dart
+node tools/verified_documents.mjs seal
+node tools/verified_documents.mjs --check   # also run by the Docker build
+```
+
+Set `REPORT_AI_VERIFIED_ONLY_TOKENS` to the website's token: that client is
+then refused (403 `verification_required`) by every endpoint that accepts
+document text. The app's own token keeps those endpoints. The app keeps its
+clinical data on the device, so the gateway cannot see a signed-in patient's
+issued documents; explaining those would need the app to publish them to this
+registry (as `services/document_verification` does for fingerprints) with a
+patient session — not implemented.
 
 ## Public website demo (fictional sample report)
 

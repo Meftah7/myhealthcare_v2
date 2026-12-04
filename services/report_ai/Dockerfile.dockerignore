@@ -7,6 +7,19 @@
 !services/report_ai/medical_policy.mjs
 !services/report_ai/config.mjs
 !services/report_ai/demo_sample.mjs
+!services/report_ai/in_app_assistant.mjs
+!services/report_ai/assistant_guard.mjs
+!services/report_ai/knowledge.mjs
+!services/report_ai/document_assistant.mjs
+!services/report_ai/verified_documents.mjs
+!services/report_ai/verified_documents/
+!services/report_ai/verified_documents/documents.json
+!services/report_ai/verified_documents/render-input.json
+!services/report_ai/verified_documents/files/
+!services/report_ai/verified_documents/files/*.pdf
+!assets/
+!assets/ai/
+!assets/ai/myhealth_ai_knowledge.json
 !services/report_ai/demo_samples/
 !services/report_ai/demo_samples/package.json
 !services/report_ai/demo_samples/package-lock.json
@@ -18,3 +31,4 @@ services/report_ai/demo_samples/node_modules/
 !services/shared_api/ai.mjs
 !tools/
 !tools/generate_demo_sample.mjs
+!tools/verified_documents.mjs

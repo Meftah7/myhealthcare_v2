@@ -110,6 +110,39 @@ export function validateKnowledge(k) {
     if (!ID.test(f.id ?? '')) fail(`feature id ${f.id}`);
     checkRoles(`feature ${f.id}`, f.roles);
   }
+  // The verified-document registry (verified_documents.mjs): optional for the
+  // app, required to be consistent when present.
+  const da = k.document_analysis;
+  if (da !== undefined) {
+    if (da.accepted_issuer !== 'MyHealth' || da.allow_external_documents !== false || da.allow_modified_documents !== false ||
+        da.require_authenticity_verification !== true || da.require_access_permission !== true || da.require_integrity_verification !== true ||
+        da.allow_medical_advice !== false || da.allow_diagnosis !== false || da.allow_recovery_guarantees !== false) {
+      fail('document_analysis: the safety switches must stay off/on as documented');
+    }
+    if (da.privacy?.send_raw_documents_to_ai_provider !== false || da.privacy?.send_patient_identity_to_ai_provider !== false) fail('document_analysis: privacy');
+    if (!bilingual(da.verification?.unverified_reply)) fail('document_analysis: unverified_reply');
+    const services = new Set((k.services ?? []).map(s => s.id));
+    const seen = new Set();
+    for (const t of da.supported_document_types ?? []) {
+      const where = `document type ${t.id}`;
+      if (!ID.test(t.id ?? '') || seen.has(t.id) || seen.has(t.app_type)) fail(`${where}: id`);
+      seen.add(t.id); seen.add(t.app_type);
+      if (!bilingual(t.name) || !bilingual(t.purpose)) fail(`${where}: name and purpose need en and ar`);
+      for (const f of ['expected_structure', 'important_fields', 'fields_not_shared_with_ai', 'sections', 'follow_up_actions', 'related_services', 'navigation_targets']) {
+        if (!Array.isArray(t[f]) || !t[f].length) fail(`${where}: ${f}`);
+      }
+      for (const s of t.sections ?? []) if (!(da.response_sections ?? []).includes(s)) fail(`${where}: unknown section ${s}`);
+      for (const id of [...(t.follow_up_actions ?? []), ...(t.navigation_targets ?? [])]) {
+        const target = targets.get(id);
+        if (!target || !target.roles.includes('patient')) fail(`${where}: target ${id} is not a patient page`);
+      }
+      for (const s of t.related_services ?? []) if (!services.has(s)) fail(`${where}: unknown service ${s}`);
+      if (typeof t.health_related !== 'boolean' || typeof t.health_status?.applicable !== 'boolean') fail(`${where}: health flags`);
+      if (!t.verification?.match_exact_file_sha256 || t.verification?.content_source !== 'trusted_registry') fail(`${where}: verification`);
+      for (const r of ['patient', 'staff', 'admin']) if (!t.roles?.[r]?.access) fail(`${where}: roles.${r}`);
+    }
+    if (!seen.size) fail('document_analysis: no supported_document_types');
+  }
   if (problems.length) throw new Error('Invalid knowledge: ' + problems.join('; '));
   return k;
 }

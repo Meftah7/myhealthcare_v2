@@ -75,5 +75,15 @@ export function gatewayEnvironment(env) {
   if (!/^\d+$/.test(portValue) || port < 1 || port > 65535) {
     throw new Error('PORT must be an integer from 1 to 65535.');
   }
-  return { tokens, origins, key, port, host: env.HOST || '127.0.0.1' };
+  // Clients (the public website) that may discuss verified MyHealth documents only.
+  const verifiedOnlyTokens = (env.REPORT_AI_VERIFIED_ONLY_TOKENS ?? '').split(',').map(t => t.trim()).filter(Boolean);
+  if (verifiedOnlyTokens.some(t => !tokens.includes(t))) {
+    throw new Error('Every REPORT_AI_VERIFIED_ONLY_TOKENS entry must also be in REPORT_AI_CLIENT_TOKENS.');
+  }
+  // Optional: keeps verified-document handles valid across restarts.
+  const documentSessionKey = env.REPORT_AI_DOCUMENT_SESSION_KEY?.trim() || undefined;
+  if (documentSessionKey && !/^[0-9a-f]{64}$/i.test(documentSessionKey)) {
+    throw new Error('REPORT_AI_DOCUMENT_SESSION_KEY must be 32 bytes of hex (64 characters).');
+  }
+  return { tokens, origins, key, port, host: env.HOST || '127.0.0.1', verifiedOnlyTokens, documentSessionKey };
 }
