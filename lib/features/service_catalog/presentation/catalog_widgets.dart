@@ -478,6 +478,12 @@ class ServicePromotionCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final palette = PatientPalette.of(context);
     final (fg, bg) = item.accent.colors(palette);
+    // The standalone card can grow with its badge at large text sizes.
+    final badgeBelowArtwork =
+        item.isFutureWork &&
+        width == null &&
+        MediaQuery.textScalerOf(context).scale(14) > 14 * 1.6;
+    final badgeInArtwork = item.isFutureWork && !badgeBelowArtwork;
     final card = SizedBox(
       width: width,
       child: SurfaceCard(
@@ -513,7 +519,7 @@ class ServicePromotionCard extends ConsumerWidget {
                     PositionedDirectional(
                       start: 0,
                       end: Space.sm,
-                      top: item.isFutureWork ? Space.sm : Space.xs,
+                      top: badgeInArtwork ? Space.sm : Space.xs,
                       bottom: 0,
                       child: LayoutBuilder(
                         // Starts past the icon tile, or — when the item asks
@@ -533,7 +539,7 @@ class ServicePromotionCard extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              if (item.isFutureWork) ...[
+                              if (badgeInArtwork) ...[
                                 FutureWorkBadge(label: t.paFutureWork),
                                 const SizedBox(height: Space.xxs),
                               ],
@@ -563,7 +569,7 @@ class ServicePromotionCard extends ConsumerWidget {
                         color: fg.withValues(alpha: .16),
                       ),
                     ),
-                    if (item.isFutureWork)
+                    if (badgeInArtwork)
                       PositionedDirectional(
                         end: Space.sm,
                         top: Space.sm,
@@ -596,6 +602,10 @@ class ServicePromotionCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (badgeBelowArtwork) ...[
+                    FutureWorkBadge(label: t.paFutureWork, compact: true),
+                    const SizedBox(height: Space.xs),
+                  ],
                   Text(
                     item.title(t),
                     maxLines: 1,

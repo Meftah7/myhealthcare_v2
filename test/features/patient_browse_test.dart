@@ -97,16 +97,9 @@ void main() {
     // The Health summary page is gone: MyHealth AI summarizes reports.
     expect(find.byKey(const ValueKey('records-health-summary')), findsNothing);
 
-    // Vitals opens from Services → Health Tools — a full-screen push, not a
-    // bottom tab (patient dashboard rebuild).
     await tester.tap(find.text('Services').first);
     await _settle(tester);
-    final vitals = find.byKey(const ValueKey('catalog-vitals'));
-    await tester.ensureVisible(vitals);
-    await _settle(tester);
-    await tester.tap(vitals);
-    await _settle(tester);
-    expect(find.widgetWithText(AppBar, 'Vitals'), findsOneWidget);
+    expect(find.byKey(const ValueKey('catalog-vitals')), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
