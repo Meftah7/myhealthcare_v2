@@ -64,7 +64,7 @@ enum QuickAccessGroup { records, care }
 
 /// Services catalogue groups, in display order (promotions sit between
 /// [core] and [tools]).
-enum ServiceGroup { core, tools, futureExtensions, policies }
+enum ServiceGroup { core, tools, futureExtensions }
 
 class CatalogItem {
   const CatalogItem({
@@ -316,7 +316,6 @@ abstract final class PatientCatalog {
     icon: Icons.health_and_safety_outlined,
     action: CatalogActionKind.route,
     route: AppRoutes.patientSpecialtyGuide,
-    scope: CatalogScope.supplementary,
   );
 
   /// Virtual Care opens its own explanation page (what exists today vs. the
@@ -421,27 +420,6 @@ abstract final class PatientCatalog {
     Icons.newspaper_outlined,
   );
 
-  // --- core destinations that do not exist yet -----------------------------
-
-  /// MyHealth policies: owner-replaceable documents (assets/policies); the
-  /// screen marks unapproved text as a draft.
-  static final terms = CatalogItem(
-    id: 'terms',
-    title: (t) => t.paTerms,
-    icon: Icons.gavel_outlined,
-    accent: PatientAccent.neutral,
-    action: CatalogActionKind.route,
-    route: AppRoutes.policyTerms,
-  );
-  static final privacy = CatalogItem(
-    id: 'privacy',
-    title: (t) => t.paPrivacy,
-    icon: Icons.privacy_tip_outlined,
-    accent: PatientAccent.neutral,
-    action: CatalogActionKind.route,
-    route: AppRoutes.policyPrivacy,
-  );
-
   /// Home shortcut row: doctor search, then core care actions. Calculators,
   /// Converters, Emergency Services and Select Hospital are not offered on Home
   /// or Services.
@@ -486,17 +464,13 @@ abstract final class PatientCatalog {
     ServiceGroup.futureExtensions: [
       specialtyGuide,
       virtualCare,
-      completeCheckup,
       indoorNavigation,
       eReferral,
-      bloodDonation,
       healthTrackers,
       wearables,
-      waterTracking,
       pharmacy,
       weather,
       news,
     ],
-    ServiceGroup.policies: [terms, privacy],
   };
 }

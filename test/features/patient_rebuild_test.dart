@@ -112,6 +112,21 @@ void main() {
       ...PatientCatalog.drawerTools,
     };
 
+    test('Services omits policy links and removed service tiles', () {
+      final ids = PatientCatalog.services.values
+          .expand((group) => group)
+          .map((item) => item.id);
+      for (final id in [
+        'terms',
+        'privacy',
+        'water-tracking',
+        'complete-checkup',
+        'blood-donation',
+      ]) {
+        expect(ids, isNot(contains(id)));
+      }
+    });
+
     test('Quick Access keeps the daily-care features, records first', () {
       final ids = PatientCatalog.quickAccess.values
           .expand((g) => g)
@@ -167,16 +182,14 @@ void main() {
       ]);
     });
 
-    test('everything outside the proposal is labelled Future work', () {
+    test('catalogue items show Future work where applicable', () {
       for (final id in [
         'vitals',
         'home-visits',
-        'specialty-guide',
         'virtual-care',
         'weather',
         'news',
         'wearables',
-        'water-tracking',
         'pharmacy',
         'health-trackers',
       ]) {
@@ -196,6 +209,7 @@ void main() {
         'billing',
         'notifications',
         'feedback',
+        'specialty-guide',
       ]) {
         expect(
           all.firstWhere((i) => i.id == id).isFutureWork,
@@ -230,11 +244,7 @@ void main() {
             case CatalogScope.planned:
               expect(item.action, switch (item.id) {
                 'select-hospital' => CatalogActionKind.selectHospital,
-                'complete-checkup' ||
-                'e-referral' ||
-                'blood-donation' ||
-                'wearables' ||
-                'water-tracking' => CatalogActionKind.serviceDetail,
+                'e-referral' || 'wearables' => CatalogActionKind.serviceDetail,
                 _ => CatalogActionKind.futureWork,
               }, reason: item.id);
               // Planned items never route to a working feature; a detail

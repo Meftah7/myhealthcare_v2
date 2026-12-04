@@ -1,4 +1,4 @@
-// Service detail pages: each of the six Services entries opens one shared
+// Service detail pages: each visible Services entry opens one shared
 // detail layout; only Health Trackers offers a real action (View Vitals).
 // Planned services explain Future work and never offer sign-in, connect or
 // booking actions they cannot honour. Layout holds in Arabic/dark/Large text
@@ -71,12 +71,9 @@ Future<void> _done(WidgetTester tester) async {
 }
 
 const _pages = {
-  'Complete Checkup': 'Health checkup packages are planned for myhealth',
   'E-Referral': 'Electronic referrals are planned for myhealth',
-  'Blood Donation': 'Blood donation information is planned for myhealth',
   'Health Trackers': 'Review the vitals recorded in your health record',
   'Wearables': 'Smartwatch connections are planned for myhealth',
-  'Water tracking': 'Water intake tracking is planned for myhealth',
 };
 
 void main() {

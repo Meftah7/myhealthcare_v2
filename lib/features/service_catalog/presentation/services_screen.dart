@@ -1,5 +1,5 @@
 /// Services tab: core clinical services → MyHealth service promotions →
-/// Health Tools → clearly grouped Future work extensions → Policies. Reads
+/// Health Tools → clearly grouped Future work extensions. Reads
 /// the same [PatientCatalog] as Home; account actions live in the drawer.
 library;
 
@@ -39,8 +39,6 @@ class ServicesScreen extends StatelessWidget {
           subtitle: t.paFutureExtensionsSubtitle,
         ),
         CatalogGrid(items: services[ServiceGroup.futureExtensions]!),
-        SectionHeading(t.paPolicies),
-        CatalogGrid(items: services[ServiceGroup.policies]!),
       ],
     );
   }
