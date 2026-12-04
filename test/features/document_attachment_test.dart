@@ -618,22 +618,8 @@ void main() {
         reply.textDirection,
         locale == 'ar' ? TextDirection.rtl : TextDirection.ltr,
       );
-      final evidence = find.byType(ExpansionTile);
-      final quote = find.text('HbA1c 7.9 % High');
-      expect(quote, findsNothing);
-      final evidenceButton = find.descendant(
-        of: evidence,
-        matching: find.byType(ListTile),
-      );
-      await Scrollable.ensureVisible(
-        tester.element(evidenceButton),
-        alignment: .5,
-      );
-      await tester.pump();
-      await tester.tap(evidenceButton);
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pump();
-      expect(quote, findsOneWidget);
+      expect(find.byType(ExpansionTile), findsNothing);
+      expect(find.text('HbA1c 7.9 % High'), findsNothing);
       expect(find.byKey(const ValueKey('assistant-attachment')), findsNothing);
       expect(
         find.textContaining(

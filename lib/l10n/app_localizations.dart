@@ -9626,12 +9626,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t answer'**
   String get paSourceError;
 
-  /// No description provided for @paFromYourReport.
-  ///
-  /// In en, this message translates to:
-  /// **'From your document:'**
-  String get paFromYourReport;
-
   /// No description provided for @paLiveDraftDisclaimer.
   ///
   /// In en, this message translates to:

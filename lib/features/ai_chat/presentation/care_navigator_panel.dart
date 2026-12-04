@@ -871,30 +871,6 @@ class _Bubble extends StatelessWidget {
                     : message.text,
                 style: body,
               ),
-            if (message.quotes.isNotEmpty) ...[
-              const SizedBox(height: Space.xs),
-              Material(
-                type: MaterialType.transparency,
-                child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: Text(t.paFromYourReport, style: small),
-                  expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final quote in message.quotes)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: Space.xs),
-                        child: SelectableText(
-                          quote,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: fg,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
             if (message.note != null) ...[
               const SizedBox(height: Space.xs),
               Text(

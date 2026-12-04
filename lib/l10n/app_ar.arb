@@ -2281,7 +2281,6 @@
   "paSourceNotInReport": "غير مذكور في هذا المستند",
   "paSourceUnavailable": "غير متصل",
   "paSourceError": "تعذّرت الإجابة",
-  "paFromYourReport": "من مستندك:",
   "paLiveDraftDisclaimer": "ملخص بالذكاء الاصطناعي لما يذكره المستند — ليس نصيحة طبية.",
   "paChatReportLiveStatus": "ذكاء التقارير متصل · مسودات",
   "paPolicyLoadError": "تعذّر تحميل هذا المستند.",

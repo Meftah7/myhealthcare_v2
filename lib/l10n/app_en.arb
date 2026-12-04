@@ -2360,7 +2360,6 @@
   "paSourceNotInReport": "Not stated in this document",
   "paSourceUnavailable": "Not connected",
   "paSourceError": "Couldn't answer",
-  "paFromYourReport": "From your document:",
   "paLiveDraftDisclaimer": "AI summary of what the document says — not medical advice.",
   "paChatReportLiveStatus": "Report AI connected · drafts",
   "paPolicyLoadError": "This document couldn't be loaded.",

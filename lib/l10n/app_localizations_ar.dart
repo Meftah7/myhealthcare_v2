@@ -5456,9 +5456,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paSourceError => 'تعذّرت الإجابة';
 
   @override
-  String get paFromYourReport => 'من مستندك:';
-
-  @override
   String get paLiveDraftDisclaimer =>
       'ملخص بالذكاء الاصطناعي لما يذكره المستند — ليس نصيحة طبية.';
 

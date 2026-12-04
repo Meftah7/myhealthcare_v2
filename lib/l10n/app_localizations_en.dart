@@ -5405,9 +5405,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paSourceError => 'Couldn\'t answer';
 
   @override
-  String get paFromYourReport => 'From your document:';
-
-  @override
   String get paLiveDraftDisclaimer =>
       'AI summary of what the document says — not medical advice.';
 
