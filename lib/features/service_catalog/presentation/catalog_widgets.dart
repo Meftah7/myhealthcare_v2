@@ -473,10 +473,13 @@ class _ToolTile extends ConsumerWidget {
   }
 }
 
-/// A large rounded service card: artwork band, small icon, title, two-line
-/// description and an action.
+/// A large rounded service card with artwork, a title, a description and an action.
 class ServicePromotionCard extends ConsumerWidget {
   const ServicePromotionCard({required this.item, this.width, super.key});
+
+  // Above this scale the carousel gives each card the full available width
+  // and lets its text determine its height.
+  static const double _maxCarouselTextScale = 1.6;
 
   /// Height of the coloured artwork band at the top of the card.
   static const double _bandHeight = 112;
@@ -494,12 +497,20 @@ class ServicePromotionCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final palette = PatientPalette.of(context);
     final (fg, bg) = item.accent.colors(palette);
-    // The standalone card can grow with its badge at large text sizes.
-    final badgeBelowArtwork =
-        item.isFutureWork &&
-        width == null &&
-        MediaQuery.textScalerOf(context).scale(14) > 14 * 1.6;
+    final largeText =
+        MediaQuery.textScalerOf(context).scale(14) > 14 * _maxCarouselTextScale;
+    final badgeBelowArtwork = item.isFutureWork && largeText;
     final badgeInArtwork = item.isFutureWork && !badgeBelowArtwork;
+
+    Widget cardText(String text, TextStyle? style, int maxLines) => largeText
+        ? ReadableLabel(text, style: style)
+        : Text(
+            text,
+            maxLines: maxLines,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          );
+
     final card = SizedBox(
       width: width,
       child: SurfaceCard(
@@ -622,24 +633,22 @@ class ServicePromotionCard extends ConsumerWidget {
                     FutureWorkBadge(label: t.paFutureWork, compact: true),
                     const SizedBox(height: Space.xs),
                   ],
-                  Text(
+                  cardText(
                     item.title(t),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
+                    theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: palette.text,
                     ),
+                    1,
                   ),
                   if (item.description != null) ...[
                     const SizedBox(height: 2),
-                    Text(
+                    cardText(
                       item.description!(t),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                      theme.textTheme.bodyMedium?.copyWith(
                         color: palette.textMuted,
                       ),
+                      2,
                     ),
                   ],
                   const SizedBox(height: Space.xs),
@@ -680,7 +689,8 @@ class ServicePromotionCard extends ConsumerWidget {
 /// One horizontal carousel of [ServicePromotionCard]s — never auto-moving;
 /// the next card peeks in so it reads as swipeable. Every card is also a
 /// normal focusable button, so it works without swiping, and mouse users get
-/// "<" / ">" buttons that move one card at a time.
+/// "<" / ">" buttons that move one card at a time. At large text sizes the
+/// cards stack vertically with enough room for their full text.
 class ServiceCarousel extends StatefulWidget {
   const ServiceCarousel({required this.items, super.key});
 
@@ -701,15 +711,25 @@ class _ServiceCarouselState extends State<ServiceCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    if (scale > ServicePromotionCard._maxCarouselTextScale) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.sm,
+        children: [
+          for (final item in widget.items) ServicePromotionCard(item: item),
+        ],
+      );
+    }
+
+    final t = AppLocalizations.of(context)!;
     return LayoutBuilder(
       builder: (context, constraints) {
         final cardWidth = (constraints.maxWidth * .78).clamp(220.0, 340.0);
         return Column(
           children: [
             SizedBox(
-              height: 250 * scale.clamp(1.0, 1.6),
+              height: 250 * math.max(1.0, scale),
               child: ListView.separated(
                 controller: _controller,
                 scrollDirection: Axis.horizontal,
