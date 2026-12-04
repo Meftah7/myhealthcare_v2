@@ -35,12 +35,11 @@ void main() {
     'doctor sends to a nurse; a nurse visit reaches reception',
     timeout: const Timeout(Duration(minutes: 5)),
     (tester) async {
-      late AppDatabase database;
-      final (c, patientName) = (await tester.runAsync(() async {
+      const nurseIntakeId = 'nurse_visit';
+      final (c, doctorVisitId, patientName) = (await tester.runAsync(() async {
         final (c, db) = await seededContainer(
           prefs: {'ui.hasSeenOnboarding': true},
         );
-        database = db;
         await c.read(appBootstrapProvider.future);
         await signInAs(c, 'staff1@myhealth.demo');
         final visits = (await db.select(db.appointments).get())
@@ -72,7 +71,7 @@ void main() {
             .into(db.nursingIntakes)
             .insert(
               NursingIntakesCompanion.insert(
-                id: 'nurse_visit',
+                id: nurseIntakeId,
                 appointmentId: visits[1].id,
                 nurseId: 'staff_nurse',
                 assignedAt: now,
@@ -81,7 +80,7 @@ void main() {
         final patient = await (db.select(
           db.users,
         )..where((u) => u.id.equals(visits[1].patientId))).getSingle();
-        return (c, patient.fullName);
+        return (c, visits[0].id, patient.fullName);
       }))!;
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -93,16 +92,7 @@ void main() {
       await _settle(tester, 40);
 
       // Doctor, inside the open visit.
-      final open = (await tester.runAsync(
-        () =>
-            (database.select(database.appointments)..where(
-                  (a) =>
-                      a.staffId.equals('staff_01') &
-                      a.status.equalsValue(AppointmentStatus.inProgress),
-                ))
-                .get(),
-      ))!.first;
-      c.read(routerProvider).go(AppRoutes.staffConsultation(open.id));
+      c.read(routerProvider).go(AppRoutes.staffConsultation(doctorVisitId));
       await _settle(tester, 40);
       await _tap(
         tester,
@@ -129,12 +119,15 @@ void main() {
       c.read(routerProvider).go(AppRoutes.staffDashboard);
       await _settle(tester, 40);
       expect(find.text('Sent by doctor'), findsWidgets);
+      final nurseIntake = find.byKey(
+        const ValueKey('nurse-intake-$nurseIntakeId'),
+      );
       await tester.scrollUntilVisible(
-        find.text(patientName),
+        nurseIntake,
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await _tap(tester, find.text(patientName).last);
+      await _tap(tester, nurseIntake);
       await tester.enterText(
         find.byKey(const ValueKey('intake-temperature')),
         '37.9',

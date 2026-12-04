@@ -83,6 +83,7 @@ class NurseWorkspace extends ConsumerWidget {
               children: [
                 for (final intake in queue)
                   StaffRow(
+                    key: ValueKey('nurse-intake-${intake['id']}'),
                     leadingText: wallTime(intake['slot_start']),
                     muted: intake['status'] == 'completed',
                     title: '${intake['patient_name']}',
