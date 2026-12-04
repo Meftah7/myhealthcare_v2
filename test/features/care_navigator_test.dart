@@ -443,10 +443,10 @@ void main() {
       final container = await _signIn(tester);
       const en =
           'Hi! Ask me how to find something in the app, or attach a document '
-          '(PDF, Word or text) to get a short summary.';
+          "issued by MyHealth and I'll explain it in simple words.";
       const ar =
-          'مرحبًا! اسألني عن أي مكان في التطبيق، أو أرفق مستندًا (PDF أو Word '
-          'أو نص) لتحصل على ملخص قصير.';
+          'مرحبًا! اسألني عن أي مكان في التطبيق، أو أرفق مستندًا صادرًا عن '
+          'ماي هيلث وسأشرحه لك بكلمات بسيطة.';
 
       // The launcher and the open panel show the same avatar.
       expect(

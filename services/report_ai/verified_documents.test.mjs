@@ -380,3 +380,37 @@ test('endpoints: verify → explain → follow-up; refusals; the website token c
   // Other clients (the app) keep their existing endpoints.
   assert.notEqual((await g.call('/v1/assistant/document/ask', { text: 'Clinic notice', question: 'What is it?' }, g.app)).status, 403);
 });
+
+test('app records: the app may send verified facts; the website may not; facts are validated', async t => {
+  const g = await gateway(t);
+  const lab = { type: 'releasedLabReport', language: 'en', content: { visitDate: '2026-11-28', panel: 'Lipid profile', tests: [
+    { name: 'LDL cholesterol', value: 4.2, unit: 'mmol/L', range: '0-3.0', flag: 'high' },
+    { name: 'HDL cholesterol', value: 1.4, unit: 'mmol/L', range: '1.0-3.0', flag: 'normal' }] } };
+  // The website's token is refused: it must go through /verify.
+  const site = await g.call('/v1/assistant/document/explain-record', lab);
+  assert.equal(site.status, 403);
+  assert.equal(site.body.code, 'verification_required');
+  // The app's token is accepted.
+  const app = await g.call('/v1/assistant/document/explain-record', lab, g.app);
+  assert.equal(app.status, 200);
+  assert.equal(app.body.health_status.level, 'documented_concern');
+  assert.match(JSON.stringify(app.body), /LDL cholesterol/);
+  // Malformed or unknown facts are refused.
+  for (const bad of [{ ...lab, type: 'hospitalLetter' }, { ...lab, content: { visitDate: 'yesterday', tests: [] } },
+    { ...lab, content: { visitDate: '2026-11-28', tests: [] } }, { ...lab, patientName: 'Layla Hassan' }]) {
+    assert.equal((await g.call('/v1/assistant/document/explain-record', bad, g.app)).status, 400, JSON.stringify(bad).slice(0, 60));
+  }
+  // An Arabic record is explained in Arabic; optional fields may be missing.
+  const imaging = await g.call('/v1/assistant/document/explain-record', { type: 'releasedImagingReport', language: 'ar', content: { visitDate: '2026-11-20', study: 'Chest X-ray', findings: 'The lungs are clear.' } }, g.app);
+  assert.equal(imaging.body.lang, 'ar');
+  assert.equal(imaging.body.health_status.level, 'insufficient_information');
+  const referral = await g.call('/v1/assistant/document/explain-record', { type: 'referralLetter', language: 'en', content: { visitDate: '2026-11-25', referredTo: 'Dermatology clinic', reason: 'Rash for six weeks.' } }, g.app);
+  assert.match(JSON.stringify(referral.body), /not marked as urgent/);
+  const finance = await g.call('/v1/assistant/document/explain-record', { type: 'financeStatement', language: 'en', content: { visitDate: '2026-11-30', currency: 'BHD', items: [{ service: 'Consultation', amount: '15.000', status: 'Paid' }], total: '15.000', balance: '0.000' } }, g.app);
+  assert.equal(finance.status, 200);
+  assert.equal(finance.body.health_status.level, 'not_applicable');
+  // Follow-ups on the same facts.
+  const follow = await g.call('/v1/assistant/document/followup-record', { ...lab, question: 'Is my LDL normal?' }, g.app);
+  assert.match(follow.body.message, /4\.2 mmol\/L[\s\S]*Above the range/);
+  assert.equal((await g.call('/v1/assistant/document/followup-record', { ...lab, question: 'Should I stop eating eggs?' }, g.app)).body.status, 'medical_refusal');
+});

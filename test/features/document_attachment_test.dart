@@ -1,20 +1,27 @@
-// Synthetic document fixtures exercise local reading and the generic guide.
+// Synthetic document fixtures: local reading and checks, and the rule that only
+// documents MyHealth issued (verified on this device) are explained.
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:drift/drift.dart'
+    show BooleanExpressionOperators, OrderingTerm, Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/app/settings/ui_prefs.dart';
 import 'package:myhealthcare/app/theme/theme.dart';
+import 'package:myhealthcare/core/di.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
+import 'package:myhealthcare/domain/enums.dart';
+import 'package:myhealthcare/domain/repositories/export_repository.dart';
+import 'package:myhealthcare/features/ai_chat/application/assistant_actions.dart';
 import 'package:myhealthcare/features/ai_chat/application/care_navigator.dart';
 import 'package:myhealthcare/features/ai_chat/application/document_attachment.dart';
+import 'package:myhealthcare/features/ai_chat/application/document_verifier.dart';
 import 'package:myhealthcare/features/ai_chat/presentation/care_navigator_panel.dart';
 import 'package:myhealthcare/features/auth/application/session.dart';
 import 'package:myhealthcare/l10n/app_localizations.dart';
@@ -108,6 +115,44 @@ Future<void> _waitUntil(
   }
 }
 
+const _refusal =
+    "I'm sorry, but I can only analyze official documents issued by MyHealth.";
+
+/// Registers [bytes] as a PDF this app exported for one of [patientId]'s lab
+/// results — what patient_documents.dart records when it builds one.
+Future<String> _exported(
+  ProviderContainer c,
+  Uint8List bytes, {
+  String? patientId,
+  bool arabic = false,
+}) async {
+  final owner = patientId ?? c.read(currentUserProvider)!.id;
+  final labs =
+      await (_db.select(_db.medicalRecords)..where(
+            (r) =>
+                r.patientId.equals(owner) &
+                r.recordType.equalsValue(RecordType.labResult) &
+                r.uploadedByPatient.equals(false),
+          ))
+          .get();
+  for (final lab in labs) {
+    final values = await (_db.select(
+      _db.labValues,
+    )..where((v) => v.recordId.equals(lab.id))).get();
+    if (values.isEmpty) continue;
+    await recordExportFingerprint(
+      c.read(accessPolicyProvider),
+      bytes: bytes,
+      document: ExportDocument.recordSummary,
+      entityId: lab.id,
+      patientId: owner,
+      arabic: arabic,
+    );
+    return lab.id;
+  }
+  fail('The seeded patient has no lab result with values.');
+}
+
 void main() {
   test('picking reads the file but never asks for a summary', () async {
     final fake = FakeReportAiClient();
@@ -132,42 +177,6 @@ void main() {
     expect(c.read(careNavigatorProvider).messages, hasLength(1));
   });
 
-  test(
-    'Summarize saves and reads locally with a separate generic explanation',
-    () async {
-      final fake = FakeReportAiClient();
-      final c = await _patient(client: fake);
-      final seen = _track(c);
-      final before = await _uploads();
-      final attachment = c.read(documentAttachmentProvider.notifier);
-      await attachment.attach('panel.txt', _txtBytes);
-      await attachment.send();
-      await _settle();
-
-      expect(
-        seen,
-        containsAllInOrder([
-          AttachmentStatus.ready,
-          AttachmentStatus.saving,
-          AttachmentStatus.summarizing,
-        ]),
-      );
-      expect(fake.summaries, isEmpty);
-      expect(fake.topics.single.topic, CareGuideTopic.hba1c);
-      expect(await _uploads(), before + 1);
-      // The card is done; the summary is in the conversation.
-      expect(c.read(documentAttachmentProvider), isNull);
-      final messages = c.read(careNavigatorProvider).messages;
-      expect(messages.any((message) => message.isDocument), isTrue);
-      expect(messages.last.kind, ChatKind.live);
-      expect(
-        messages.firstWhere((m) => m.kind == ChatKind.summary).text,
-        contains('7.9 %'),
-      );
-      expect(c.read(careNavigatorProvider).report, isNotNull);
-    },
-  );
-
   test('each format is read for real before anything is sent', () async {
     final c = await _patient(client: FakeReportAiClient());
     final attachment = c.read(documentAttachmentProvider.notifier);
@@ -183,40 +192,6 @@ void main() {
       expect(a.charCount, greaterThan(snippet.length), reason: name);
     }
   });
-
-  test(
-    'a PDF without an approved concept is read entirely on device',
-    () async {
-      final fake = FakeReportAiClient();
-      final c = await _patient(client: fake);
-      final attachment = c.read(documentAttachmentProvider.notifier);
-      final pdf = await _pdf([
-        'Library opening hours',
-        'Visitors return their books at reception.',
-      ]);
-
-      await attachment.attach(
-        'library-announcement.PDF',
-        Uint8List.fromList([0xef, 0xbb, 0xbf, ...pdf]),
-      );
-      expect(c.read(documentAttachmentProvider)!.canSummarize, isTrue);
-      expect(fake.summaries, isEmpty);
-      await attachment.send();
-
-      expect(fake.summaries, isEmpty);
-      expect(fake.topics, isEmpty);
-      expect(
-        c.read(careNavigatorProvider).messages.last.kind,
-        ChatKind.summary,
-      );
-      expect(
-        c.read(careNavigatorProvider).messages.last.text,
-        contains('Visitors return their books at reception.'),
-      );
-      expect(c.read(documentAttachmentProvider), isNull);
-      expect(c.read(careNavigatorProvider).report, isNotNull);
-    },
-  );
 
   test('bad files fail with a reason and cannot be summarized', () async {
     final fake = FakeReportAiClient();
@@ -258,66 +233,6 @@ void main() {
       await attachment.send();
     }
     expect(fake.summaries, isEmpty);
-  });
-
-  test(
-    'a failed generic explanation can be retried without saving again',
-    () async {
-      final fake = FakeReportAiClient()
-        ..failNext = const ReportAiException(ReportAiFailureKind.timeout);
-      final c = await _patient(client: fake);
-      final attachment = c.read(documentAttachmentProvider.notifier);
-      final before = await _uploads();
-      await attachment.attach('panel.txt', _txtBytes);
-      await attachment.send();
-      await _settle();
-      final failed = c.read(careNavigatorProvider).messages.last;
-      expect(failed.kind, ChatKind.error);
-      expect(failed.retryTopic, CareGuideTopic.hba1c);
-      await c
-          .read(careNavigatorProvider.notifier)
-          .retry(
-            failed.retryQuestion!,
-            topic: failed.retryTopic,
-            document: true,
-          );
-      await _settle();
-      expect(fake.topics, hasLength(2));
-      expect(fake.summaries, isEmpty);
-      expect(await _uploads(), before + 1, reason: 'one record, not two');
-      expect(c.read(documentAttachmentProvider), isNull);
-    },
-  );
-
-  test('double tap on Summarize sends once', () async {
-    final fake = FakeReportAiClient()..hold = Completer();
-    final c = await _patient(client: fake);
-    final attachment = c.read(documentAttachmentProvider.notifier);
-    final before = await _uploads();
-    await attachment.attach('panel.txt', _txtBytes);
-    unawaited(attachment.send());
-    unawaited(attachment.send());
-    await _settle();
-    fake.hold!.complete();
-    await _settle();
-    expect(fake.topics, hasLength(1));
-    expect(fake.summaries, isEmpty);
-    expect(await _uploads(), before + 1);
-  });
-
-  test('removing during the generic request discards the late reply', () async {
-    final fake = FakeReportAiClient()..hold = Completer();
-    final c = await _patient(client: fake);
-    final attachment = c.read(documentAttachmentProvider.notifier);
-    await attachment.attach('panel.txt', _txtBytes);
-    unawaited(attachment.send());
-    await _settle();
-    expect(c.read(documentAttachmentProvider)!.busy, isTrue);
-    attachment.remove();
-    fake.hold!.complete();
-    await _settle();
-    expect(c.read(documentAttachmentProvider), isNull);
-    expect(c.read(careNavigatorProvider).messages, hasLength(1));
   });
 
   test('replacing a file while it is read keeps only the new one', () async {
@@ -391,51 +306,211 @@ void main() {
   });
 
   test(
-    'without the AI service: summarized on the device, labelled, nothing uploaded',
+    'a file MyHealth did not issue is refused: nothing saved, nothing sent',
     () async {
-      final c = await _patient();
+      final fake = FakeReportAiClient();
+      final c = await _patient(client: fake);
+      final seen = _track(c);
+      final before = await _uploads();
       final attachment = c.read(documentAttachmentProvider.notifier);
       await attachment.attach('panel.txt', _txtBytes);
       await attachment.send();
       await _settle();
-      final replies = c.read(careNavigatorProvider).messages;
-      final summary = replies.firstWhere((m) => m.kind == ChatKind.summary);
-      expect(summary.text, contains('7.9 %'));
-      expect(summary.processing, contains('locally'));
-      expect(replies.last.kind, ChatKind.unavailable);
+      expect(
+        seen,
+        containsAllInOrder([
+          AttachmentStatus.ready,
+          AttachmentStatus.summarizing,
+        ]),
+      );
+      expect(fake.records, isEmpty);
+      expect(fake.summaries, isEmpty);
+      expect(fake.topics, isEmpty);
+      expect(await _uploads(), before, reason: 'an outside file is not saved');
+      expect(c.read(documentAttachmentProvider), isNull);
+      final reply = c.read(careNavigatorProvider).messages.last;
+      expect(reply.text, startsWith(_refusal));
+      expect(reply.actions, [AssistantAction.openSickLeave]);
+      expect(c.read(careNavigatorProvider).report, isNull);
     },
   );
 
   test(
-    'a partial summary explains its limits without sending long text',
+    'a PDF this app exported is verified and explained from its record',
     () async {
-      final fake = FakeReportAiClient()
-        ..summary = const DocumentSummary(
-          overview: 'A long synthetic report.',
-          points: ['The document lists sodium 139 mmol/L.'],
-          coverage: SummaryCoverage(
-            sourceChars: 200000,
-            processedChars: 120000,
-            complete: false,
-          ),
-        );
+      final fake = FakeReportAiClient();
       final c = await _patient(client: fake);
+      final bytes = await _pdf(['Synthetic export', 'HbA1c 7.9 % High']);
+      final recordId = await _exported(c, bytes);
       final attachment = c.read(documentAttachmentProvider.notifier);
-      final long =
-          'Sodium 139 mmol/L. Routine notes without measurements.\n' * 4000;
-      await attachment.attach(
-        'long.txt',
-        Uint8List.fromList(utf8.encode(long)),
-      );
-      expect(c.read(documentAttachmentProvider)!.extractionComplete, isFalse);
+      await attachment.attach('my-lab-results.pdf', bytes);
       await attachment.send();
       await _settle();
-      expect(fake.summaries, isEmpty);
-      expect(fake.topics, isEmpty);
+
+      final sent = fake.records.single;
+      expect(sent.facts.type, 'releasedLabReport');
+      expect(sent.arabic, isNull, reason: "the document's own language");
+      expect(sent.facts.content['tests'] as List, isNotEmpty);
+      // Only the record's facts leave the device: no name, ID or file text.
+      final json = jsonEncode(sent.facts.toJson());
+      final me = c.read(currentUserProvider)!;
+      for (final private in [
+        me.fullName,
+        me.id,
+        recordId,
+        'Synthetic export',
+      ]) {
+        expect(json, isNot(contains(private)), reason: private);
+      }
+      final state = c.read(careNavigatorProvider);
+      expect(state.reportContext!.verified, isNotNull);
+      expect(state.messages.last.text, contains('I have reviewed your'));
+      expect(state.messages.last.kind, ChatKind.live);
+
+      // A follow-up stays with this document.
+      c.read(careNavigatorProvider.notifier).send('Is anything abnormal?');
+      await _settle();
+      expect(fake.records.last.question, 'Is anything abnormal?');
+      expect(fake.records.last.facts.type, 'releasedLabReport');
+    },
+  );
+
+  test("an edited copy, and another patient's document, are refused", () async {
+    final fake = FakeReportAiClient();
+    final c = await _patient(client: fake);
+    final attachment = c.read(documentAttachmentProvider.notifier);
+    final bytes = await _pdf(['Synthetic export', 'HbA1c 7.9 % High']);
+    await _exported(c, bytes);
+    // One byte added: no longer the file MyHealth built.
+    await attachment.attach('edited.pdf', Uint8List.fromList([...bytes, 0x0a]));
+    await attachment.send();
+    await _settle();
+    expect(
+      c.read(careNavigatorProvider).messages.last.text,
+      startsWith(_refusal),
+    );
+
+    final other = await (_db.select(
+      _db.users,
+    )..where((u) => u.email.equals('patient1@myhealth.demo'))).getSingle();
+    final theirs = await _pdf(['Another patient', 'Glucose 5.0 mmol/L']);
+    await _exported(c, theirs, patientId: other.id);
+    await attachment.attach('theirs.pdf', theirs);
+    await attachment.send();
+    await _settle();
+    final reply = c.read(careNavigatorProvider).messages.last;
+    expect(reply.text, startsWith(_refusal));
+    expect(reply.note, contains('not linked'));
+    expect(fake.records, isEmpty);
+  });
+
+  test(
+    'an Arabic document is explained in Arabic, an English one in English',
+    () async {
+      final fake = FakeReportAiClient();
+      final c = await _patient(client: fake);
+      final attachment = c.read(documentAttachmentProvider.notifier);
+      final ar = await _pdf(['Arabic export']);
+      await _exported(c, ar, arabic: true);
+      await attachment.attach('ar.pdf', ar);
+      await attachment.send();
+      await _settle();
+      expect(fake.records.last.facts.language, 'ar');
+      expect(c.read(careNavigatorProvider).messages.last.arabic, isTrue);
+
+      final en = await _pdf(['English export']);
+      await _exported(c, en);
+      await attachment.attach('en.pdf', en);
+      await attachment.send();
+      await _settle();
+      expect(fake.records.last.facts.language, 'en');
+      expect(c.read(careNavigatorProvider).messages.last.arabic, isFalse);
+    },
+  );
+
+  test('a failed explanation can be retried', () async {
+    final fake = FakeReportAiClient()
+      ..failNext = const ReportAiException(ReportAiFailureKind.timeout);
+    final c = await _patient(client: fake);
+    final bytes = await _pdf(['Retry export']);
+    await _exported(c, bytes);
+    final attachment = c.read(documentAttachmentProvider.notifier);
+    await attachment.attach('retry.pdf', bytes);
+    await attachment.send();
+    await _settle();
+    final failed = c.read(careNavigatorProvider).messages.last;
+    expect(failed.kind, ChatKind.error);
+    await c.read(careNavigatorProvider.notifier).retry(failed.retryQuestion!);
+    await _settle();
+    expect(fake.records, hasLength(2));
+    expect(c.read(careNavigatorProvider).messages.last.kind, ChatKind.live);
+  });
+
+  test('double tap on Summarize explains once', () async {
+    final fake = FakeReportAiClient()..hold = Completer();
+    final c = await _patient(client: fake);
+    final bytes = await _pdf(['Double tap export']);
+    await _exported(c, bytes);
+    final attachment = c.read(documentAttachmentProvider.notifier);
+    await attachment.attach('twice.pdf', bytes);
+    unawaited(attachment.send());
+    unawaited(attachment.send());
+    await _settle();
+    fake.hold!.complete();
+    await _settle();
+    expect(fake.records, hasLength(1));
+  });
+
+  test(
+    'without the AI service: a verified document says so; an outside file is still refused',
+    () async {
+      final c = await _patient();
+      final bytes = await _pdf(['Offline export']);
+      await _exported(c, bytes);
+      final attachment = c.read(documentAttachmentProvider.notifier);
+      await attachment.attach('offline.pdf', bytes);
+      await attachment.send();
+      await _settle();
       expect(
-        c.read(careNavigatorProvider).messages.last.note,
-        contains('only part'),
+        c.read(careNavigatorProvider).messages.last.kind,
+        ChatKind.unavailable,
       );
+      await attachment.attach('panel.txt', _txtBytes);
+      await attachment.send();
+      await _settle();
+      expect(
+        c.read(careNavigatorProvider).messages.last.text,
+        startsWith(_refusal),
+      );
+    },
+  );
+
+  test(
+    'Explain in Records: a clinic record is explained, an uploaded one refused',
+    () async {
+      final fake = FakeReportAiClient();
+      final c = await _patient(client: fake);
+      final labId = await _exported(c, await _pdf(['Records explain']));
+      final lab =
+          (await c.read(recordRepositoryProvider).byId(labId)).valueOrNull!;
+      final navigator = c.read(careNavigatorProvider.notifier);
+      await navigator.explainDocument(
+        lab.copyWith(title: 'Unsaved screen title'),
+      );
+      await _settle();
+      expect(fake.records.single.facts.type, 'releasedLabReport');
+      expect(fake.records.single.facts.content['panel'], lab.title);
+      expect(c.read(careNavigatorProvider).reportContext!.verified, isNotNull);
+
+      // The stored record determines whether it came from outside MyHealth.
+      await (_db.update(_db.medicalRecords)..where((r) => r.id.equals(labId)))
+          .write(const MedicalRecordsCompanion(uploadedByPatient: Value(true)));
+      await navigator.explainDocument(lab);
+      await _settle();
+      final reply = c.read(careNavigatorProvider).messages.last;
+      expect(reply.text, startsWith(_refusal));
+      expect(reply.note, contains('not issued by MyHealth'));
+      expect(fake.records, hasLength(1));
     },
   );
 
@@ -476,7 +551,31 @@ void main() {
                   Response(
                     requestOptions: request,
                     statusCode: 200,
-                    data: request.path == '/v1/assistant/document/summarize'
+                    data:
+                        request.path == '/v1/assistant/document/explain-record'
+                        ? {
+                            'status': 'success',
+                            'message': 'I have reviewed your lab report.',
+                            'sections': [
+                              {
+                                'type': 'summary',
+                                'title': 'What does your document say?',
+                                'content': 'Your report lists your results.',
+                              },
+                            ],
+                            'quotes': [
+                              'Recorded synthetic result for this test.',
+                            ],
+                            'health_status': {
+                              'level': 'insufficient_information',
+                            },
+                            'actions': [
+                              {'type': 'navigate', 'target_id': 'open_records'},
+                            ],
+                            'lang': 'en',
+                            'source': 'deepseek',
+                          }
+                        : request.path == '/v1/assistant/document/summarize'
                         ? {
                             'overview': 'A laboratory report.',
                             'points': [
@@ -531,6 +630,7 @@ void main() {
           ],
         );
         await container.read(localeProvider.notifier).set(Locale(locale));
+        await _exported(container, bytes);
         return container;
       }))!;
       var disposed = false;
@@ -577,7 +677,7 @@ void main() {
       await _waitUntil(
         tester,
         () =>
-            requests.length >= 2 &&
+            requests.isNotEmpty &&
             find
                 .byKey(const ValueKey('assistant-attachment'))
                 .evaluate()
@@ -586,25 +686,46 @@ void main() {
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 80));
       }
-      // MyHealth AI summarizes the document from its text with identifiers
-      // removed (the CPR here); the original file is never sent. Then the
-      // generic HbA1c definition is asked for by topic only.
+      // The file is one this app exported, so MyHealth AI explains the
+      // record's facts — never the file or its text, never the name or CPR.
       expect(requests.map((r) => r.path), [
-        '/v1/assistant/document/summarize',
-        '/v1/care-guide',
+        '/v1/assistant/document/explain-record',
       ]);
-      final summarized = jsonEncode(requests.first.body);
-      expect(summarized, isNot(contains('998877')));
-      expect(summarized, contains('HbA1c 7.9 % High'));
-      expect(requests.last.body, {'topic': 'hba1c', 'lang': locale});
-      expect(find.textContaining('A laboratory report.'), findsOneWidget);
+      final explained = jsonEncode(requests.first.body);
+      expect((requests.first.body as Map)['type'], 'releasedLabReport');
+      for (final private in [
+        '998877',
+        'Alex',
+        c.read(currentUserProvider)!.fullName,
+      ]) {
+        expect(explained, isNot(contains(private)), reason: private);
+      }
+      final replyText = find.byWidgetPredicate(
+        (widget) =>
+            widget is SelectableText &&
+            widget.textSpan?.text == 'I have reviewed your lab report.',
+      );
+      expect(replyText, findsOneWidget);
+      final reply = tester.widget<SelectableText>(replyText);
+      final spans = reply.textSpan!.children!.whereType<TextSpan>();
+      expect(
+        spans
+            .singleWhere(
+              (span) => span.text == 'What does your document say?\n',
+            )
+            .style
+            ?.fontWeight,
+        FontWeight.w700,
+      );
+      expect(reply.textDirection, TextDirection.ltr);
+      expect(find.byType(ExpansionTile), findsNothing);
+      expect(
+        find.text('Recorded synthetic result for this test.'),
+        findsNothing,
+      );
       expect(find.byKey(const ValueKey('assistant-attachment')), findsNothing);
       expect(
-        find.textContaining(
-          locale == 'ar'
-              ? 'المستند: synthetic-report'
-              : 'Document: synthetic-report',
-        ),
+        find.textContaining(locale == 'ar' ? 'المستند:' : 'Document:'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -614,11 +735,10 @@ void main() {
         'My CPR is TEST-CPR-998877. How do I book an appointment?',
       );
       await tester.tap(find.byKey(const ValueKey('assistant-send')));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(requests, hasLength(3));
+      await _waitUntil(tester, () => requests.length >= 2);
+      expect(requests, hasLength(2));
       // An app question goes to MyHealth AI: the typed CPR is redacted, and
-      // nothing from the attached document (or the question asked about
-      // it) is sent — only that a document is attached.
+      // nothing from the document is sent — only that one is open.
       expect(requests.last.path, '/v1/assistant');
       final body = (requests.last.body as Map).cast<String, Object?>();
       expect(body['role'], 'patient');

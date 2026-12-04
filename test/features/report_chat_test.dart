@@ -77,7 +77,12 @@ void main() {
         final c = await _signedIn(client: fake);
         final nav = c.read(careNavigatorProvider.notifier);
         final record = await _ownRecord('patient3@myhealth.demo');
-        await nav.explainDocument(record);
+        await nav.showLocalAttachment(
+          id: record.id,
+          title: record.title,
+          text: _report,
+          partial: false,
+        );
 
         final state = c.read(careNavigatorProvider);
         expect(state.report?.id, record.id);
@@ -191,7 +196,12 @@ void main() {
       final c = await _signedIn(client: fake);
       await c
           .read(careNavigatorProvider.notifier)
-          .explainDocument(await _ownRecord('patient3@myhealth.demo'));
+          .showLocalAttachment(
+            id: 'local-report',
+            title: 'Synthetic report',
+            text: _report,
+            partial: false,
+          );
       for (final question in [
         'Is this result normal?',
         'Should I stop my medication?',

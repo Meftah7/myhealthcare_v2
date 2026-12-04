@@ -404,11 +404,9 @@ void main() {
       'find-doctor',
       'book-appointment',
       'documents',
+      'explain-report',
     ]);
-    expect(PatientCatalog.services[ServiceGroup.tools]!.map((i) => i.id), [
-      'vitals',
-      'nutrition',
-    ]);
+    expect(PatientCatalog.services, contains(PatientCatalog.nutrition));
     expect(PatientCatalog.selectHospital.isAvailable, isFalse);
     expect(PatientCatalog.selectHospital.isFutureWork, isTrue);
     for (final item in [PatientCatalog.converters, PatientCatalog.emergency]) {

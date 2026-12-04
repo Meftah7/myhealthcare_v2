@@ -9,7 +9,8 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:myhealthcare/services/ai/report_ai_client.dart';
 
-class FakeReportAiClient implements ReportAiClient, CareGuideClient {
+class FakeReportAiClient
+    implements ReportAiClient, CareGuideClient, RecordDocumentClient {
   FakeReportAiClient({this.readiness = GatewayReadiness.available});
 
   GatewayReadiness readiness;
@@ -23,6 +24,61 @@ class FakeReportAiClient implements ReportAiClient, CareGuideClient {
       >[];
   final explained = <String>[];
   final topics = <({CareGuideTopic topic, bool arabic})>[];
+
+  /// Verified documents sent to MyHealth AI: the facts, the requested
+  /// language (null: the document's own) and, for a follow-up, the question.
+  final records = <({RecordFacts facts, bool? arabic, String? question})>[];
+
+  @override
+  Future<DocumentExplanation> explainRecord(
+    RecordFacts facts, {
+    bool? arabic,
+    bool simple = false,
+    CancelToken? cancelToken,
+  }) async {
+    records.add((facts: facts, arabic: arabic, question: null));
+    await _gate(cancelToken);
+    final ar = arabic ?? facts.arabic;
+    return DocumentExplanation(
+      status: 'success',
+      message: ar
+          ? 'راجعتُ مستندك: ${facts.type}.'
+          : 'I have reviewed your ${facts.type}.',
+      sections: const [
+        ExplanationSection(
+          title: 'What does your document say?',
+          lines: ['A synthetic explanation.'],
+        ),
+      ],
+      targets: const ['open_records'],
+      arabic: ar,
+      live: true,
+      level: 'insufficient_information',
+      disclaimer:
+          'This explanation is based on your document and is not a medical diagnosis.',
+    );
+  }
+
+  @override
+  Future<DocumentExplanation> followupRecord(
+    RecordFacts facts, {
+    required String question,
+    required List<ReportTurn> history,
+    required bool arabic,
+    CancelToken? cancelToken,
+  }) async {
+    records.add((facts: facts, arabic: arabic, question: question));
+    await _gate(cancelToken);
+    return DocumentExplanation(
+      status: 'success',
+      message: arabic ? 'إجابة عن مستندك.' : 'An answer about your document.',
+      sections: const [],
+      targets: const [],
+      arabic: arabic,
+      live: true,
+    );
+  }
+
   CareGuideReply guide = (
     text: 'A general explanation for this topic.',
     cached: false,

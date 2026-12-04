@@ -1341,7 +1341,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get careNavigatorGreeting =>
-      'مرحبًا! اسألني عن أي مكان في التطبيق، أو أرفق مستندًا (PDF أو Word أو نص) لتحصل على ملخص قصير.';
+      'مرحبًا! اسألني عن أي مكان في التطبيق، أو أرفق مستندًا صادرًا عن ماي هيلث وسأشرحه لك بكلمات بسيطة.';
 
   @override
   String get taskBoardTitle => 'لوحة المهام';
@@ -5070,7 +5070,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get paExplainReportDesc =>
-      'أرفق مستند PDF أو Word أو نص واحصل على ملخص قصير لما يذكره.';
+      'أرفق مستندًا صادرًا عن ماي هيلث واحصل على شرح بسيط لما يذكره.';
 
   @override
   String get paFamilyLinked => 'العائلة والحسابات المرتبطة';
@@ -5193,6 +5193,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paQuickAccessSubtitle => 'كل ما في حسابك على myhealth.';
 
   @override
+  String get paEditShortcutsHint =>
+      'استخدم زر + في الخدمات أو الوصول السريع لإضافة اختصار.';
+
+  @override
+  String get paShortcutsEmpty => 'اضغط على تعديل لإضافة اختصارات.';
+
+  @override
   String get paRegion => 'المنطقة';
 
   @override
@@ -5311,7 +5318,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get paOnboardReportsBody =>
-      'أرفق تقريرًا واحصل على ملخص قصير. ليس نصيحة طبية.';
+      'أرفق مستندًا من ماي هيلث واحصل على شرح بسيط. ليس نصيحة طبية.';
 
   @override
   String get paChatLiveStatus => 'ذكاء اصطناعي مباشر';
@@ -5454,9 +5461,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get paSourceError => 'تعذّرت الإجابة';
-
-  @override
-  String get paFromYourReport => 'من مستندك:';
 
   @override
   String get paLiveDraftDisclaimer =>

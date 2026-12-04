@@ -22,6 +22,7 @@ import '../../../domain/repositories/export_repository.dart';
 import '../../../domain/repositories/record_repository.dart';
 import '../../../services/pdf/clinic_pdf.dart';
 import '../../../services/pdf/reports.dart';
+import '../../ai_chat/application/document_verifier.dart';
 import '../../appointments/application/appointment_records_provider.dart';
 import '../../patient_chart/application/chart_providers.dart';
 import 'patient_data_providers.dart';
@@ -203,6 +204,8 @@ Future<Uint8List> buildRadiologyReport(
   return _checkedPdf(
     ref,
     record.patientId,
+    type: ExportDocument.radiologyReport,
+    entityId: record.id,
     radiologyReportPdf(
       patient: identity,
       record: record,
@@ -251,6 +254,8 @@ Future<Uint8List> buildReferralLetter(
   return _checkedPdf(
     ref,
     record.patientId,
+    type: ExportDocument.referralLetter,
+    entityId: record.id,
     referralLetterPdf(
       patient: identity,
       destination:
@@ -329,6 +334,8 @@ Future<Uint8List> buildSickLeave(
   return _checkedPdf(
     ref,
     certificate.patientId,
+    type: ExportDocument.sickLeaveCertificate,
+    entityId: certificate.id,
     sickLeavePdf(
       patient: identity,
       certificate: certificate,
@@ -362,6 +369,8 @@ Future<Uint8List> buildRecordSummary(
   return _checkedPdf(
     ref,
     record.patientId,
+    type: ExportDocument.recordSummary,
+    entityId: record.id,
     recordSummaryPdf(
       patient: identity,
       record: record,
@@ -424,6 +433,8 @@ Future<Uint8List> buildVisitSummary(
   return _checkedPdf(
     ref,
     appointment.patientId,
+    type: ExportDocument.visitSummary,
+    entityId: appointment.id,
     visitSummaryPdf(
       patient: identity,
       appointment: appointment,
@@ -456,11 +467,24 @@ Future<MedicalRecord> _freshRecord(
 Future<Uint8List> _checkedPdf(
   WidgetRef ref,
   String patientId,
-  Future<Uint8List> document,
-) async {
+  Future<Uint8List> document, {
+  ExportDocument? type,
+  String? entityId,
+}) async {
   final bytes = await document;
-  await ref
-      .read(accessPolicyProvider)
-      .readPatient(patientId, entityType: 'export');
+  final policy = ref.read(accessPolicyProvider);
+  await policy.readPatient(patientId, entityType: 'export');
+  // The fingerprint MyHealth AI checks an attached copy against: only a file
+  // this app built (unchanged) is explained (document_verifier.dart).
+  if (type != null && entityId != null) {
+    await recordExportFingerprint(
+      policy,
+      bytes: bytes,
+      document: type,
+      entityId: entityId,
+      patientId: patientId,
+      arabic: _ar,
+    );
+  }
   return bytes;
 }

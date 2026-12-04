@@ -56,7 +56,7 @@ import { askRedacted, summarizeRedacted } from './document_assistant.mjs';
 import { createKnowledgeIndex, loadKnowledge } from './knowledge.mjs';
 import {
   DEFAULT_ACCOUNT, answerDocumentFollowUp, createDocumentSessions, documentCard, evidenceLines, explainDocument,
-  loadDocumentStore, accessFor, unverifiedReply, verifyDocument,
+  loadDocumentStore, accessFor, unverifiedReply, verifyDocument, appRecordDocument,
 } from './verified_documents.mjs';
 
 const MAX_BODY = 192 * 1024;
@@ -102,7 +102,9 @@ class GatewayError extends Error {
 
 const sha256 = value => createHash('sha256').update(value).digest();
 /** Endpoints that take document text from the caller. */
-const RAW_TEXT_PATHS = new Set(['/v1/assistant/document/summarize', '/v1/assistant/document/ask', '/v1/documents/summarize', '/v1/reports/chat', '/v1/reports/explain']);
+const RAW_TEXT_PATHS = new Set(['/v1/assistant/document/summarize', '/v1/assistant/document/ask', '/v1/documents/summarize', '/v1/reports/chat', '/v1/reports/explain',
+  // Facts the app verified on the device: only the app may send these.
+  '/v1/assistant/document/explain-record', '/v1/assistant/document/followup-record']);
 
 /** A provider failure as a gateway error — never the provider's details. */
 function providerFailure(error) {
@@ -303,6 +305,24 @@ export function createGateway({
       const { doc, access, relationship } = openHandle(body.handle);
       limit(`${client}:${address(req)}`, 'document-followup', ASSISTANT_PER_MINUTE);
       return run(() => answerDocumentFollowUp(provider, documentStore, doc, body, { index: knowledgeIndex, access, relationship, signal, onFailure: documentFailure }));
+    }
+    if (path === '/v1/assistant/document/explain-record' && req.method === 'POST') {
+      // A document the app verified against its own database (verified_documents.mjs appRecordDocument).
+      const body = await readJson(req, MAX_ASSISTANT_BODY);
+      onlyFields(body, ['type', 'language', 'content', 'access', 'relationship', 'lang', 'simple']);
+      let record;
+      try { record = appRecordDocument(body); } catch (error) { throw new GatewayError(400, 'invalid', error.message); }
+      limit(`${client}:${address(req)}`, 'document-explain', ASSISTANT_PER_MINUTE);
+      const lang = ['en', 'ar'].includes(body.lang) ? body.lang : record.doc.language;
+      return run(() => explainDocument(provider, documentStore, record.doc, { lang, index: knowledgeIndex, access: record.access, relationship: record.relationship, simple: body.simple === true, signal, onFailure: documentFailure }));
+    }
+    if (path === '/v1/assistant/document/followup-record' && req.method === 'POST') {
+      const body = await readJson(req, MAX_ASSISTANT_BODY);
+      onlyFields(body, ['type', 'language', 'content', 'access', 'relationship', 'question', 'history', 'lang']);
+      let record;
+      try { record = appRecordDocument(body); } catch (error) { throw new GatewayError(400, 'invalid', error.message); }
+      limit(`${client}:${address(req)}`, 'document-followup', ASSISTANT_PER_MINUTE);
+      return run(() => answerDocumentFollowUp(provider, documentStore, record.doc, { question: body.question, history: body.history, lang: body.lang }, { index: knowledgeIndex, access: record.access, relationship: record.relationship, signal, onFailure: documentFailure }));
     }
     if (path === '/v1/care-guide' && req.method === 'POST') {
       const body = await readJson(req, 512);

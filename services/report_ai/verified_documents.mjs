@@ -462,7 +462,7 @@ function draft(store, doc, lang, ctx) {
       summary = ar
         ? `وصف لك الطبيب ${c.medications.length === 1 ? 'دواءً واحدًا' : `${c.medications.length} أدوية`}. تجد أدناه أسماءها والتعليمات كما كتبها الطبيب.`
         : `Your doctor prescribed ${c.medications.length === 1 ? 'one medicine' : `${c.medications.length} medicines`}. Below are their names and the directions your doctor wrote.`;
-      for (const m of c.medications) items.push({ label: `${m.name} ${m.strength} ${m.form}`, value: m.directions, note: ar ? 'كما كتبها الطبيب' : 'As written by your doctor' });
+      for (const m of c.medications) items.push({ label: [m.name, m.strength, m.form].filter(Boolean).join(' '), value: m.directions || (ar ? 'لا توجد تعليمات مكتوبة' : 'No directions written'), note: ar ? 'كما كتبها الطبيب' : 'As written by your doctor' });
       if (facts(c.comment)) items.push({ label: ar ? 'ملاحظة الطبيب' : "Doctor's note", value: c.comment });
       status = ar
         ? 'تذكر الوصفة الأدوية فقط، ولا تصف مدى خطورة الحالة، لذلك لا يمكنني أن أعرف منها إن كنت في خطر.'
@@ -477,18 +477,21 @@ function draft(store, doc, lang, ctx) {
         ? `يؤكد مستندك ${paid ? 'تسجيل الدفع' : 'الفواتير المسجلة'} لـ${c.items.length === 1 ? 'خدمة صحية واحدة' : `${c.items.length} خدمات صحية`}. المجموع ${c.currency} ${c.total}${c.balance && Number(c.balance) === 0 ? ' ولا يوجد رصيد متبقٍ.' : `، والرصيد المتبقي ${c.currency} ${c.balance}.`}`
         : `Your document confirms that ${paid ? 'payment has been recorded' : 'charges were recorded'} for ${c.items.length === 1 ? 'one healthcare service' : `${c.items.length} healthcare services`}. The total is ${c.currency} ${c.total}${c.balance && Number(c.balance) === 0 ? ', and nothing is left to pay.' : `, and ${c.currency} ${c.balance} is still to be paid.`}`;
       c.items.forEach((i, n) => {
-        tokens[`item_date_${n}`] = day(i.date, lang);
-        items.push({ label: i.service, value: `${c.currency} ${i.amount}`, detail: `${i.status} · {item_date_${n}} · ${i.method}` });
+        const dated = /^\d{4}-\d{2}-\d{2}$/.test(i.date ?? '');
+        if (dated) tokens[`item_date_${n}`] = day(i.date, lang);
+        items.push({ label: i.service, value: `${c.currency} ${i.amount}`, detail: [i.status, dated ? `{item_date_${n}}` : '', i.method].filter(Boolean).join(' · ') });
       });
       items.push({ label: ar ? 'المجموع' : 'Total', value: `${c.currency} ${c.total}` }, { label: ar ? 'الرصيد المتبقي' : 'Balance', value: `${c.currency} ${c.balance}` });
       steps.push(ar ? 'يمكنك عرض تفاصيل مدفوعاتك من الزر أدناه.' : 'You can view your payment details using the button below.');
       break;
     }
     case 'releasedImagingReport':
-      summary = ar
-        ? `هذا تقرير فحص ${quote(c.study, lang)}. كتب أخصائي الأشعة في الخلاصة: ${quote(c.impression, lang)}`
-        : `This is the report from your ${c.study}. In the summary, the radiologist wrote: ${quote(c.impression, lang)}`;
-      items.push({ label: ar ? 'الفحص' : 'Study', value: c.study }, { label: ar ? 'ما ظهر في الصور' : 'What the images showed', value: c.findings }, { label: ar ? 'الخلاصة' : 'Conclusion', value: c.impression, tone: level === 'documented_normal' ? 'normal' : level === 'documented_urgent' ? 'urgent' : level === 'documented_concern' ? 'concern' : 'info' });
+      // A clinic imaging record may hold findings only, without a separate conclusion.
+      summary = c.impression
+        ? (ar ? `هذا تقرير فحص ${quote(c.study, lang)}. كتب أخصائي الأشعة في الخلاصة: ${quote(c.impression, lang)}` : `This is the report from your ${c.study}. In the summary, the radiologist wrote: ${quote(c.impression, lang)}`)
+        : (ar ? `هذا تقرير فحص ${quote(c.study, lang)}. كتب أخصائي الأشعة: ${quote(c.findings || '—', lang)}` : `This is the report from your ${c.study}. The radiologist wrote: ${quote(c.findings || '—', lang)}`);
+      items.push({ label: ar ? 'الفحص' : 'Study', value: c.study }, ...(c.findings ? [{ label: ar ? 'ما ظهر في الصور' : 'What the images showed', value: c.findings }] : []),
+        ...(c.impression ? [{ label: ar ? 'الخلاصة' : 'Conclusion', value: c.impression, tone: level === 'documented_normal' ? 'normal' : level === 'documented_urgent' ? 'urgent' : level === 'documented_concern' ? 'concern' : 'info' }] : []));
       status = level === 'documented_normal'
         ? (ar ? 'وصف أخصائي الأشعة هذا الفحص بأنه طبيعي، ولا يذكر شيئًا عاجلًا. هذا يخص هذا الفحص فقط، وليس صحتك العامة.' : 'The radiologist described this scan as normal, and nothing urgent is mentioned. This covers only this scan, not your overall health.')
         : level === 'documented_urgent'
@@ -501,10 +504,13 @@ function draft(store, doc, lang, ctx) {
       summary = ar
         ? `يحيلك طبيبك إلى ${quote(c.referredTo, lang)}. السبب المكتوب: ${quote(c.reason, lang)}`
         : `Your doctor is referring you to the ${c.referredTo}. The reason written on the letter is: ${quote(c.reason, lang)}`;
-      items.push({ label: ar ? 'الإحالة إلى' : 'Referred to', value: c.referredTo }, { label: ar ? 'السبب' : 'Reason', value: c.reason }, { label: ar ? 'الأولوية' : 'Priority', value: c.priority, tone: level === 'documented_urgent' ? 'urgent' : 'info' });
+      items.push({ label: ar ? 'الإحالة إلى' : 'Referred to', value: c.referredTo }, { label: ar ? 'السبب' : 'Reason', value: c.reason },
+        ...(c.priority ? [{ label: ar ? 'الأولوية' : 'Priority', value: c.priority, tone: level === 'documented_urgent' ? 'urgent' : 'info' }] : []));
       status = level === 'documented_urgent'
         ? (ar ? 'نعم، الإحالة مُعلَّمة بأنها عاجلة. يرجى ترتيب الموعد في أقرب وقت كما طلب طبيبك. إذا شعرت بتعب شديد، اتصل بالرقم 999.' : 'Yes — the referral is marked urgent. Please arrange the appointment as soon as your doctor asked. If you feel very unwell, call 999.')
-        : (ar ? `الإحالة مُعلَّمة بأولوية ${quote(c.priority, lang)} وليست عاجلة. لكن الخطاب لا يوضح مدى خطورة الحالة، لذلك لا يمكنني أن أؤكد منه وحده أنك بأمان تمامًا.` : `The referral is marked ${quote(c.priority, lang)}, not urgent. The letter does not explain how serious things are, so I cannot confirm from it alone that you are completely safe.`);
+        : c.priority
+          ? (ar ? `الإحالة مُعلَّمة بأولوية ${quote(c.priority, lang)} وليست عاجلة. لكن الخطاب لا يوضح مدى خطورة الحالة، لذلك لا يمكنني أن أؤكد منه وحده أنك بأمان تمامًا.` : `The referral is marked ${quote(c.priority, lang)}, not urgent. The letter does not explain how serious things are, so I cannot confirm from it alone that you are completely safe.`)
+          : (ar ? 'الإحالة غير مُعلَّمة بأنها عاجلة. لكن الخطاب لا يوضح مدى خطورة الحالة، لذلك لا يمكنني أن أؤكد منه وحده أنك بأمان تمامًا.' : 'The referral is not marked as urgent. The letter does not explain how serious things are, so I cannot confirm from it alone that you are completely safe.');
       break;
     case 'visitSummary': case 'completedVisitReport': {
       const recorded = c.sections.filter(s => facts(s.text));
@@ -873,7 +879,10 @@ export async function answerDocumentFollowUp(provider, store, doc, body, { index
   if (doc.type !== 'sickLeaveCertificate' && intents.some(i => ['leave_end', 'leave_start'].includes(i)) && /leave|إجازة/i.test(question)) return reply(f.noLeave);
   if (doc.type === 'releasedLabReport') {
     const lower = question.toLowerCase();
-    const named = c.tests.filter(t => lower.includes(t.name.toLowerCase()) || t.name.toLowerCase().split(' ').some(w => w.length >= 5 && lower.includes(w)));
+    // A test is named by its full name or any distinctive word of it (LDL, TSH, hemoglobin…).
+    const GENERIC = new Set(['blood', 'cells', 'cell', 'count', 'test', 'tests', 'total', 'level', 'serum', 'plasma', 'fasting', 'white', 'red', 'random', 'the', 'and']);
+    const words = name => name.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !GENERIC.has(w));
+    const named = c.tests.filter(t => lower.includes(t.name.toLowerCase()) || words(t.name).some(w => new RegExp(`\\b${w}\\b`).test(lower)));
     if (named.length && !/\b(should i|can i|treat|cause|why)\b|لماذا|هل يجب|هل يمكنني|علاج|سبب/i.test(question)) {
       const lines = named.map(t => f.resultLine(t, FLAG_LABEL[lang][t.flag] ?? FLAG_LABEL[lang].unknown));
       const urgent = named.some(t => t.flag === 'critical') ? pick(['health_status']) : [];
@@ -945,4 +954,86 @@ export function assertLevel(reply, doc) {
     throw new Error('Health status does not match the document.');
   }
   return reply;
+}
+
+// --- Documents the app verified on the device ---------------------------------------------
+//
+// The MyHealth app keeps its clinical data on the device, so it verifies an
+// attached file against its own database (the issued document's stored
+// fingerprint, or the fingerprint it recorded when it exported the PDF),
+// checks the signed-in patient may read it, and sends the facts of that
+// record — never the file or its text, and never a name, ID or reference.
+// These endpoints are refused to REPORT_AI_VERIFIED_ONLY_TOKENS clients (the
+// public website), which must go through /verify instead.
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const str = (v, max = 2000) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const day_ = v => (typeof v === 'string' && DAY.test(v) ? v : null);
+const upTo = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+const FLAGS = new Set(['normal', 'low', 'high', 'critical', 'abnormal', 'unknown']);
+
+/** A verified record from the app, as a document the composer can explain; throws if malformed. */
+export function appRecordDocument(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Invalid record.');
+  const type = body.type;
+  if (!APP_TYPES.includes(type)) throw new Error('Invalid document type.');
+  const language = body.language === 'ar' ? 'ar' : 'en';
+  const c = body.content && typeof body.content === 'object' && !Array.isArray(body.content) ? body.content : null;
+  if (!c) throw new Error('Invalid record content.');
+  const visitDate = day_(c.visitDate);
+  if (!visitDate) throw new Error('Invalid visit date.');
+  const steps = upTo(c.nextSteps, 6).map(s => str(s, 300)).filter(Boolean);
+  let content;
+  switch (type) {
+    case 'sickLeaveCertificate': {
+      const leaveStart = day_(c.leaveStart), leaveEnd = day_(c.leaveEnd);
+      if (!leaveStart || !leaveEnd || leaveEnd < leaveStart) throw new Error('Invalid leave dates.');
+      content = { visitDate, leaveStart, leaveEnd, diagnosis: str(c.diagnosis, 300) || undefined };
+      break;
+    }
+    case 'attendanceCertificate':
+      content = { visitDate };
+      break;
+    case 'releasedLabReport': {
+      const tests = upTo(c.tests, 60).map(t => ({
+        name: str(t?.name, 120), value: str(String(t?.value ?? ''), 40), unit: str(t?.unit, 40),
+        range: /^-?\d+(\.\d+)?-\d+(\.\d+)?$/.test(str(t?.range, 40)) ? str(t.range, 40) : '',
+        flag: FLAGS.has(t?.flag) ? t.flag : 'unknown',
+      })).filter(t => t.name && t.value);
+      if (!tests.length) throw new Error('A lab report needs results.');
+      content = { visitDate, panel: str(c.panel, 200) || 'Laboratory tests', collected: day_(c.collected) ?? visitDate, tests, comment: str(c.comment, 1000), urgent: c.urgent === true, nextSteps: steps };
+      break;
+    }
+    case 'releasedImagingReport':
+      content = { visitDate, study: str(c.study, 200) || 'Imaging study', findings: str(c.findings), impression: str(c.impression, 1000),
+        flag: ['normal', 'abnormal', 'urgent'].includes(c.flag) ? c.flag : 'unknown', urgent: c.urgent === true, nextSteps: steps };
+      break;
+    case 'referralLetter':
+      content = { visitDate, referredTo: str(c.referredTo, 200) || 'another service', reason: str(c.reason, 1500) || '—', priority: str(c.priority, 40), nextSteps: steps };
+      break;
+    case 'prescriptionCopy': {
+      const medications = upTo(c.medications, 30).map(m => ({ name: str(m?.name, 120), strength: str(m?.strength, 60), form: str(m?.form, 60), directions: str(m?.directions, 400) })).filter(m => m.name);
+      if (!medications.length) throw new Error('A prescription needs medicines.');
+      content = { visitDate, medications, comment: str(c.comment, 600), nextSteps: steps };
+      break;
+    }
+    case 'financeStatement': {
+      const items = upTo(c.items, 40).map(i => ({ service: str(i?.service, 160), amount: str(String(i?.amount ?? ''), 20), status: str(i?.status, 40), date: day_(i?.date) ?? '', method: str(i?.method, 40) })).filter(i => i.service && i.amount);
+      if (!items.length) throw new Error('A statement needs items.');
+      content = { visitDate, currency: str(c.currency, 8) || 'BHD', items, total: str(String(c.total ?? ''), 20), balance: str(String(c.balance ?? ''), 20) };
+      break;
+    }
+    case 'visitSummary': case 'completedVisitReport': {
+      const sections = upTo(c.sections, 20).map(s => ({ heading: str(s?.heading, 80), text: str(s?.text) })).filter(s => s.heading && s.text);
+      if (!sections.length) throw new Error('A visit document needs content.');
+      content = { visitDate, sections, concerns: upTo(c.concerns, 10).map(x => str(x, 300)).filter(Boolean), recovery: str(c.recovery, 400) || undefined, urgent: c.urgent === true, nextSteps: steps };
+      break;
+    }
+    case 'fitnessCertificate':
+      content = { visitDate, activity: str(c.activity, 200) || '—', assessment: str(c.assessment, 200) || '—', restrictions: str(c.restrictions, 400) || '—' };
+      break;
+  }
+  const access = body.access === 'family' ? 'family' : 'self';
+  const relationship = access === 'family' ? str(body.relationship, 40) || null : null;
+  return { doc: Object.freeze({ id: 'app-record', type, language, validity: 'valid', content }), access, relationship };
 }

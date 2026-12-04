@@ -1,6 +1,4 @@
-/// Services tab: core clinical services → MyHealth service promotions →
-/// Health Tools → clearly grouped Future work extensions. Reads
-/// the same [PatientCatalog] as Home; account actions live in the drawer.
+/// The Services tab features Home Visits above a single catalogue grid.
 library;
 
 import 'package:flutter/material.dart';
@@ -18,27 +16,20 @@ class ServicesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    final services = PatientCatalog.services;
     return PatientPageScaffold(
       header: Row(
         children: [
           const ShellMenuButton(),
           const SizedBox(width: Space.xxs),
           Expanded(child: PatientPageTitle(t.paServices)),
+          const ShortcutEditButton(showWhenIdle: false),
         ],
       ),
       children: [
-        SectionHeading(t.paCoreServices),
-        CatalogGrid(items: services[ServiceGroup.core]!),
-        SectionHeading(t.paMyHealthServices),
-        ServiceCarousel(items: PatientCatalog.promotions),
-        SectionHeading(t.paHealthTools),
-        CatalogGrid(items: services[ServiceGroup.tools]!),
-        SectionHeading(
-          t.paFutureExtensions,
-          subtitle: t.paFutureExtensionsSubtitle,
-        ),
-        CatalogGrid(items: services[ServiceGroup.futureExtensions]!),
+        const SizedBox(height: Space.sm),
+        ServicePromotionCard(item: PatientCatalog.homeVisits),
+        const SizedBox(height: Space.md),
+        CatalogGrid(items: PatientCatalog.services),
       ],
     );
   }

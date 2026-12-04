@@ -1343,7 +1343,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get careNavigatorGreeting =>
-      'Hi! Ask me how to find something in the app, or attach a document (PDF, Word or text) to get a short summary.';
+      'Hi! Ask me how to find something in the app, or attach a document issued by MyHealth and I\'ll explain it in simple words.';
 
   @override
   String get taskBoardTitle => 'Task board';
@@ -5014,7 +5014,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paExplainReportDesc =>
-      'Attach a PDF, Word or text document and get a short summary of what it says.';
+      'Attach a document issued by MyHealth and get a simple explanation of what it says.';
 
   @override
   String get paFamilyLinked => 'Family & Linked Accounts';
@@ -5138,6 +5138,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paQuickAccessSubtitle => 'Everything in your myhealth account.';
 
   @override
+  String get paEditShortcutsHint =>
+      'Use + on Services or Quick Access to add a shortcut.';
+
+  @override
+  String get paShortcutsEmpty => 'Tap Edit to add shortcuts.';
+
+  @override
   String get paRegion => 'Region';
 
   @override
@@ -5258,7 +5265,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paOnboardReportsBody =>
-      'Attach a report and get a short summary. Not medical advice.';
+      'Attach a MyHealth document and get a simple explanation. Not medical advice.';
 
   @override
   String get paChatLiveStatus => 'Live AI';
@@ -5403,9 +5410,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paSourceError => 'Couldn\'t answer';
-
-  @override
-  String get paFromYourReport => 'From your document:';
 
   @override
   String get paLiveDraftDisclaimer =>

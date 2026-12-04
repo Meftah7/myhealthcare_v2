@@ -33,7 +33,7 @@ const _en = (
     ),
     (
       'Reports made clearer',
-      'Attach a report and get a short summary. Not medical advice.',
+      'Attach a MyHealth document and get a simple explanation. Not medical advice.',
     ),
   ],
   skip: 'Skip',
@@ -45,7 +45,10 @@ const _ar = (
   pages: [
     ('احجز زيارتك', 'اختر عيادة أو طبيبًا وحدد الوقت الذي يناسبك.'),
     ('سجلاتك في مكان واحد', 'اطّلع على مواعيدك ونتائجك ومستنداتك.'),
-    ('تقارير أوضح', 'أرفق تقريرًا واحصل على ملخص قصير. ليس نصيحة طبية.'),
+    (
+      'تقارير أوضح',
+      'أرفق مستندًا من ماي هيلث واحصل على شرح بسيط. ليس نصيحة طبية.',
+    ),
   ],
   skip: 'تخطَّ',
   next: 'التالي',

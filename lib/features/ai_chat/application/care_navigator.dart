@@ -14,7 +14,6 @@ import '../../../core/utils/format.dart';
 import '../../../domain/entities/entities.dart';
 import '../../../domain/enums.dart';
 import '../../../services/ai/report_ai_client.dart';
-import '../../../services/pdf/pdf_text.dart';
 import '../../auth/application/session.dart';
 import '../../care/application/care_providers.dart';
 import '../../notifications/application/notification_providers.dart';
@@ -26,6 +25,7 @@ import 'assistant_policy.dart';
 import 'assistant_privacy.dart';
 import 'care_guide_policy.dart';
 import 'document_attachment.dart';
+import 'document_verifier.dart';
 import 'report_reader.dart';
 
 enum ChatRole { user, model }
@@ -60,6 +60,7 @@ class ChatMessage {
     this.isEmergency = false,
     this.kind = ChatKind.guide,
     this.quotes = const [],
+    this.documentExplanation,
     this.supported,
     this.note,
     this.processing,
@@ -83,6 +84,7 @@ class ChatMessage {
 
   /// Excerpts verified on the server to appear verbatim in the document.
   final List<String> quotes;
+  final DocumentExplanation? documentExplanation;
 
   /// For document lookups: false when the document does not say.
   final bool? supported;
@@ -155,6 +157,7 @@ class ReportContext {
     this.unreadablePages = const [],
     this.scannedText = const {},
     this.ocrAvailable = false,
+    this.verified,
   });
 
   final String id;
@@ -168,6 +171,10 @@ class ReportContext {
   final List<int> unreadablePages;
   final Map<int, String> scannedText;
   final bool ocrAvailable;
+
+  /// A document MyHealth issued, verified on this device: explained from its
+  /// record ([text] is empty — the file's text is never used).
+  final RecordFacts? verified;
 
   String get conceptText => [text, ...scannedText.values].join('\n');
 }
@@ -292,6 +299,19 @@ class CareNavigator extends Notifier<CareNavigatorState> {
       await _handleWorkspace(text, arabic: arabic);
       return;
     }
+    // A verified MyHealth document: questions about it go to MyHealth AI with
+    // the record's facts (the gateway refuses diagnosis and treatment
+    // itself). Questions about using the app keep their usual path.
+    if (report?.verified != null &&
+        (appGuideTopic(text) == null || isSummaryRequest(text)) &&
+        !isSmallTalk(text)) {
+      if (isSummaryRequest(text)) {
+        await _explainVerified(report!, arabic: arabic);
+      } else {
+        await _followupVerified(report!, text, arabic: arabic);
+      }
+      return;
+    }
     final topic = appGuideTopic(text);
     if (topic != null && isDirectGuideAction(text)) {
       final action = _actionForTopic(topic)!;
@@ -382,6 +402,219 @@ class CareNavigator extends Notifier<CareNavigatorState> {
     );
     _log(live: false);
   }
+
+  // --- Verified MyHealth documents ---------------------------------------------
+
+  /// A document the app verified (document_verifier.dart): explained from
+  /// MyHealth's own record, in the document's language.
+  Future<void> showVerifiedDocument({
+    required String id,
+    required String title,
+    required RecordFacts facts,
+    Uint8List? originalPdf,
+  }) async {
+    _invalidate();
+    _processing = null;
+    final report = ReportContext(
+      id: id,
+      title: title,
+      text: '',
+      extractionPartial: false,
+      originalPdf: originalPdf,
+      verified: facts,
+    );
+    state = CareNavigatorState(
+      reportContext: report,
+      messages: [
+        if (state.reportContext == null) ...state.messages else _greeting,
+        ChatMessage(
+          ChatRole.user,
+          '📎 $title',
+          isDocument: true,
+          arabic: facts.arabic,
+        ),
+      ],
+    );
+    await _explainVerified(report);
+  }
+
+  /// MyHealth's reply to a file it did not issue, or may not open here.
+  void showUnverifiedDocument({
+    required String title,
+    required DocumentCheck check,
+  }) {
+    _invalidate();
+    final arabic = _appInArabic();
+    state = CareNavigatorState(
+      messages: [
+        if (state.reportContext == null) ...state.messages else _greeting,
+        ChatMessage(ChatRole.user, '📎 $title', isPrivate: true),
+        ChatMessage(
+          ChatRole.model,
+          arabic
+              ? 'عذرًا، يمكنني تحليل المستندات الرسمية الصادرة عن ماي هيلث فقط. يرجى اختيار مستند موثّق من حسابك في ماي هيلث.'
+              : "I'm sorry, but I can only analyze official documents issued by MyHealth. Please select a verified document from your MyHealth account.",
+          arabic: arabic,
+          isFixedReply: true,
+          isPrivate: true,
+          note: switch (check) {
+            DocumentCheck.notAuthorized =>
+              arabic
+                  ? 'هذا المستند غير مرتبط بحسابك في ماي هيلث.'
+                  : 'This document is not linked to your MyHealth account.',
+            DocumentCheck.superseded =>
+              arabic
+                  ? 'صدرت نسخة أحدث من هذا المستند.'
+                  : 'A newer version of this document has been issued.',
+            DocumentCheck.revoked =>
+              arabic
+                  ? 'سحبت العيادة هذا المستند.'
+                  : 'The clinic has withdrawn this document.',
+            DocumentCheck.external =>
+              arabic
+                  ? 'هذا الملف لم يصدر عن ماي هيلث.'
+                  : 'This file was not issued by MyHealth.',
+            _ => null,
+          },
+          actions: const [AssistantAction.openSickLeave],
+        ),
+      ],
+    );
+  }
+
+  RecordDocumentClient? get _recordClient {
+    final client = ref.read(reportAiClientProvider);
+    return client is RecordDocumentClient && client.isConfigured
+        ? client as RecordDocumentClient
+        : null;
+  }
+
+  Future<void> _explainVerified(
+    ReportContext report, {
+    bool? arabic,
+    bool simple = false,
+  }) {
+    final facts = report.verified!;
+    final ar = arabic ?? facts.arabic;
+    return _verifiedTurn(
+      report,
+      arabic: ar,
+      explanation: true,
+      retryQuestion: ar ? 'لخص المستند' : 'Summarize this document',
+      call: (client, cancel) => client.explainRecord(
+        facts,
+        arabic: arabic,
+        simple: simple,
+        cancelToken: cancel,
+      ),
+    );
+  }
+
+  Future<void> _followupVerified(
+    ReportContext report,
+    String text, {
+    required bool arabic,
+  }) => _verifiedTurn(
+    report,
+    arabic: arabic,
+    retryQuestion: text,
+    call: (client, cancel) => client.followupRecord(
+      report.verified!,
+      question: redactPersonalText(text),
+      history: _documentHistory(),
+      arabic: arabic,
+      cancelToken: cancel,
+    ),
+  );
+
+  Future<void> _verifiedTurn(
+    ReportContext report, {
+    required Future<DocumentExplanation> Function(
+      RecordDocumentClient client,
+      CancelToken cancel,
+    )
+    call,
+    required bool arabic,
+    required String retryQuestion,
+    bool explanation = false,
+  }) async {
+    final client = _recordClient;
+    if (client == null) {
+      _append(
+        ChatMessage(
+          ChatRole.model,
+          _verifiedUnavailable(arabic),
+          kind: ChatKind.unavailable,
+          arabic: arabic,
+          retryQuestion: retryQuestion,
+        ),
+      );
+      return;
+    }
+    final generation = _generation;
+    final cancel = CancelToken();
+    _cancel = cancel;
+    state = state.copyWith(sending: true);
+    try {
+      final knowledge = await _knowledge();
+      final reply = await call(client, cancel);
+      if (generation != _generation ||
+          !identical(state.reportContext, report)) {
+        return;
+      }
+      final kind = reply.live ? ChatKind.live : ChatKind.guide;
+      _processing = (topic: null, kind: kind, document: true);
+      _append(
+        ChatMessage(
+          ChatRole.model,
+          reply.text,
+          documentExplanation: reply,
+          quotes: reply.quotes,
+          kind: kind,
+          arabic: reply.arabic,
+          // The app's emergency colour: emergencies, and a document that
+          // records an urgent finding.
+          isEmergency: reply.emergency || (explanation && reply.urgent),
+          isMedicalRefusal: reply.refusal,
+          // MyHealth's fixed wording carries no source label, as in the app.
+          isFixedReply: !reply.live,
+          isPrivate: true,
+          targets: _offerable(knowledge, reply.targets),
+          note: reply.disclaimer,
+          processing: reply.refusal || reply.emergency
+              ? null
+              : _verifiedDisclosure(reply.arabic),
+        ),
+      );
+      _log(live: reply.live);
+    } on ReportAiException catch (error) {
+      if (generation != _generation ||
+          error.kind == ReportAiFailureKind.cancelled) {
+        return;
+      }
+      ref.read(assistantConnectionProvider.notifier).reportFailure(error.kind);
+      _append(
+        ChatMessage(
+          ChatRole.model,
+          _verifiedUnavailable(arabic),
+          kind: ChatKind.error,
+          arabic: arabic,
+          retryQuestion: retryQuestion,
+        ),
+      );
+    } finally {
+      if (generation == _generation) state = state.copyWith(sending: false);
+      if (identical(_cancel, cancel)) _cancel = null;
+    }
+  }
+
+  static String _verifiedUnavailable(bool arabic) => arabic
+      ? 'مساعد ماي هيلث الذكي غير متاح الآن، لذلك لا يمكنني شرح هذا المستند. حاول بعد قليل.'
+      : "MyHealth AI isn't available right now, so I can't explain this document. Try again in a moment.";
+
+  static String _verifiedDisclosure(bool arabic) => arabic
+      ? 'تحقق ماي هيلث من أن هذا الملف بالضبط صادر عنه وأن حسابك يملك صلاحية فتحه، ثم شرح سجل ماي هيلث نفسه — لا نصًا مقروءًا من الملف. أُرسلت حقائق السجل فقط إلى مساعد ماي هيلث الذكي (دون اسم أو معرّف أو رمز تحقق أو اسم الطبيب). تأتي الحالة الصحية مما يسجله المستند، لا من الذكاء الاصطناعي.'
+      : "MyHealth checked that this exact file is one it issued and that your account may open it, then explained MyHealth's own record of it — not text read from the file. Only the record's facts were sent to MyHealth AI (no name, ID, verification code or clinician). The health status comes from what the document records, not from the AI.";
 
   // --- MyHealth AI ---------------------------------------------------------
 
@@ -782,6 +1015,10 @@ class CareNavigator extends Notifier<CareNavigatorState> {
       };
 
   String _disclosure(bool arabic) {
+    // A verified MyHealth document: explained from its record, not the file.
+    if (state.reportContext?.verified != null) {
+      return _verifiedDisclosure(arabic);
+    }
     final record = _processing;
     final topic = record?.topic;
     final label = topic == null ? null : guideTopicLabel(topic, arabic);
@@ -1193,30 +1430,28 @@ class CareNavigator extends Notifier<CareNavigatorState> {
         : 'I could read $name on page $page. Check the original for the result and decimal point.';
   }
 
+  /// The Explain button in Records: a clinic record is MyHealth's own and is
+  /// explained from its data; a file the patient uploaded from elsewhere is not.
   Future<void> explainDocument(MedicalRecord record) async {
     if (state.sending) return;
     final generation = _generation;
-    if (!await _stillAuthorized(record.id) || generation != _generation) return;
-    final text = (record.extractedText ?? '').trim();
-    if (text.isEmpty) {
-      _append(_unreadableReply(_appInArabic()));
-      return;
+    final stored =
+        (await ref.read(recordRepositoryProvider).byId(record.id)).valueOrNull;
+    if (stored == null || generation != _generation) return;
+    final result = await ref
+        .read(documentVerifierProvider)
+        .verifyRecord(stored, language: _appInArabic() ? 'ar' : 'en');
+    if (generation != _generation) return;
+    if (result.document case final document?) {
+      await showVerifiedDocument(
+        id: record.id,
+        title: document.title,
+        facts: document.facts,
+      );
+    } else {
+      showUnverifiedDocument(title: stored.title, check: result.check);
     }
-    await showLocalAttachment(
-      id: record.id,
-      title: record.title,
-      text: text,
-      partial: text.length >= maxExtractedChars,
-      stored: true,
-    );
   }
-
-  static ChatMessage _unreadableReply(bool arabic) => ChatMessage(
-    ChatRole.model,
-    AssistantText.unreadable(arabic),
-    arabic: arabic,
-    actions: const [AssistantAction.uploadReport],
-  );
 
   /// The app's language (a summary has no patient wording to follow).
   bool _appInArabic() => Intl.getCurrentLocale().startsWith('ar');

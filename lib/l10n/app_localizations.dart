@@ -2573,7 +2573,7 @@ abstract class AppLocalizations {
   /// No description provided for @careNavigatorGreeting.
   ///
   /// In en, this message translates to:
-  /// **'Hi! Ask me how to find something in the app, or attach a document (PDF, Word or text) to get a short summary.'**
+  /// **'Hi! Ask me how to find something in the app, or attach a document issued by MyHealth and I\'ll explain it in simple words.'**
   String get careNavigatorGreeting;
 
   /// No description provided for @taskBoardTitle.
@@ -8903,7 +8903,7 @@ abstract class AppLocalizations {
   /// No description provided for @paExplainReportDesc.
   ///
   /// In en, this message translates to:
-  /// **'Attach a PDF, Word or text document and get a short summary of what it says.'**
+  /// **'Attach a document issued by MyHealth and get a simple explanation of what it says.'**
   String get paExplainReportDesc;
 
   /// No description provided for @paFamilyLinked.
@@ -9140,6 +9140,18 @@ abstract class AppLocalizations {
   /// **'Everything in your myhealth account.'**
   String get paQuickAccessSubtitle;
 
+  /// No description provided for @paEditShortcutsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use + on Services or Quick Access to add a shortcut.'**
+  String get paEditShortcutsHint;
+
+  /// No description provided for @paShortcutsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Edit to add shortcuts.'**
+  String get paShortcutsEmpty;
+
   /// No description provided for @paRegion.
   ///
   /// In en, this message translates to:
@@ -9359,7 +9371,7 @@ abstract class AppLocalizations {
   /// No description provided for @paOnboardReportsBody.
   ///
   /// In en, this message translates to:
-  /// **'Attach a report and get a short summary. Not medical advice.'**
+  /// **'Attach a MyHealth document and get a simple explanation. Not medical advice.'**
   String get paOnboardReportsBody;
 
   /// No description provided for @paChatLiveStatus.
@@ -9625,12 +9637,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t answer'**
   String get paSourceError;
-
-  /// No description provided for @paFromYourReport.
-  ///
-  /// In en, this message translates to:
-  /// **'From your document:'**
-  String get paFromYourReport;
 
   /// No description provided for @paLiveDraftDisclaimer.
   ///

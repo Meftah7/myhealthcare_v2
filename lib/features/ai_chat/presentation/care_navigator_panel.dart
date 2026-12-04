@@ -779,6 +779,8 @@ class _Bubble extends StatelessWidget {
       color: fg.withValues(alpha: .8),
       fontWeight: FontWeight.w600,
     );
+    final bodyStyle = theme.textTheme.bodyMedium?.copyWith(color: fg);
+    final document = message.documentExplanation;
 
     return Align(
       alignment: isUser
@@ -817,33 +819,34 @@ class _Bubble extends StatelessWidget {
               ),
               const SizedBox(height: Space.xxs),
             ],
-            SelectableText(
-              message.isGreeting
-                  ? _greetingFor(user, t, arabic: t.localeName == 'ar')
-                  : message.text,
-              style: theme.textTheme.bodyMedium?.copyWith(color: fg),
-            ),
-            if (message.quotes.isNotEmpty) ...[
-              const SizedBox(height: Space.xs),
-              Text(t.paFromYourReport, style: small),
-              for (final q in message.quotes)
-                Container(
-                  margin: const EdgeInsets.only(top: Space.xxs),
-                  padding: const EdgeInsetsDirectional.only(start: Space.xs),
-                  decoration: BoxDecoration(
-                    border: BorderDirectional(
-                      start: BorderSide(color: palette.link, width: 3),
-                    ),
-                  ),
-                  child: SelectableText(
-                    q,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: fg,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
+            if (document != null)
+              SelectableText.rich(
+                TextSpan(
+                  text: document.message,
+                  children: [
+                    for (final section in document.sections) ...[
+                      const TextSpan(text: '\n\n'),
+                      if (section.title.isNotEmpty)
+                        TextSpan(
+                          text: '${section.title}\n',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      TextSpan(text: section.lines.join('\n')),
+                    ],
+                  ],
                 ),
-            ],
+                textDirection: document.arabic
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+                style: bodyStyle,
+              )
+            else
+              SelectableText(
+                message.isGreeting
+                    ? _greetingFor(user, t, arabic: t.localeName == 'ar')
+                    : message.text,
+                style: bodyStyle,
+              ),
             if (message.note != null) ...[
               const SizedBox(height: Space.xs),
               Text(
@@ -882,7 +885,9 @@ class _Bubble extends StatelessWidget {
                       : 'How this answer was made',
                 ),
               ),
-            if (message.kind == ChatKind.live && aboutDocument) ...[
+            if (message.kind == ChatKind.live &&
+                aboutDocument &&
+                document == null) ...[
               const SizedBox(height: Space.xs),
               Text(t.paLiveDraftDisclaimer, style: small),
             ],

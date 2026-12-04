@@ -8,20 +8,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/data/contracts.dart';
-import '../../../core/di.dart';
-import '../../../core/failures.dart';
-import '../../../core/result.dart';
-import '../../../domain/enums.dart';
-import '../../../domain/repositories/record_repository.dart';
 import '../../../services/documents/document_text.dart';
 import '../../../services/documents/scanned_pdf_ocr.dart';
 import '../../auth/application/session.dart';
-import '../../patient/application/patient_data_providers.dart';
-import '../../records/application/records_providers.dart';
 import 'care_navigator.dart';
-import 'report_reader.dart';
-import '../../../app/shared_mode.dart';
+import 'document_verifier.dart';
 
 enum AttachmentStatus {
   validating,
@@ -128,10 +119,8 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
   int _generation = 0;
   Uint8List? _bytes;
   ExtractedDocument? _document;
-  IdempotencyKey? _recordKey;
   String? _ocrRunId;
   Map<int, String> _scannedText = const {};
-  bool _ocrAvailable = false;
 
   /// For tests: how the document is read.
   @visibleForTesting
@@ -158,7 +147,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
     _bytes = null;
     _document = null;
     _scannedText = const {};
-    _ocrAvailable = false;
   }
 
   bool _current(int generation, String id) =>
@@ -170,7 +158,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
     remove();
     final generation = _generation;
     final id = const Uuid().v4();
-    _recordKey = IdempotencyKey.generate();
     state = ChatAttachment(
       id: id,
       fileName: fileName,
@@ -207,7 +194,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
           );
           if (!_current(generation, id)) return;
           _scannedText = Map.unmodifiable(pages);
-          _ocrAvailable = true;
         } on Object {
           if (!_current(generation, id)) return;
         } finally {
@@ -262,109 +248,30 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
     }
     final generation = _generation;
     final id = current.id;
-    if (ref.read(sharedModeProvider) || !ref.read(appModeProvider).isDemo) {
-      await _summarize(current, document, bytes, generation);
-      return;
-    }
-
-    // 1. Keep the original in Records (once — a retry reuses the record).
-    var recordId = current.recordId;
-    if (recordId == null) {
-      state = current.copyWith(
-        status: AttachmentStatus.saving,
-        clearProblem: true,
-      );
-      final title = current.fileName
-          .replaceAll(RegExp(r'\.(pdf|docx?|txt)$', caseSensitive: false), '')
-          .trim();
-      final result = await ref
-          .read(recordRepositoryProvider)
-          .add(
-            NewRecord(
-              patientId: user.id,
-              recordType: _recordTypeFor(document.text, title),
-              title: title.isEmpty ? 'Uploaded document' : title,
-              occurredAt: DateTime.now(),
-              sourceFacility: reportIssuer(document.text) ?? 'Not stated',
-              extractedText: document.text,
-              uploadedByPatient: true,
-              sourceFile: NewSourceFile(
-                fileName: current.fileName,
-                mimeType: document.format.mimeType,
-                bytes: bytes,
-              ),
-              idempotencyKey: _recordKey,
-            ),
-          );
-      if (!_current(generation, id)) return;
-      switch (result) {
-        case Ok(:final value):
-          recordId = value.id;
-        case Err(failure: DuplicateUploadFailure(recordId: final existing)):
-          recordId = existing;
-        case Err():
-          state = state!.copyWith(
-            status: AttachmentStatus.failed,
-            problem: AttachmentProblem.saveFailed,
-          );
-          return;
-      }
-      ref
-        ..invalidate(recordsHistoryProvider)
-        ..invalidate(patientTimelinePageProvider);
-      state = state!.copyWith(recordId: recordId);
-    }
-    final record =
-        (await ref.read(recordRepositoryProvider).byId(recordId)).valueOrNull;
-    if (!_current(generation, id)) return;
-    if (record == null) {
-      state = state!.copyWith(
-        status: AttachmentStatus.failed,
-        problem: AttachmentProblem.saveFailed,
-      );
-      return;
-    }
-
-    await _summarize(
-      current,
-      document,
-      bytes,
-      generation,
-      recordId: record.id,
-      title: record.title,
-    );
-  }
-
-  Future<void> _summarize(
-    ChatAttachment attachment,
-    ExtractedDocument document,
-    Uint8List bytes,
-    int generation, {
-    String? recordId,
-    String? title,
-  }) async {
-    if (!_current(generation, attachment.id)) return;
-    state = state!.copyWith(
+    // Only documents MyHealth issued are explained: this exact file must be
+    // one this app issued or exported, for an account this person may read.
+    // The explanation then comes from MyHealth's record, not the file's text.
+    state = current.copyWith(
       status: AttachmentStatus.summarizing,
       clearProblem: true,
     );
-    await ref
-        .read(careNavigatorProvider.notifier)
-        .showLocalAttachment(
-          id: recordId ?? attachment.id,
-          title: title ?? attachment.fileName,
-          text: document.text,
-          partial: !document.complete,
-          stored: recordId != null,
-          originalPdf: document.format == DocumentFormat.pdf ? bytes : null,
-          unreadablePages: [
-            for (final page in document.unreadablePages)
-              if (!_scannedText.containsKey(page)) page,
-          ],
-          scannedText: _scannedText,
-          ocrAvailable: _ocrAvailable,
-        );
-    _finish(generation, attachment.id);
+    final result = await ref.read(documentVerifierProvider).verifyFile(bytes);
+    if (!_current(generation, id)) return;
+    final navigator = ref.read(careNavigatorProvider.notifier);
+    if (result.document case final verified?) {
+      await navigator.showVerifiedDocument(
+        id: id,
+        title: verified.title,
+        facts: verified.facts,
+        originalPdf: document.format == DocumentFormat.pdf ? bytes : null,
+      );
+    } else {
+      navigator.showUnverifiedDocument(
+        title: current.fileName,
+        check: result.check,
+      );
+    }
+    _finish(generation, id);
   }
 
   void _finish(int generation, String id) {
@@ -373,26 +280,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
     // The summary is in the conversation now; the card goes away.
     _drop();
     state = null;
-  }
-
-  static RecordType _recordTypeFor(String text, String title) {
-    final t = '$title ${text.length > 3000 ? text.substring(0, 3000) : text}'
-        .toLowerCase();
-    if (RegExp(r'x-ray|xray|\bmri\b|\bct\b|ultrasound|radiolog').hasMatch(t)) {
-      return RecordType.imaging;
-    }
-    if (t.contains('discharge')) return RecordType.discharge;
-    if (RegExp(r'prescription|\brx\b').hasMatch(t)) {
-      return RecordType.prescription;
-    }
-    if (t.contains('referral')) return RecordType.referral;
-    if (t.contains('vaccin')) return RecordType.vaccination;
-    if (RegExp(
-      r'laborator|\blab\b|blood|panel|hba1c|glucose|hemoglobin',
-    ).hasMatch(t)) {
-      return RecordType.labResult;
-    }
-    return RecordType.visitNote;
   }
 }
 

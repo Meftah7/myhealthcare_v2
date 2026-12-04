@@ -414,6 +414,108 @@ abstract interface class DocumentAssistantClient {
   });
 }
 
+/// A document the app verified against its own database: its type, its
+/// language and the facts of the record — never a name, ID, verification code
+/// or clinician (document_verifier.dart).
+class RecordFacts {
+  const RecordFacts({
+    required this.type,
+    required this.language,
+    required this.content,
+    this.family = false,
+    this.relationship,
+  });
+
+  /// The issued-document type (`sickLeaveCertificate`, `releasedLabReport`…).
+  final String type;
+  final String language;
+  final Map<String, Object?> content;
+
+  /// A family member's document, opened through a family grant.
+  final bool family;
+  final String? relationship;
+
+  bool get arabic => language == 'ar';
+
+  Map<String, Object?> toJson() => {
+    'type': type,
+    'language': language,
+    'content': content,
+    'access': family ? 'family' : 'self',
+    'relationship': ?relationship,
+  };
+}
+
+/// One part of MyHealth AI's explanation ("What does your document say?"…).
+class ExplanationSection {
+  const ExplanationSection({required this.title, required this.lines});
+  final String title;
+  final List<String> lines;
+}
+
+/// MyHealth AI's explanation of a verified document, or its answer to a
+/// follow-up question about it.
+class DocumentExplanation {
+  const DocumentExplanation({
+    required this.status,
+    required this.message,
+    required this.sections,
+    required this.targets,
+    required this.arabic,
+    required this.live,
+    this.quotes = const [],
+    this.level,
+    this.disclaimer,
+    this.emergency = false,
+  });
+
+  final String status;
+  final String message;
+  final List<ExplanationSection> sections;
+  final List<String> quotes;
+
+  /// Navigation target ids (checked against the app's registry before showing).
+  final List<String> targets;
+  final bool arabic;
+
+  /// DeepSeek worded it (otherwise MyHealth's fixed wording).
+  final bool live;
+
+  /// The health status the gateway read from the document's recorded flags.
+  final String? level;
+  final String? disclaimer;
+  final bool emergency;
+
+  bool get urgent => level == 'documented_urgent';
+  bool get refusal => status == 'medical_refusal';
+
+  /// A text version for conversation history.
+  String get text => [
+    message,
+    for (final s in sections)
+      [if (s.title.isNotEmpty) s.title, ...s.lines].join('\n'),
+  ].where((p) => p.trim().isNotEmpty).join('\n\n');
+}
+
+/// MyHealth AI on a document the app verified (`/v1/assistant/document/
+/// explain-record` and `followup-record`).
+abstract interface class RecordDocumentClient {
+  Future<DocumentExplanation> explainRecord(
+    RecordFacts facts, {
+    bool? arabic,
+    bool simple = false,
+    CancelToken? cancelToken,
+  });
+
+  Future<DocumentExplanation> followupRecord(
+    RecordFacts facts, {
+    required String question,
+    required List<ReportTurn> history,
+    required bool arabic,
+    CancelToken? cancelToken,
+  });
+}
+
 /// Bounds the app applies before sending (the gateway enforces them too).
 abstract final class AssistantLimits {
   static const maxHistoryTurns = 20;
@@ -426,7 +528,8 @@ class GatewayReportAiClient
         ReportAiClient,
         CareGuideClient,
         InAppAssistantClient,
-        DocumentAssistantClient {
+        DocumentAssistantClient,
+        RecordDocumentClient {
   GatewayReportAiClient({
     required String origin,
     required String token,
@@ -695,6 +798,88 @@ class GatewayReportAiClient
       throw const ReportAiException(ReportAiFailureKind.invalidResponse);
     }
     throw ReportAiException(_forStatus(status, response.data));
+  }
+
+  @override
+  Future<DocumentExplanation> explainRecord(
+    RecordFacts facts, {
+    bool? arabic,
+    bool simple = false,
+    CancelToken? cancelToken,
+  }) async => _explanation(
+    await _send(
+      'POST',
+      '/v1/assistant/document/explain-record',
+      body: {
+        ...facts.toJson(),
+        'lang': ?(arabic == null ? null : (arabic ? 'ar' : 'en')),
+        if (simple) 'simple': true,
+      },
+      cancelToken: cancelToken,
+    ),
+  );
+
+  @override
+  Future<DocumentExplanation> followupRecord(
+    RecordFacts facts, {
+    required String question,
+    required List<ReportTurn> history,
+    required bool arabic,
+    CancelToken? cancelToken,
+  }) async => _explanation(
+    await _send(
+      'POST',
+      '/v1/assistant/document/followup-record',
+      body: {
+        ...facts.toJson(),
+        'question': _bounded(question, ReportAiLimits.maxQuestionChars),
+        'history': _turns(history),
+        'lang': arabic ? 'ar' : 'en',
+      },
+      cancelToken: cancelToken,
+    ),
+  );
+
+  static DocumentExplanation _explanation(Map<String, dynamic> data) {
+    final message = data['message'];
+    if (message is! String || message.trim().isEmpty) {
+      throw const ReportAiException(ReportAiFailureKind.invalidResponse);
+    }
+    String? str(Object? v) =>
+        v is String && v.trim().isNotEmpty ? v.trim() : null;
+    final sections = <ExplanationSection>[
+      for (final s
+          in (data['sections'] is List ? data['sections'] as List : const []))
+        if (s is Map)
+          ExplanationSection(
+            title: str(s['title']) ?? '',
+            lines: [
+              ?str(s['content']),
+              for (final i
+                  in (s['items'] is List ? s['items'] as List : const []))
+                if (i is Map)
+                  '• ${[if (str(i['label']) != null && str(i['value']) != null) '${str(i['label'])}: ${str(i['value'])}' else ?(str(i['label']) ?? str(i['value'])), ?str(i['detail']), ?str(i['note']), ?str(i['flag'])].join(' · ')}',
+            ],
+          ),
+    ];
+    final health = data['health_status'];
+    return DocumentExplanation(
+      status: str(data['status']) ?? 'success',
+      message: message.trim(),
+      sections: sections,
+      quotes: _strings(data['quotes']),
+      targets: [
+        for (final a
+            in (data['actions'] is List ? data['actions'] as List : const []))
+          if (a is Map && a['type'] == 'navigate' && a['target_id'] is String)
+            a['target_id'] as String,
+      ],
+      arabic: data['lang'] == 'ar',
+      live: data['source'] == 'deepseek',
+      level: health is Map ? str(health['level']) : null,
+      disclaimer: str(data['disclaimer']),
+      emergency: data['emergency'] == true,
+    );
   }
 
   static List<String> _strings(Object? raw) => [
