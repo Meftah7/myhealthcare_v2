@@ -62,10 +62,6 @@ enum CatalogActionKind {
 /// Quick Access sub-groups (all of them sit below Services on Home).
 enum QuickAccessGroup { records, care }
 
-/// Services catalogue groups, in display order (promotions sit between
-/// [core] and [tools]).
-enum ServiceGroup { core, tools, futureExtensions }
-
 class CatalogItem {
   const CatalogItem({
     required this.id,
@@ -202,15 +198,6 @@ abstract final class PatientCatalog {
     route: AppRoutes.patientNutrition,
     // Owner-approved: shown without the Future work label (2026-11-29).
     scope: CatalogScope.core,
-  );
-  static final vitals = CatalogItem(
-    id: 'vitals',
-    title: (t) => t.paVitalsTrends,
-    icon: Icons.monitor_heart_outlined,
-    accent: PatientAccent.green,
-    action: CatalogActionKind.route,
-    route: AppRoutes.patientVitals,
-    scope: CatalogScope.supplementary,
   );
   static final messages = CatalogItem(
     id: 'messages',
@@ -376,11 +363,6 @@ abstract final class PatientCatalog {
     (t) => t.paCompleteCheckup,
     Icons.health_and_safety_outlined,
   );
-  static final indoorNavigation = _planned(
-    'indoor-navigation',
-    (t) => t.paIndoorNavigation,
-    Icons.signpost_outlined,
-  );
   static final eReferral = _plannedDetail(
     'e-referral',
     (t) => t.paEReferral,
@@ -423,10 +405,14 @@ abstract final class PatientCatalog {
   /// Home shortcut row: doctor search, then core care actions. Calculators,
   /// Converters, Emergency Services and Select Hospital are not offered on Home
   /// or Services.
-  static final quickTools = [findDoctor, bookAppointment, documents];
-  static final moreTools = [explainReport];
+  static final quickTools = [
+    findDoctor,
+    bookAppointment,
+    documents,
+    explainReport,
+  ];
 
-  /// Home / Services "MyHealth services" carousel.
+  /// Featured service cards on Home.
   static final promotions = [
     bookAppointment,
     explainReport,
@@ -457,20 +443,20 @@ abstract final class PatientCatalog {
   /// Drawer: supplementary account tools (account basics are core rows).
   static final drawerTools = [family, billing, feedback];
 
-  /// Services tab catalogue.
-  static final services = <ServiceGroup, List<CatalogItem>>{
-    ServiceGroup.core: [bookAppointment, records, documents, explainReport],
-    ServiceGroup.tools: [vitals, nutrition],
-    ServiceGroup.futureExtensions: [
-      specialtyGuide,
-      virtualCare,
-      indoorNavigation,
-      eReferral,
-      healthTrackers,
-      wearables,
-      pharmacy,
-      weather,
-      news,
-    ],
-  };
+  /// Services tab tiles, below the featured Home Visits card.
+  static final services = [
+    bookAppointment,
+    records,
+    documents,
+    explainReport,
+    nutrition,
+    specialtyGuide,
+    virtualCare,
+    eReferral,
+    healthTrackers,
+    wearables,
+    pharmacy,
+    weather,
+    news,
+  ];
 }

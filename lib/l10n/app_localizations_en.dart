@@ -5138,6 +5138,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paQuickAccessSubtitle => 'Everything in your myhealth account.';
 
   @override
+  String get paEditShortcutsHint =>
+      'Use + on Services or Quick Access to add a shortcut.';
+
+  @override
+  String get paShortcutsEmpty => 'Tap Edit to add shortcuts.';
+
+  @override
   String get paRegion => 'Region';
 
   @override

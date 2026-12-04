@@ -5193,6 +5193,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paQuickAccessSubtitle => 'كل ما في حسابك على myhealth.';
 
   @override
+  String get paEditShortcutsHint =>
+      'استخدم زر + في الخدمات أو الوصول السريع لإضافة اختصار.';
+
+  @override
+  String get paShortcutsEmpty => 'اضغط على تعديل لإضافة اختصارات.';
+
+  @override
   String get paRegion => 'المنطقة';
 
   @override

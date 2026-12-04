@@ -2272,6 +2272,8 @@
   "paPrivacy": "Privacy Policy",
   "paQuickAccess": "Quick Access",
   "paQuickAccessSubtitle": "Everything in your myhealth account.",
+  "paEditShortcutsHint": "Use + on Services or Quick Access to add a shortcut.",
+  "paShortcutsEmpty": "Tap Edit to add shortcuts.",
   "paRegion": "Region",
   "paRegionUnavailableBody": "myhealth currently has one clinic, so there are no regions to choose from. Pick a department or a doctor instead.",
   "paRegionUnavailableTitle": "No regions configured",

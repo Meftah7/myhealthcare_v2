@@ -2200,6 +2200,8 @@
   "paPrivacy": "سياسة الخصوصية",
   "paQuickAccess": "الوصول السريع",
   "paQuickAccessSubtitle": "كل ما في حسابك على myhealth.",
+  "paEditShortcutsHint": "استخدم زر + في الخدمات أو الوصول السريع لإضافة اختصار.",
+  "paShortcutsEmpty": "اضغط على تعديل لإضافة اختصارات.",
   "paRegion": "المنطقة",
   "paRegionUnavailableBody": "لدى myhealth حاليًا عيادة واحدة، لذا لا توجد مناطق للاختيار منها. اختر قسمًا أو طبيبًا بدلًا من ذلك.",
   "paRegionUnavailableTitle": "لا توجد مناطق مُعدّة",

@@ -14,6 +14,7 @@ import '../../../core/presentation/readable_label.dart';
 import '../../../core/ui/patient/patient_components.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/catalog_dispatcher.dart';
+import '../application/home_shortcuts.dart';
 import '../domain/patient_catalog.dart';
 
 /// A rounded icon tile with a short label under it.
@@ -134,7 +135,10 @@ class CatalogGrid extends StatelessWidget {
             for (final item in items)
               SizedBox(
                 width: tileWidth,
-                child: QuickAccessTile(item: item),
+                child: _ShortcutControl(
+                  item: item,
+                  child: QuickAccessTile(item: item),
+                ),
               ),
           ],
         );
@@ -181,17 +185,15 @@ class QuickAccessSection extends StatelessWidget {
   }
 }
 
-/// Four quick tools per page with a small active-page indicator.
-class QuickToolsPager extends StatefulWidget {
-  const QuickToolsPager({required this.pages, super.key});
-
-  final List<List<CatalogItem>> pages;
+/// The patient's pinned shortcuts, with an editor shared across both tabs.
+class QuickToolsPager extends ConsumerStatefulWidget {
+  const QuickToolsPager({super.key});
 
   @override
-  State<QuickToolsPager> createState() => _QuickToolsPagerState();
+  ConsumerState<QuickToolsPager> createState() => _QuickToolsPagerState();
 }
 
-class _QuickToolsPagerState extends State<QuickToolsPager> {
+class _QuickToolsPagerState extends ConsumerState<QuickToolsPager> {
   final _controller = ScrollController();
 
   @override
@@ -203,37 +205,145 @@ class _QuickToolsPagerState extends State<QuickToolsPager> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+    final shortcuts = ref.watch(homeShortcutsProvider);
     return SurfaceCard(
       padding: const EdgeInsets.all(Space.sm),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              controller: _controller,
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final item in widget.pages.expand((page) => page))
-                    SizedBox(
-                      width: (constraints.maxWidth / 4).clamp(112, 190),
-                      child: Padding(
-                        padding: const EdgeInsets.all(Space.xs),
-                        child: _ToolTile(item: item),
+          const Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: ShortcutEditButton(),
+          ),
+          if (shortcuts.editing)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+              child: Text(t.paEditShortcutsHint),
+            )
+          else if (shortcuts.items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(Space.sm),
+              child: Text(t.paShortcutsEmpty),
+            ),
+          if (shortcuts.items.isNotEmpty) ...[
+            LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                controller: _controller,
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final item in shortcuts.items)
+                      SizedBox(
+                        width: (constraints.maxWidth / 4).clamp(112, 190),
+                        child: _ShortcutControl(
+                          item: item,
+                          remove: true,
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              Space.xs,
+                              shortcuts.editing ? Space.xl : Space.xs,
+                              Space.xs,
+                              Space.xs,
+                            ),
+                            child: _ToolTile(item: item),
+                          ),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          _ScrollArrows(
-            controller: _controller,
-            step: (position) => position.viewportDimension * .8,
-            previousTooltip: t.htPreviousShortcuts,
-            nextTooltip: t.htNextShortcuts,
-          ),
+            _ScrollArrows(
+              controller: _controller,
+              step: (position) => position.viewportDimension * .8,
+              previousTooltip: t.htPreviousShortcuts,
+              nextTooltip: t.htNextShortcuts,
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class ShortcutEditButton extends ConsumerWidget {
+  const ShortcutEditButton({this.showWhenIdle = true, super.key});
+
+  final bool showWhenIdle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context)!;
+    final (editing, saving) = ref.watch(
+      homeShortcutsProvider.select((state) => (state.editing, state.saving)),
+    );
+    if (!editing && !showWhenIdle) return const SizedBox.shrink();
+    return TextButton.icon(
+      key: ValueKey(editing ? 'shortcuts-save' : 'shortcuts-edit'),
+      icon: Icon(editing ? Icons.check : Icons.edit_outlined, size: 18),
+      label: Text(editing ? t.saveButton : t.editAction),
+      onPressed: saving
+          ? null
+          : () async {
+              final shortcuts = ref.read(homeShortcutsProvider.notifier);
+              if (!editing) {
+                shortcuts.startEditing();
+              } else if (!await shortcuts.save() && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(t.settingSaveFailedMessage)),
+                );
+              }
+            },
+    );
+  }
+}
+
+class _ShortcutControl extends ConsumerWidget {
+  const _ShortcutControl({
+    required this.item,
+    required this.child,
+    this.remove = false,
+    this.atStart = false,
+  });
+
+  final CatalogItem item;
+  final Widget child;
+  final bool remove;
+  final bool atStart;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (showControl, saving) = ref.watch(
+      homeShortcutsProvider.select(
+        (state) => (
+          state.editing && (remove || !state.items.contains(item)),
+          state.saving,
+        ),
+      ),
+    );
+    if (!showControl) return child;
+    final t = AppLocalizations.of(context)!;
+    final action = remove ? t.removeButton : t.addButton;
+    return Stack(
+      children: [
+        child,
+        PositionedDirectional(
+          top: atStart ? Space.sm : 0,
+          start: atStart ? Space.sm : null,
+          end: atStart ? null : 0,
+          child: IconButton.filledTonal(
+            key: ValueKey('shortcut-${remove ? 'remove' : 'add'}-${item.id}'),
+            tooltip: '$action · ${item.title(t)}',
+            icon: Icon(remove ? Icons.remove : Icons.add, size: 20),
+            onPressed: saving
+                ? null
+                : () => ref
+                      .read(homeShortcutsProvider.notifier)
+                      .setPinned(item, pinned: !remove),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -368,7 +478,7 @@ class ServicePromotionCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final palette = PatientPalette.of(context);
     final (fg, bg) = item.accent.colors(palette);
-    return SizedBox(
+    final card = SizedBox(
       width: width,
       child: SurfaceCard(
         padding: EdgeInsets.zero,
@@ -537,6 +647,7 @@ class ServicePromotionCard extends ConsumerWidget {
         ),
       ),
     );
+    return _ShortcutControl(item: item, atStart: true, child: card);
   }
 }
 

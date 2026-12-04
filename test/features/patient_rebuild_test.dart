@@ -13,7 +13,9 @@ import 'package:myhealthcare/core/ui/patient/patient_bottom_navigation.dart';
 import 'package:myhealthcare/data/seed/seeder.dart';
 import 'package:myhealthcare/features/auth/application/session.dart';
 import 'package:myhealthcare/features/health_tools/presentation/health_tools_screens.dart';
+import 'package:myhealthcare/features/service_catalog/application/home_shortcuts.dart';
 import 'package:myhealthcare/features/service_catalog/domain/patient_catalog.dart';
+import 'package:myhealthcare/features/service_catalog/presentation/catalog_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/mfa.dart';
@@ -105,23 +107,22 @@ void main() {
   group('catalogue scope', () {
     final all = {
       ...PatientCatalog.quickAccess.values.expand((g) => g),
-      ...PatientCatalog.services.values.expand((g) => g),
+      ...PatientCatalog.services,
       ...PatientCatalog.quickTools,
-      ...PatientCatalog.moreTools,
       ...PatientCatalog.promotions,
       ...PatientCatalog.drawerTools,
     };
 
     test('Services omits policy links and removed service tiles', () {
-      final ids = PatientCatalog.services.values
-          .expand((group) => group)
-          .map((item) => item.id);
+      final ids = PatientCatalog.services.map((item) => item.id);
       for (final id in [
         'terms',
         'privacy',
         'water-tracking',
         'complete-checkup',
         'blood-donation',
+        'indoor-navigation',
+        'vitals',
       ]) {
         expect(ids, isNot(contains(id)));
       }
@@ -184,7 +185,6 @@ void main() {
 
     test('catalogue items show Future work where applicable', () {
       for (final id in [
-        'vitals',
         'home-visits',
         'virtual-care',
         'weather',
@@ -327,6 +327,41 @@ void main() {
     // Supplementary features carry a visible Future work label.
     expect(find.text('Future work'), findsWidgets);
 
+    await tester.tap(find.byKey(const ValueKey('shortcuts-edit')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('shortcut-remove-find-doctor')));
+    await _settle(tester);
+    final addMedications = find.byKey(
+      const ValueKey('shortcut-add-medications'),
+    );
+    await tester.ensureVisible(addMedications);
+    await tester.tap(addMedications);
+    await _settle(tester);
+
+    c.read(routerProvider).go(AppRoutes.patientServices);
+    await _settle(tester);
+    expect(find.text('Health Tools'), findsNothing);
+    expect(find.text('Future work extensions'), findsNothing);
+    expect(find.byType(ServicePromotionCard), findsOneWidget);
+    expect(
+      tester
+          .widget<ServicePromotionCard>(find.byType(ServicePromotionCard))
+          .item,
+      PatientCatalog.homeVisits,
+    );
+    await tester.tap(find.byKey(const ValueKey('shortcut-add-nutrition')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('shortcuts-save')));
+    await _settle(tester);
+
+    c.invalidate(homeShortcutsProvider);
+    c.read(routerProvider).go(AppRoutes.patientHome);
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('tool-find-doctor')), findsNothing);
+    expect(find.byKey(const ValueKey('tool-medications')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tool-nutrition')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shortcuts-edit')), findsOneWidget);
+
     // Messages is its own branch at its preserved path.
     c.read(routerProvider).go(AppRoutes.patientMessages);
     await _settle(tester);
@@ -350,7 +385,7 @@ void main() {
     ]) {
       expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
     }
-    // There is no About & support section; policies stay under Services.
+    // There is no About & support section in the drawer.
     for (final key in ['drawer-about', 'drawer-terms', 'drawer-privacy']) {
       expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
     }

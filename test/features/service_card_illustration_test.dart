@@ -37,9 +37,8 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Signs the demo patient in and opens the full Services page, which lists
-/// every service card, at a narrow phone width.
-Future<ProviderContainer> _services(WidgetTester tester) async {
+/// Signs the demo patient in at a narrow phone width.
+Future<ProviderContainer> _home(WidgetTester tester) async {
   tester.view.physicalSize = const Size(360, 2400);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -70,14 +69,17 @@ Future<ProviderContainer> _services(WidgetTester tester) async {
     UncontrolledProviderScope(container: c, child: const MyHealthCareApp()),
   );
   await _settle(tester);
-  c.read(routerProvider).go(AppRoutes.patientServices);
-  await _settle(tester);
   return c;
 }
 
 Finder _card(String id) => find.byWidgetPredicate(
   (w) => w is ServicePromotionCard && w.item.id == id,
   description: 'service card $id',
+);
+
+Finder _serviceRow() => find.descendant(
+  of: find.byType(ServiceCarousel),
+  matching: find.byType(Scrollable),
 );
 
 String _path(ProviderContainer c) =>
@@ -100,10 +102,10 @@ void main() {
   testWidgets('each card shows its illustration in the right place', (
     tester,
   ) async {
-    await _services(tester);
+    await _home(tester);
     for (final MapEntry(key: id, value: asset) in _art.entries) {
       final card = _card(id);
-      await tester.ensureVisible(card);
+      await tester.scrollUntilVisible(card, 120, scrollable: _serviceRow());
       await tester.pump();
       final art = find.byKey(ValueKey('service-illustration-$id'));
       expect(art, findsOneWidget, reason: id);
@@ -154,17 +156,12 @@ void main() {
   });
 
   testWidgets('the cards still open what they did before', (tester) async {
-    final c = await _services(tester);
+    final c = await _home(tester);
 
     Future<void> open(String id) async {
       // The row builds its cards lazily and keeps its scroll position:
       // start from its beginning, then scroll sideways to the card.
-      final row = find
-          .descendant(
-            of: find.byType(ServiceCarousel).first,
-            matching: find.byType(Scrollable),
-          )
-          .first;
+      final row = _serviceRow();
       tester.state<ScrollableState>(row).position.jumpTo(0);
       await tester.pump();
       await tester.scrollUntilVisible(_card(id), 120, scrollable: row);
@@ -177,14 +174,22 @@ void main() {
     await open('book-appointment');
     expect(_path(c), AppRoutes.patientBookLanding);
 
-    c.read(routerProvider).go(AppRoutes.patientServices);
+    c.read(routerProvider).go(AppRoutes.patientHome);
     await _settle(tester);
     await open('virtual-care');
     expect(_path(c), '${AppRoutes.patientBookLanding}?mode=virtual');
 
-    c.read(routerProvider).go(AppRoutes.patientServices);
+    c.read(routerProvider).go(AppRoutes.patientHome);
     await _settle(tester);
     await open('home-visits');
+    expect(_path(c), AppRoutes.patientHomeVisit);
+
+    c.read(routerProvider).go(AppRoutes.patientServices);
+    await _settle(tester);
+    final featured = _card('home-visits');
+    expect(featured, findsOneWidget);
+    await tester.tap(featured);
+    await _settle(tester);
     expect(_path(c), AppRoutes.patientHomeVisit);
 
     // Explain a Report goes straight to choosing a document (no form).
@@ -192,7 +197,7 @@ void main() {
     final original = FilePickerPlatform.instance;
     FilePickerPlatform.instance = picker;
     addTearDown(() => FilePickerPlatform.instance = original);
-    c.read(routerProvider).go(AppRoutes.patientServices);
+    c.read(routerProvider).go(AppRoutes.patientHome);
     await _settle(tester);
     await open('explain-report');
     expect(picker.fileType, FileType.any);

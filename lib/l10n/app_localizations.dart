@@ -9140,6 +9140,18 @@ abstract class AppLocalizations {
   /// **'Everything in your myhealth account.'**
   String get paQuickAccessSubtitle;
 
+  /// No description provided for @paEditShortcutsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use + on Services or Quick Access to add a shortcut.'**
+  String get paEditShortcutsHint;
+
+  /// No description provided for @paShortcutsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Edit to add shortcuts.'**
+  String get paShortcutsEmpty;
+
   /// No description provided for @paRegion.
   ///
   /// In en, this message translates to:

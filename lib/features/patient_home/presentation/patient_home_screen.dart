@@ -2,8 +2,8 @@
 ///   1. header (guest sign-in pill, or greeting + account actions)
 ///   2. compact care alerts / upcoming appointments (signed in only)
 ///   3. the assistance / report hero card
-///   4. paged quick tools
-///   5. Services heading + View All + horizontal service cards
+///   4. Services heading + View All + horizontal service cards
+///   5. editable quick tools
 ///   6. Quick Access — every relocated patient feature, in this same scroll.
 ///
 /// Home is a signed-in patient page (guest browsing is future work); the
@@ -105,9 +105,7 @@ class _PatientHomeScreenState extends ConsumerState<PatientHomeScreen> {
 
         // 5. Quick tools.
         const SizedBox(height: Space.lg),
-        QuickToolsPager(
-          pages: [PatientCatalog.quickTools, PatientCatalog.moreTools],
-        ),
+        const QuickToolsPager(),
 
         // 6. Quick Access.
         const SizedBox(height: Space.sm),
