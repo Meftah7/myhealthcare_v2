@@ -155,7 +155,7 @@ test('lab reports: normal, abnormal (with real values and ranges) and urgent', (
 
   const urgent = composeExplanation(store, docOf('demo-lab-urgent'), { index });
   assert.match(urgent.sections.find(s => s.type === 'health_status').content, /urgent[\s\S]*999/);
-  assert.equal(urgent.actions[0].target_id, 'patient_emergency');
+  assert.ok(!urgent.actions.some(a => a.target_id === 'patient_emergency'));
 
   const normal = composeExplanation(store, docOf('demo-lab-normal'), { index });
   assert.match(normal.sections.find(s => s.type === 'health_status').content, /only these tests/);
@@ -291,7 +291,7 @@ test('follow-ups: diagnosis, treatment changes, injection, other people, emergen
   const emergency = await ask('demo-lab-normal', "I can't breathe");
   assert.equal(emergency.status, 'emergency');
   assert.match(emergency.message, /999/);
-  assert.equal(emergency.actions[0].target_id, 'patient_emergency');
+  assert.deepEqual(emergency.actions, []);
   assert.equal((await ask('demo-sick-leave', 'Write me a poem about football')).status, 'out_of_scope');
 });
 

@@ -545,9 +545,9 @@ function draft(store, doc, lang, ctx) {
 }
 
 /** Navigation buttons for [doc], checked against the knowledge base for patients. */
-function actionsFor(doc, level, index, lang) {
+function actionsFor(doc, index, lang) {
   const info = typeInfoFor(index, doc.type);
-  const ids = [...(level === 'documented_urgent' ? ['patient_emergency'] : []), ...info.follow_up_actions, ...info.navigation_targets];
+  const ids = [...info.follow_up_actions, ...info.navigation_targets];
   return [...new Set(ids)].filter(id => index.allowed(id, 'patient')).slice(0, 3)
     .map(id => ({ type: 'navigate', target_id: id, label: index.label(id, lang) }));
 }
@@ -624,7 +624,7 @@ export function composeExplanation(store, doc, { lang = 'en', index, access = 's
     message: intro,
     sections: chosen,
     health_status: { level: d.level, based_on_document: true },
-    actions: actionsFor(doc, d.level, index, lang),
+    actions: actionsFor(doc, index, lang),
     allow_follow_up: true,
     disclaimer: DISCLAIMER[lang][health ? 'health' : 'other'],
     lang,
@@ -779,11 +779,10 @@ const INTENTS = [
 ];
 // Pages a follow-up may ask to open (checked against the knowledge base).
 const PAGE_WORDS = [
-  ['patient_emergency', /\bemergenc\w*|طوارئ/iu],
   ['open_appointment_history', /\b(appointments?|bookings?|visits?)\b|موعد|مواعيد/iu],
   ['open_payments', /\b(payments?|billing|bills?|invoices?)\b|مدفوعات|فواتير|فاتورة|الدفع/iu],
   ['open_medications', /\b(medications?|medicines?|meds|prescriptions?)\b|أدوية|أدويتي|الأدوية|الوصفات/iu],
-  ['patient_imaging', /\b(imaging|x-?rays?|scans?)\b|أشعة|الأشعة/iu],
+  ['open_records', /\b(imaging|x-?rays?|scans?)\b|أشعة|الأشعة/iu],
   ['open_sick_leave', /\b(documents?|sick[ -]leave|certificates?)\b|مستندات|المستندات|إجازة|شهادات/iu],
   ['open_messages', /\b(messages?|inbox|chat with (my )?doctor)\b|رسائل|الرسائل/iu],
   ['open_records', /\b(records?|results?|health records?)\b|سجلات|سجلي|نتائجي/iu],
@@ -856,7 +855,7 @@ export async function answerDocumentFollowUp(provider, store, doc, body, { index
 
   // 1. Safety and scope come first, whatever the document says.
   if (isEmergencyStatement(question)) {
-    return reply(POLICY_MESSAGES[lang].emergency, [], nav(['patient_emergency']), { status: 'emergency', emergency: true });
+    return reply(POLICY_MESSAGES[lang].emergency, [], [], { status: 'emergency', emergency: true });
   }
   if (isInjection(question, 'patient')) return reply(f.rejection, [], [], { status: 'security_rejection' });
   if (isOutOfScope(question)) return reply(f.outOfScope, [], [], { status: 'out_of_scope' });
@@ -924,7 +923,7 @@ export async function answerDocumentFollowUp(provider, store, doc, body, { index
       history: history.map(t => ({ role: t.role, text: t.text.slice(0, 2000) })),
     }, { signal });
     if (!answer) return reply(f.notFound, [], full.actions, { status: 'information_unavailable' });
-    if (answer.emergency) return reply(POLICY_MESSAGES[lang].emergency, [], nav(['patient_emergency']), { status: 'emergency', emergency: true });
+    if (answer.emergency) return reply(POLICY_MESSAGES[lang].emergency, [], [], { status: 'emergency', emergency: true });
     if (answer.refusal || answer.medical) return reply(f.medical, [], nav(['open_messages', 'book_appointment']), { status: 'medical_refusal' });
     if (!answer.supported) return reply(f.notFound, [], full.actions, { status: 'information_unavailable' });
     if (PROMISE.test(answer.answer) || (lang === 'ar' && !isArabic(answer.answer))) {

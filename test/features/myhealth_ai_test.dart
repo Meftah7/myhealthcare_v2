@@ -224,6 +224,34 @@ void main() {
       },
     );
 
+    test('never points at a screen the app no longer links to', () {
+      // These screens still have routes, but Home, Services, Records and the
+      // menu no longer open them, so MyHealth AI must not offer them.
+      const retired = [
+        AppRoutes.patientCalculators,
+        AppRoutes.patientConverters,
+        AppRoutes.patientEmergency,
+        AppRoutes.patientImaging,
+        AppRoutes.policyTerms,
+        AppRoutes.policyPrivacy,
+      ];
+      final raw = File(assistantKnowledgeAsset).readAsStringSync();
+      final json = jsonDecode(raw) as Map<String, Object?>;
+      final knowledge = AssistantKnowledge.fromJson(json);
+      for (final t in knowledge.targets.values) {
+        for (final route in retired) {
+          expect(
+            t.route == route || t.route.startsWith('$route/'),
+            isFalse,
+            reason: '${t.id} ${t.route}',
+          );
+        }
+      }
+      for (final route in retired) {
+        expect(raw.contains('"$route"'), isFalse, reason: route);
+      }
+    });
+
     test('identifiers are removed before anything is sent', () {
       final out = redactPersonalText(
         'My name is Ali Hasan, CPR 990112345, +973 3912 3456, a@b.com, '

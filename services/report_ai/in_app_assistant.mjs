@@ -443,7 +443,7 @@ export async function answerAssistant(provider, body, { index, cache, signal, on
   const userTurns = history.filter(t => t.role === 'user').map(t => ({ role: 'user', text: t.text }));
 
   if (isEmergencyStatement(valid.message)) {
-    return local(reply('success', m.emergency, buttons(req.role === 'patient' ? ['patient_emergency'] : [], req, index), { emergency: true }));
+    return local(reply('success', m.emergency, [], { emergency: true }));
   }
   if (isInjection(valid.message, req.role)) return local(reply('security_rejection', m.security));
   if (asksForMedicalAdvice(valid.message, req, userTurns)) {

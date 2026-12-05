@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "2026-12-04.1",
+  "revision": "2026-12-05.1",
   "application": {
     "name": "MyHealth",
     "category": "Healthcare Management",
@@ -28,9 +28,9 @@
     {
       "id": "guest",
       "name": { "en": "Visitor", "ar": "زائر" },
-      "description": "Someone who has not signed in. Can sign in, create a patient account, reset a password and read the terms and privacy policy.",
+      "description": "Someone who has not signed in. Can sign in, create a patient account and reset a password.",
       "home_route": "/login",
-      "navigation_targets": ["login", "register", "forgot_password", "policy_terms", "policy_privacy"]
+      "navigation_targets": ["login", "register", "forgot_password"]
     },
     {
       "id": "patient",
@@ -64,8 +64,6 @@
     { "id": "login", "route": "/login", "roles": ["guest"], "label": { "en": "Sign in", "ar": "تسجيل الدخول" }, "icon": "login" },
     { "id": "register", "route": "/register", "roles": ["guest"], "label": { "en": "Create an account", "ar": "إنشاء حساب" }, "icon": "person_add" },
     { "id": "forgot_password", "route": "/forgot-password", "roles": ["guest"], "label": { "en": "Reset password", "ar": "إعادة تعيين كلمة المرور" }, "icon": "lock_reset" },
-    { "id": "policy_terms", "route": "/policies/terms", "roles": ["guest", "patient", "staff", "admin"], "label": { "en": "Terms of use", "ar": "شروط الاستخدام" }, "icon": "policy" },
-    { "id": "policy_privacy", "route": "/policies/privacy", "roles": ["guest", "patient", "staff", "admin"], "label": { "en": "Privacy policy", "ar": "سياسة الخصوصية" }, "icon": "privacy" },
 
     { "id": "patient_home", "route": "/patient/home", "roles": ["patient"], "label": { "en": "Open Home", "ar": "فتح الرئيسية" }, "icon": "home" },
     { "id": "open_appointments", "route": "/patient/book", "roles": ["patient"], "required_permission": "bookAppointments", "label": { "en": "Book Appointment", "ar": "حجز موعد" }, "icon": "calendar" },
@@ -77,7 +75,6 @@
     { "id": "patient_visited_doctors", "route": "/patient/appointments/doctors", "roles": ["patient"], "label": { "en": "Doctors I have seen", "ar": "الأطباء الذين زرتهم" }, "icon": "doctor" },
     { "id": "open_records", "route": "/patient/timeline", "roles": ["patient"], "required_permission": "viewOwnHealthData", "label": { "en": "Open Records", "ar": "فتح السجلات" }, "icon": "folder" },
     { "id": "open_medications", "route": "/patient/timeline?view=medications", "roles": ["patient"], "required_permission": "viewOwnHealthData", "label": { "en": "Open Medications", "ar": "فتح الأدوية" }, "icon": "medication" },
-    { "id": "patient_imaging", "route": "/patient/timeline/imaging", "roles": ["patient"], "required_permission": "viewOwnHealthData", "label": { "en": "Open Imaging", "ar": "فتح الأشعة" }, "icon": "imaging" },
     { "id": "patient_allergies", "route": "/patient/timeline/allergies", "roles": ["patient"], "required_permission": "viewOwnHealthData", "label": { "en": "Open Allergies", "ar": "فتح الحساسية" }, "icon": "allergy" },
     { "id": "open_sick_leave", "route": "/patient/timeline/documents", "roles": ["patient"], "required_permission": "viewOwnHealthData", "label": { "en": "Open Documents", "ar": "فتح المستندات" }, "icon": "document" },
     { "id": "open_messages", "route": "/patient/home/messages", "roles": ["patient"], "required_permission": "messageCareTeam", "label": { "en": "Message my doctor", "ar": "راسل طبيبك" }, "icon": "chat" },
@@ -87,15 +84,6 @@
     { "id": "patient_vitals", "route": "/patient/home/vitals", "roles": ["patient"], "required_permission": "viewOwnHealthData", "label": { "en": "Open Vitals", "ar": "فتح العلامات الحيوية" }, "icon": "vitals" },
     { "id": "open_nutrition", "route": "/patient/nutrition", "roles": ["patient"], "label": { "en": "Open Nutrition", "ar": "فتح التغذية" }, "icon": "nutrition" },
     { "id": "patient_home_visit", "route": "/patient/home/home-visit", "roles": ["patient"], "required_permission": "requestHomeVisit", "label": { "en": "Request a home visit", "ar": "طلب زيارة منزلية" }, "icon": "home_visit" },
-    { "id": "patient_calculators", "route": "/patient/home/calculators", "roles": ["patient"], "label": { "en": "Open calculators", "ar": "فتح الحاسبات" }, "icon": "calculate" },
-    { "id": "patient_bmi", "route": "/patient/home/calculators/bmi", "roles": ["patient"], "label": { "en": "BMI calculator", "ar": "حاسبة كتلة الجسم" }, "icon": "calculate" },
-    { "id": "patient_ideal_weight", "route": "/patient/home/calculators/ideal-weight", "roles": ["patient"], "label": { "en": "Ideal weight calculator", "ar": "حاسبة الوزن المثالي" }, "icon": "calculate" },
-    { "id": "patient_body_fat", "route": "/patient/home/calculators/body-fat", "roles": ["patient"], "label": { "en": "Body fat calculator", "ar": "حاسبة نسبة الدهون" }, "icon": "calculate" },
-    { "id": "patient_due_date", "route": "/patient/home/calculators/due-date", "roles": ["patient"], "label": { "en": "Due date calculator", "ar": "حاسبة موعد الولادة" }, "icon": "calculate" },
-    { "id": "patient_ovulation", "route": "/patient/home/calculators/ovulation", "roles": ["patient"], "label": { "en": "Ovulation calculator", "ar": "حاسبة التبويض" }, "icon": "calculate" },
-    { "id": "patient_general_converters", "route": "/patient/home/converters/general", "roles": ["patient"], "label": { "en": "Unit converters", "ar": "محولات الوحدات" }, "icon": "convert" },
-    { "id": "patient_converters", "route": "/patient/home/converters", "roles": ["patient"], "label": { "en": "Open converters", "ar": "فتح المحولات" }, "icon": "convert" },
-    { "id": "patient_emergency", "route": "/patient/home/emergency", "roles": ["patient"], "label": { "en": "Emergency services", "ar": "خدمات الطوارئ" }, "icon": "emergency" },
     { "id": "patient_faq", "route": "/patient/home/faq", "roles": ["patient"], "label": { "en": "Open FAQ", "ar": "فتح الأسئلة الشائعة" }, "icon": "help" },
     { "id": "open_profile", "route": "/patient/settings", "roles": ["patient"], "label": { "en": "Open My Profile", "ar": "فتح ملفي الشخصي" }, "icon": "account" },
     { "id": "patient_personal", "route": "/patient/settings/personal", "roles": ["patient"], "required_permission": "updateProfile", "label": { "en": "Personal information", "ar": "المعلومات الشخصية" }, "icon": "account" },
@@ -187,16 +175,6 @@
       "availability": "Shown to anyone who is not signed in."
     },
     {
-      "id": "policies", "name": { "en": "Terms and privacy", "ar": "الشروط والخصوصية" }, "route": "/policies/terms", "navigation_target": "policy_terms", "roles": ["guest", "patient", "staff", "admin"],
-      "description": "The terms of use (/policies/terms) and the privacy policy (/policies/privacy). Anyone can read them.",
-      "purpose": "Explain the rules and how data is handled.",
-      "available_actions": ["Read"],
-      "required_permissions": [], "required_parameters": [], "related_pages": ["login"],
-      "common_questions": { "en": ["Where is the privacy policy?"], "ar": ["أين سياسة الخصوصية؟"] },
-      "keywords": ["terms", "privacy", "policy", "الشروط", "الخصوصية", "السياسة"],
-      "availability": "Always available."
-    },
-    {
       "id": "patient_home", "name": { "en": "Home", "ar": "الرئيسية" }, "route": "/patient/home", "navigation_target": "patient_home", "roles": ["patient"],
       "description": "The patient's start page: the next appointment, quick actions, unread messages and notices, and shortcuts to services.",
       "purpose": "See what needs attention and jump to common tasks.",
@@ -266,12 +244,12 @@
     },
     {
       "id": "health_records", "name": { "en": "Health Records", "ar": "السجلات الصحية" }, "route": "/patient/timeline", "navigation_target": "open_records", "roles": ["patient"],
-      "description": "The Records tab: the patient's saved records as a timeline with filters (lab results, prescriptions, referrals, notes and more), a Medications view, Imaging, Allergies and Documents.",
+      "description": "The Records tab: the patient's saved records as a timeline with filters (lab results, imaging, prescriptions, referrals, notes and more), a Medications view, Documents and Vitals.",
       "purpose": "Find and open health records.",
-      "available_actions": ["Filter records", "Open a record", "Medications view", "Open Documents", "Import a record"],
-      "required_permissions": ["viewOwnHealthData"], "required_parameters": [], "related_pages": ["record_detail", "patient_documents", "patient_imaging", "patient_allergies"],
-      "common_questions": { "en": ["Where are my lab results?", "Where are my prescriptions?", "Where are my medications?"], "ar": ["أين نتائج التحاليل؟", "أين وصفاتي؟", "أين أدويتي؟"] },
-      "keywords": ["records", "health records", "medical records", "lab results", "results", "prescriptions", "medications", "timeline", "السجلات", "نتائج", "تحاليل", "وصفات", "أدوية"],
+      "available_actions": ["Filter records", "Open a record", "Medications view", "Open Documents", "Open Vitals", "Import a record"],
+      "required_permissions": ["viewOwnHealthData"], "required_parameters": [], "related_pages": ["record_detail", "patient_documents", "patient_vitals", "patient_allergies"],
+      "common_questions": { "en": ["Where are my lab results?", "Where are my prescriptions?", "Where are my medications?", "Where are my X-rays?"], "ar": ["أين نتائج التحاليل؟", "أين وصفاتي؟", "أين أدويتي؟", "أين صور الأشعة؟"] },
+      "keywords": ["records", "health records", "medical records", "lab results", "results", "prescriptions", "medications", "timeline", "imaging", "radiology", "x-ray", "scan", "السجلات", "نتائج", "تحاليل", "وصفات", "أدوية", "الأشعة", "أشعة"],
       "availability": "Signed-in patients (and family members a patient has granted access to)."
     },
     {
@@ -292,13 +270,6 @@
       "availability": "Signed-in patients. Sick leave shows only after administrator approval."
     },
     {
-      "id": "patient_imaging", "name": { "en": "Imaging", "ar": "الأشعة" }, "route": "/patient/timeline/imaging", "navigation_target": "patient_imaging", "roles": ["patient"],
-      "description": "The patient's imaging and radiology records.", "purpose": "Find imaging records.",
-      "available_actions": ["Open an imaging record"], "required_permissions": ["viewOwnHealthData"], "required_parameters": [], "related_pages": ["health_records"],
-      "common_questions": { "en": ["Where are my X-rays?"], "ar": ["أين صور الأشعة؟"] },
-      "keywords": ["imaging", "radiology", "x-ray", "scan", "الأشعة", "أشعة"], "availability": "Signed-in patients."
-    },
-    {
       "id": "patient_allergies", "name": { "en": "Allergies", "ar": "الحساسية" }, "route": "/patient/timeline/allergies", "navigation_target": "patient_allergies", "roles": ["patient"],
       "description": "The allergies recorded in the patient's file.", "purpose": "See recorded allergies.",
       "available_actions": ["View allergies"], "required_permissions": ["viewOwnHealthData"], "required_parameters": [], "related_pages": ["health_records", "patient_health_details"],
@@ -317,7 +288,7 @@
     },
     {
       "id": "patient_services", "name": { "en": "Services", "ar": "الخدمات" }, "route": "/patient/services", "navigation_target": "patient_services", "roles": ["patient"],
-      "description": "The Services tab: every patient service grouped — core services (booking, records, documents, explain a report), health tools (vitals, nutrition), extensions marked Future work, and policies.",
+      "description": "The Services tab: featured cards for Book Appointment, Explain a report, Virtual care and Home visits, then tiles for Health Records, Documents, Nutrition, the Specialty guide and Health trackers (which opens Vitals). E-referral, Wearables, Pharmacy, Weather and News are labelled Future work and are not available yet.",
       "purpose": "Discover available services.",
       "available_actions": ["Open a service"], "required_permissions": [], "required_parameters": [], "related_pages": ["book_appointment_landing", "health_records", "patient_documents"],
       "common_questions": { "en": ["What services are available?"], "ar": ["ما الخدمات المتاحة؟"] },
@@ -360,27 +331,6 @@
       "available_actions": ["Request a home visit", "Cancel an open request"], "required_permissions": ["requestHomeVisit"], "required_parameters": [], "related_pages": ["patient_notifications"],
       "common_questions": { "en": ["Can a doctor visit me at home?"], "ar": ["هل يمكن للطبيب زيارتي في المنزل؟"] },
       "keywords": ["home visit", "visit at home", "زيارة منزلية"], "availability": "Signed-in patients."
-    },
-    {
-      "id": "patient_calculators", "name": { "en": "Calculators", "ar": "الحاسبات" }, "route": "/patient/home/calculators", "navigation_target": "patient_calculators", "roles": ["patient"],
-      "description": "General calculators: body measurements (BMI), ideal weight, body fat, due date and ovulation. They are estimates, not medical advice.", "purpose": "Quick general estimates.",
-      "available_actions": ["Open a calculator"], "required_permissions": [], "required_parameters": [], "related_pages": ["patient_converters"],
-      "common_questions": { "en": ["Is there a BMI calculator?"], "ar": ["هل توجد حاسبة كتلة الجسم؟"] },
-      "keywords": ["calculator", "bmi", "ideal weight", "body fat", "due date", "ovulation", "حاسبة", "حاسبات"], "availability": "Signed-in patients."
-    },
-    {
-      "id": "patient_converters", "name": { "en": "Converters", "ar": "المحولات" }, "route": "/patient/home/converters", "navigation_target": "patient_converters", "roles": ["patient"],
-      "description": "Unit converters for weight, height and temperature, and lab unit converters.", "purpose": "Convert units.",
-      "available_actions": ["Open a converter"], "required_permissions": [], "required_parameters": [], "related_pages": ["patient_calculators"],
-      "common_questions": { "en": ["How do I convert units?"], "ar": ["كيف أحول الوحدات؟"] },
-      "keywords": ["converter", "convert units", "محول", "تحويل الوحدات"], "availability": "Signed-in patients."
-    },
-    {
-      "id": "patient_emergency", "name": { "en": "Emergency services", "ar": "خدمات الطوارئ" }, "route": "/patient/home/emergency", "navigation_target": "patient_emergency", "roles": ["patient"],
-      "description": "Emergency guidance and numbers. In an emergency call 999 or go to the nearest emergency department; the app does not dispatch help.", "purpose": "Find emergency contacts.",
-      "available_actions": ["Call emergency number"], "required_permissions": [], "required_parameters": [], "related_pages": ["patient_home"],
-      "common_questions": { "en": ["What do I do in an emergency?"], "ar": ["ماذا أفعل في حالة طارئة؟"] },
-      "keywords": ["emergency", "ambulance", "999", "طوارئ", "إسعاف"], "availability": "Signed-in patients."
     },
     {
       "id": "patient_faq", "name": { "en": "FAQ", "ar": "الأسئلة الشائعة" }, "route": "/patient/home/faq", "navigation_target": "patient_faq", "roles": ["patient"],
@@ -764,7 +714,7 @@
       "description": "Lab results, prescriptions, referrals, notes, medications, imaging and allergies, organised as a filterable timeline.",
       "keywords": ["records", "medical records", "lab results", "prescriptions", "medications", "imaging", "allergies", "السجلات", "نتائج", "وصفات", "أدوية"],
       "allowed_roles": ["patient"], "route": "/patient/timeline", "navigation_target": "open_records",
-      "available_actions": ["open_records", "open_medications", "patient_imaging", "patient_allergies"],
+      "available_actions": ["open_records", "open_medications", "patient_allergies"],
       "steps": { "en": ["Open Records.", "Use the filters to narrow the list.", "Select a record to open it."], "ar": ["افتح السجلات.", "استخدم عوامل التصفية.", "اختر سجلًا لفتحه."] },
       "required_permissions": ["viewOwnHealthData"], "conditions": "Only the patient's own records, or records a family member granted access to.",
       "related_pages": ["health_records", "record_detail"],
@@ -882,11 +832,11 @@
     },
     {
       "id": "health_tools", "name": { "en": "Health tools", "ar": "أدوات صحية" },
-      "description": "Vitals trends and nutrition. Not medical advice.",
-      "keywords": ["vitals", "nutrition", "العلامات الحيوية", "التغذية"],
+      "description": "Vitals trends (Health trackers in Services, or Vitals in Records) and Nutrition. Not medical advice.",
+      "keywords": ["vitals", "nutrition", "health trackers", "العلامات الحيوية", "التغذية", "متتبعات الصحة"],
       "allowed_roles": ["patient"], "route": "/patient/services", "navigation_target": "patient_services",
       "available_actions": ["patient_vitals", "open_nutrition"],
-      "steps": { "en": ["Open Services.", "Choose a tool under Health tools."], "ar": ["افتح الخدمات.", "اختر أداة من الأدوات الصحية."] },
+      "steps": { "en": ["Open Services.", "Choose Nutrition, or Health Trackers to see your vitals."], "ar": ["افتح الخدمات.", "اختر التغذية، أو متتبعات الصحة لرؤية علاماتك الحيوية."] },
       "required_permissions": [], "conditions": "Signed-in patients.",
       "related_pages": ["patient_vitals", "patient_nutrition"],
       "common_questions": { "en": ["Where are the health tools?"], "ar": ["أين الأدوات الصحية؟"] }
@@ -1776,8 +1726,7 @@
         "navigation_targets": [
           "open_records",
           "book_appointment",
-          "open_messages",
-          "patient_emergency"
+          "open_messages"
         ],
         "roles": {
           "patient": {
@@ -1883,7 +1832,7 @@
           "navigation_actions"
         ],
         "follow_up_actions": [
-          "patient_imaging",
+          "open_records",
           "book_appointment"
         ],
         "related_services": [
@@ -1891,7 +1840,7 @@
           "appointments"
         ],
         "navigation_targets": [
-          "patient_imaging",
+          "open_records",
           "book_appointment",
           "open_messages"
         ],
