@@ -24,6 +24,7 @@ import '../../patient/application/patient_data_providers.dart';
 import '../../patient/presentation/patient_top_actions.dart';
 import '../application/booking_providers.dart';
 import '../application/discovery_providers.dart';
+import 'how_to_book_video.dart';
 
 enum BookingLandingMode { general, virtual }
 
@@ -840,8 +841,9 @@ class _DoctorCard extends ConsumerWidget {
   }
 }
 
-/// Specialty guidance: plain descriptions of each department so a patient
-/// can pick where to book. This is information, not symptom triage.
+/// Specialty guidance: the "How to book" video, then plain descriptions of
+/// each department so a patient can pick where to book. This is
+/// information, not symptom triage.
 class SpecialtyGuideScreen extends ConsumerWidget {
   const SpecialtyGuideScreen({super.key});
 
@@ -859,6 +861,8 @@ class SpecialtyGuideScreen extends ConsumerWidget {
             context,
           ).textTheme.bodyMedium?.copyWith(color: palette.textMuted),
         ),
+        const SizedBox(height: Space.md),
+        const HowToBookVideoCard(),
         const SizedBox(height: Space.md),
         ...departments.when(
           loading: () => [

@@ -5157,6 +5157,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paNeedHelpTitle => 'هل تحتاج مساعدة في اختيار العيادة؟';
 
   @override
+  String get paHowToBookVideoTitle => 'كيف تحجز موعدًا';
+
+  @override
+  String get paHowToBookVideoBody =>
+      'شاهد فيديو قصيرًا يوضح كيفية حجز زيارة في ماي هيلث.';
+
+  @override
+  String get paVideoPlay => 'تشغيل الفيديو';
+
+  @override
+  String get paVideoPause => 'إيقاف الفيديو مؤقتًا';
+
+  @override
+  String get paVideoStop => 'إيقاف الفيديو';
+
+  @override
+  String get paVideoFullScreen => 'فتح بملء الشاشة';
+
+  @override
+  String get paVideoExitFullScreen => 'إغلاق ملء الشاشة';
+
+  @override
+  String get paVideoUnavailable => 'تعذّر تشغيل الفيديو على هذا الجهاز.';
+
+  @override
   String get paNews => 'الأخبار';
 
   @override

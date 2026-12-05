@@ -238,6 +238,11 @@ void main() {
       final t = AppLocalizations.of(
         tester.element(find.byType(SpecialtyGuideScreen)),
       )!;
+      // The "How to book" video sits above the departments.
+      await tester.scrollUntilVisible(
+        find.text(t.dentalDepartmentDescription),
+        200,
+      );
       expect(find.text(t.dentalDepartmentDescription), findsOneWidget);
       expect(find.text(t.paSpecialtyEmergencyNote), findsNothing);
     });

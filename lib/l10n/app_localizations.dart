@@ -9068,6 +9068,54 @@ abstract class AppLocalizations {
   /// **'Need help choosing a clinic?'**
   String get paNeedHelpTitle;
 
+  /// No description provided for @paHowToBookVideoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How to book an appointment'**
+  String get paHowToBookVideoTitle;
+
+  /// No description provided for @paHowToBookVideoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch a short video that shows how to book a visit in MyHealth.'**
+  String get paHowToBookVideoBody;
+
+  /// No description provided for @paVideoPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play video'**
+  String get paVideoPlay;
+
+  /// No description provided for @paVideoPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause video'**
+  String get paVideoPause;
+
+  /// No description provided for @paVideoStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop video'**
+  String get paVideoStop;
+
+  /// No description provided for @paVideoFullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open full screen'**
+  String get paVideoFullScreen;
+
+  /// No description provided for @paVideoExitFullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Close full screen'**
+  String get paVideoExitFullScreen;
+
+  /// No description provided for @paVideoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The video could not be played on this device.'**
+  String get paVideoUnavailable;
+
   /// No description provided for @paNews.
   ///
   /// In en, this message translates to:

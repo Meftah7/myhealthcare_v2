@@ -5102,6 +5102,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paNeedHelpTitle => 'Need help choosing a clinic?';
 
   @override
+  String get paHowToBookVideoTitle => 'How to book an appointment';
+
+  @override
+  String get paHowToBookVideoBody =>
+      'Watch a short video that shows how to book a visit in MyHealth.';
+
+  @override
+  String get paVideoPlay => 'Play video';
+
+  @override
+  String get paVideoPause => 'Pause video';
+
+  @override
+  String get paVideoStop => 'Stop video';
+
+  @override
+  String get paVideoFullScreen => 'Open full screen';
+
+  @override
+  String get paVideoExitFullScreen => 'Close full screen';
+
+  @override
+  String get paVideoUnavailable =>
+      'The video could not be played on this device.';
+
+  @override
   String get paNews => 'News';
 
   @override

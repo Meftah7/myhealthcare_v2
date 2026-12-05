@@ -94,6 +94,10 @@ dependencies:
   zxing2: ^0.2.4
   image: ^4.10.1
   url_launcher: ^6.3.3
+  # The "How to book" video in the Specialty guide; video_player_win adds
+  # Windows, which video_player itself does not support.
+  video_player: ^2.14.1
+  video_player_win: ^3.3.2
 
 dev_dependencies:
   flutter_test:
@@ -114,6 +118,8 @@ dev_dependencies:
   json_serializable: ^6.8.0
   integration_test:
     sdk: flutter
+  # A fake video player for the "How to book" video tests.
+  video_player_platform_interface: ^6.9.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -180,6 +186,8 @@ flutter:
     - assets/images/
     - assets/policies/
     - assets/sounds/
+    # "How to book an appointment" walkthrough (Specialty guide).
+    - assets/videos/how-to-book.mp4
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
