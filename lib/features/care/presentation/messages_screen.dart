@@ -1,5 +1,3 @@
-/// "Ask your doctor" — the patient's message threads with the doctors they
-/// have seen (P10-07).
 library;
 
 import 'dart:async';
@@ -35,8 +33,6 @@ class MessagesScreen extends ConsumerWidget {
       floatingActionButton: doctors.isEmpty
           ? null
           : FloatingActionButton.extended(
-              // Unique: shell branches stay mounted side by side, so default
-              // hero tags would collide when a route is pushed over them.
               heroTag: 'patient-messages-fab',
               onPressed: () => _startThread(context, doctors),
               icon: const Icon(Icons.edit_outlined),
@@ -115,7 +111,6 @@ class MessagesScreen extends ConsumerWidget {
   }
 }
 
-/// Router entry for a patient thread — the patient id comes from the session.
 class PatientMessageThreadPage extends ConsumerWidget {
   const PatientMessageThreadPage({
     required this.staffId,
@@ -148,7 +143,6 @@ class PatientMessageThreadPage extends ConsumerWidget {
   }
 }
 
-/// Router entry for a staff thread — the clinician id comes from the session.
 class StaffMessageThreadPage extends ConsumerWidget {
   const StaffMessageThreadPage({
     required this.patientId,
@@ -160,7 +154,6 @@ class StaffMessageThreadPage extends ConsumerWidget {
   final String patientId;
   final String? title;
 
-  /// Set when opening a colleague's thread this clinician covers.
   final String? ownerId;
 
   @override

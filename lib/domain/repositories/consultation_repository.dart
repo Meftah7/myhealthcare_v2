@@ -1,5 +1,3 @@
-/// Contracts for the consultation flow: the department walk-in queue and the
-/// doctor→admin referral request.
 library;
 
 import '../../core/data/contracts.dart';
@@ -54,8 +52,6 @@ abstract interface class EncounterDraftRepository {
   Future<Result<void>> discard(String appointmentId);
 }
 
-/// A finalized encounter note (Phase 4). Immutable once signed — the
-/// database rejects updates and deletes; corrections are [NoteAmendment]s.
 class SignedNote {
   const SignedNote({
     required this.id,
@@ -74,7 +70,6 @@ class SignedNote {
   final String body;
   final DateTime signedAt;
 
-  /// Oldest first.
   final List<NoteAmendment> amendments;
 }
 
@@ -94,7 +89,6 @@ class NoteAmendment {
   final DateTime amendedAt;
 }
 
-/// What a clinician signs when completing a visit.
 class FinalizeEncounter {
   const FinalizeEncounter({
     required this.appointmentId,
@@ -112,11 +106,6 @@ class FinalizeEncounter {
 }
 
 abstract interface class EncounterRepository {
-  /// Signs the note, files the visit note and medication orders, queues the
-  /// patient's prescription notices, closes the visit and any walk-in, and
-  /// clears the draft — all in one transaction. Finalization happens at most
-  /// once per appointment: a retry (same key, a new key after a crash, or a
-  /// second tap) returns the note already signed and writes nothing more.
   Future<Result<SignedNote>> finalize(
     FinalizeEncounter request, {
     IdempotencyKey? idempotencyKey,
@@ -124,7 +113,6 @@ abstract interface class EncounterRepository {
 
   Future<Result<SignedNote?>> signedNoteFor(String appointmentId);
 
-  /// Appends a correction to a signed note; the original never changes.
   Future<Result<NoteAmendment>> amend({
     required String signedNoteId,
     required String staffId,
@@ -149,8 +137,6 @@ class NewWalkInTicket {
 }
 
 abstract interface class WalkInTicketRepository {
-  /// Creates the ticket, assigning `[department letter]-[per-department count
-  /// that day]` as the tag.
   Future<Result<WalkInTicket>> create(
     NewWalkInTicket request, {
     IdempotencyKey? idempotencyKey,
@@ -165,12 +151,6 @@ abstract interface class WalkInTicketRepository {
 
   Future<Result<WalkInTicket>> byId(String id);
 
-  /// A doctor picks the ticket up: `status = inProgress`, records who claimed
-  /// it and the [Appointment] created for the visit.
-  ///
-  /// Only an open, unclaimed ticket can be claimed: when two clinicians race,
-  /// exactly one wins and the other gets `ConflictFailure`.
-  /// [expectedVersion] additionally pins the ticket state the caller saw.
   Future<Result<WalkInTicket>> claim({
     required String id,
     required String doctorId,
@@ -180,8 +160,6 @@ abstract interface class WalkInTicketRepository {
 
   Future<Result<WalkInTicket>> resolve(String id);
 
-  /// Marks the walk-in behind [appointmentId] done, if there is one — called
-  /// when the consultation for that visit completes. A no-op otherwise.
   Future<Result<void>> resolveByAppointment(String appointmentId);
 
   Future<Result<WalkInTicket>> cancel(String id);
@@ -220,8 +198,6 @@ abstract interface class ReferralRequestRepository {
 
   Future<Result<List<ReferralRequest>>> forPatient(String patientId);
 
-  /// The pending request tied to one appointment, if any — the consultation
-  /// page shows "Referral requested" when this is non-null.
   Future<Result<ReferralRequest?>> pendingForAppointment(String appointmentId);
 
   Future<Result<ReferralRequest>> decide({
@@ -232,10 +208,6 @@ abstract interface class ReferralRequestRepository {
     int? expectedVersion,
   });
 
-  /// Moves a referral along send → clarify → accept → arrange → close (or
-  /// rejects it). Every step names an owner; the owner can change but a
-  /// referral can never become unowned. Asking for clarification notifies
-  /// the requesting clinician.
   Future<Result<ReferralRequest>> transition({
     required String id,
     required ReferralRequestStatus status,
@@ -248,9 +220,6 @@ abstract interface class ReferralRequestRepository {
     int? expectedVersion,
   });
 
-  /// Hands an open referral to [newOwnerId] without changing its state — a
-  /// shift change. Needs a handover note; the old owner stays on record in
-  /// the audit log.
   Future<Result<ReferralRequest>> handover({
     required String id,
     required String actorId,

@@ -1,6 +1,3 @@
-/// One attempt to move money: an invoice charge, a wallet top-up or a refund
-/// (Phase 5). The invoice's paid state is derived from these, never set by
-/// hand.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -38,7 +35,6 @@ class PaymentTransaction {
   final PaymentMethodKind method;
   final PaymentStatus status;
 
-  /// BHD, always positive.
   final double amount;
   final String provider;
   final String requestReference;
@@ -53,7 +49,6 @@ class PaymentTransaction {
   final DateTime? settledAt;
   final DateTime? reconciledAt;
 
-  /// Sent, but the outcome is not known yet.
   bool get isInFlight =>
       status == PaymentStatus.initiated || status == PaymentStatus.authorized;
 

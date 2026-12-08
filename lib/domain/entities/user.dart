@@ -1,4 +1,3 @@
-/// Account entity — the identity record, role-agnostic (P1-08).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';

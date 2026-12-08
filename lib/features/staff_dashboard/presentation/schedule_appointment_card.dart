@@ -1,23 +1,3 @@
-/// The appointment card on the staff schedule's day timeline.
-///
-/// The workflow actions live directly on the card — there is no popup — and
-/// only the ones that apply to the current state are shown:
-///
-///   Booked / Called   Call patient · Arrived · Not arrived · Open chart
-///   Arrived           Start appointment · Open chart
-///   Not arrived       Arrived (undo) · Open chart
-///   Completed         Open chart
-///
-/// "Call patient" pages the patient in over the clinic system (not a phone
-/// call) and is repeatable — the card notes the last page. "Patient arrived"
-/// and "Patient not arrived" flash a green ✓ / red ✕ (the booking-confirmation
-/// motion) and keep the doctor on the schedule. "Start appointment" opens the
-/// consultation page, where the visit is actually closed; the card flashes ✓
-/// again when it returns as completed. "Open chart" is the only action that
-/// navigates.
-///
-/// The card hugs its content, growing to fill the time slot when the visit is
-/// long enough that its slot is taller than the content.
 library;
 
 import 'dart:async';
@@ -42,8 +22,6 @@ import '../../workforce/workforce_repository.dart';
 import '../../workspace/workspace_widgets.dart' show wt, rows;
 import '../application/staff_providers.dart';
 
-/// Where an appointment sits in the doctor's workflow, collapsed from
-/// [AppointmentStatus] + `calledInAt` into the five cases the card draws.
 enum ScheduleCardState { booked, called, arrived, notArrived, done }
 
 ScheduleCardState scheduleCardStateOf(Appointment a) => switch (a.status) {
@@ -57,8 +35,6 @@ ScheduleCardState scheduleCardStateOf(Appointment a) => switch (a.status) {
     a.wasCalledIn ? ScheduleCardState.called : ScheduleCardState.booked,
 };
 
-/// Below this many pixels-per-hour the day view is an overview, and cards drop
-/// to a single compact row.
 const double scheduleCompactBelow = 96;
 
 enum _Flash { check, cross }
@@ -72,7 +48,6 @@ class ScheduleAppointmentCard extends ConsumerStatefulWidget {
 
   final Appointment appointment;
 
-  /// One-row overview form — name, badge and time only, no actions.
   final bool compact;
 
   @override
@@ -104,8 +79,6 @@ class _ScheduleAppointmentCardState
   @override
   void didUpdateWidget(ScheduleAppointmentCard old) {
     super.didUpdateWidget(old);
-    // Completion happens on the consultation page, off this screen — flash the
-    // green ✓ here when the card returns as `done`.
     final was = scheduleCardStateOf(old.appointment);
     final now = scheduleCardStateOf(_a);
     if (was != ScheduleCardState.done && now == ScheduleCardState.done) {
@@ -354,7 +327,6 @@ class _ScheduleAppointmentCardState
                   const SizedBox(height: Space.xs),
                   Container(height: 1, color: pal.fg.withValues(alpha: 0.16)),
                   const SizedBox(height: Space.xs),
-                  // Swallow taps so a button press never opens the chart.
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {},
@@ -471,10 +443,6 @@ class _ScheduleAppointmentCardState
   }
 }
 
-// ---------------------------------------------------------------------------
-// Compact overview card
-// ---------------------------------------------------------------------------
-
 class _CompactCard extends StatelessWidget {
   const _CompactCard({
     required this.appointment,
@@ -556,10 +524,6 @@ class _CompactCard extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// State badge — colour + icon + word, readable without relying on the card fill
-// ---------------------------------------------------------------------------
-
 class _StateBadge extends StatelessWidget {
   const _StateBadge({required this.state, required this.appointment});
 
@@ -623,13 +587,6 @@ class _StateBadge extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Labelled action button
-// ---------------------------------------------------------------------------
-
-/// What an action *does*, not what state the card is in — this is what picks
-/// its colour, so the same action reads the same way wherever it appears
-/// (also used by the consultation page's pre-visit actions).
 enum _ActionKind { call, arrived, notArrived, chart, completeVisit }
 
 class _CardActionSpec {
@@ -663,7 +620,6 @@ class _CardButton extends StatelessWidget {
 
     switch (action.kind) {
       case _ActionKind.call:
-        // Blue, tonal — a lighter touch than the solid "Start appointment".
         return FilledButton.tonalIcon(
           onPressed: action.onTap,
           icon: icon,
@@ -677,8 +633,6 @@ class _CardButton extends StatelessWidget {
           ),
         );
       case _ActionKind.arrived:
-        // Solid green — the forward action in the booked/called row, and the
-        // undo action from "Not arrived".
         return FilledButton.icon(
           onPressed: action.onTap,
           icon: icon,
@@ -692,7 +646,6 @@ class _CardButton extends StatelessWidget {
           ),
         );
       case _ActionKind.notArrived:
-        // Outlined red — a secondary, cautionary action.
         return OutlinedButton.icon(
           onPressed: action.onTap,
           icon: icon,
@@ -708,7 +661,6 @@ class _CardButton extends StatelessWidget {
           ),
         );
       case _ActionKind.chart:
-        // Outlined neutral — always available, never the emphasis.
         return OutlinedButton.icon(
           onPressed: action.onTap,
           icon: icon,
@@ -722,8 +674,6 @@ class _CardButton extends StatelessWidget {
           ),
         );
       case _ActionKind.completeVisit:
-        // Solid blue — the most prominent action once the patient has
-        // arrived.
         return FilledButton.icon(
           onPressed: action.onTap,
           icon: icon,
@@ -739,11 +689,6 @@ class _CardButton extends StatelessWidget {
     }
   }
 }
-
-// ---------------------------------------------------------------------------
-// The ✓ / ✕ flash — the booking-confirmation motion (easeOutBack scale-in,
-// brief hold, ease-out fade), rendered on the card. Red ✕ is the same motion.
-// ---------------------------------------------------------------------------
 
 class _FlashMark extends StatelessWidget {
   const _FlashMark({required this.kind, required this.t});
@@ -782,11 +727,6 @@ class _FlashMark extends StatelessWidget {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Palette — blue identity kept for booked / called; the status ramp for the
-// rest (green arrived, red not-arrived, muted done).
-// ---------------------------------------------------------------------------
 
 class _CardPalette {
   const _CardPalette({

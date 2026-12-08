@@ -1,4 +1,3 @@
-/// Staff task + risk flag contracts (P1-11).
 library;
 
 import '../../core/result.dart';
@@ -16,9 +15,6 @@ abstract interface class TaskRepository {
     bool openOnly = false,
   });
 
-  /// Insert missing work, or refresh title/kind/rule score on existing work.
-  /// Status, deadline, ownership, cover and AI fields are preserved on conflict.
-  /// Source urgency may increase priority but cannot lower it.
   Future<Result<void>> upsert(StaffTask task, {String? sourceId});
 
   Future<Result<void>> setStatus({
@@ -30,8 +26,6 @@ abstract interface class TaskRepository {
     DateTime? reviewAt,
   });
 
-  /// Adds the staff member's own to-do, or edits it when [id] is given.
-  /// The note is kept in the task's history.
   Future<Result<void>> saveOwn({
     required String staffId,
     required String title,
@@ -42,17 +36,14 @@ abstract interface class TaskRepository {
     int? expectedVersion,
   });
 
-  /// Takes the staff member's own to-do off their lists. History is kept.
   Future<Result<void>> removeOwn({
     required String id,
     required String staffId,
     int? expectedVersion,
   });
 
-  /// The latest note on an own to-do; empty when there is none.
   Future<Result<String>> ownNote({required String id, required String staffId});
 
-  /// Writes AI priority + rationale onto an existing task (P5-10).
   Future<Result<void>> applyAiPriority({
     required String id,
     required String staffId,
@@ -77,8 +68,6 @@ abstract interface class RiskRepository {
 
   Stream<List<RiskFlag>> watchUnacknowledged();
 
-  /// Insert or refresh a flag, keyed by [RiskFlag.dedupeKey] so the same
-  /// finding isn't recorded twice (P5-02).
   Future<Result<void>> upsertByDedupeKey(RiskFlag flag);
 
   Future<Result<void>> acknowledge({

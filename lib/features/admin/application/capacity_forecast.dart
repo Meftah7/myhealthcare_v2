@@ -1,4 +1,3 @@
-/// Historical appointment demand compared with configured staff schedules.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

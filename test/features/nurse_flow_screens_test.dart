@@ -1,6 +1,3 @@
-// The nurse screens on a phone: the doctor's "Send to nurse", the nurse's
-// "Send to reception" and the desk's "From the nurse" booking.
-
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +10,6 @@ import 'package:myhealthcare/domain/enums.dart';
 
 import '../support/sessions.dart';
 
-/// Frames plus real time: the database answers on the real event loop.
 Future<void> _settle(WidgetTester tester, [int frames = 20]) async {
   for (var i = 0; i < frames; i++) {
     await tester.runAsync(
@@ -47,7 +43,6 @@ void main() {
             .take(2)
             .toList();
         final now = DateTime.now();
-        // One open visit for the doctor, one checked-in visit for the nurse.
         for (final (i, v) in visits.indexed) {
           await (db.update(
             db.appointments,
@@ -62,7 +57,6 @@ void main() {
                     : AppointmentStatus.checkedIn,
               ),
               checkedInAt: Value(now),
-              // Its ticket number belongs to the day it was booked for.
               ticketTag: const Value(null),
             ),
           );
@@ -91,7 +85,6 @@ void main() {
       );
       await _settle(tester, 40);
 
-      // Doctor, inside the open visit.
       c.read(routerProvider).go(AppRoutes.staffConsultation(doctorVisitId));
       await _settle(tester, 40);
       await _tap(
@@ -113,7 +106,6 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      // Nurse: the doctor's patient is first; the nurse visit goes on.
       await tester.runAsync(() => signInAs(c, 'nurse@myhealth.demo'));
       await _settle(tester, 10);
       c.read(routerProvider).go(AppRoutes.staffDashboard);
@@ -132,7 +124,6 @@ void main() {
         find.byKey(const ValueKey('intake-temperature')),
         '37.9',
       );
-      // The field scrolls itself into view; let that finish first.
       await _settle(tester, 10);
       await _tap(tester, find.byKey(const ValueKey('intake-clinic')));
       await _tap(tester, find.text('Family Medicine').last);
@@ -149,7 +140,6 @@ void main() {
       await _tap(tester, find.text('Done'));
       expect(tester.takeException(), isNull);
 
-      // Reception: the patient waits under "From the nurse".
       await tester.runAsync(() => signInAs(c, 'reception@myhealth.demo'));
       await _settle(tester, 10);
       c.read(routerProvider).go(AppRoutes.staffDashboard);

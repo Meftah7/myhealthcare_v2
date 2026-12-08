@@ -1,4 +1,3 @@
-/// Barrel for the MyHealth Care design system (DESIGN.md, redesign v2).
 library;
 
 export 'app_colors.dart';

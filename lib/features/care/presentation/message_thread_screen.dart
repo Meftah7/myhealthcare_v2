@@ -1,5 +1,3 @@
-/// One patient <-> doctor conversation (P10-07). Shared by the patient's
-/// "Ask your doctor" and the staff inbox — [viewerIsStaff] flips the sides.
 library;
 
 import 'dart:async';
@@ -72,7 +70,6 @@ class _MessageThreadScreenState extends ConsumerState<MessageThreadScreen> {
     }
   }
 
-  /// A clinician opening a colleague's thread they cover.
   bool get _covering =>
       widget.viewerIsStaff &&
       widget.staffId != ref.read(currentUserProvider)?.id;
@@ -114,9 +111,6 @@ class _MessageThreadScreenState extends ConsumerState<MessageThreadScreen> {
     }
   }
 
-  /// A message from the other side that arrives while this conversation is
-  /// open (the thread reloads live): bring it into view, and mark it read —
-  /// it is on screen, so it must not count as unread.
   void _onThreadChanged(
     AsyncValue<List<CareMessage>>? previous,
     AsyncValue<List<CareMessage>> next,

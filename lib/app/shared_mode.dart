@@ -1,11 +1,3 @@
-/// Shared-server mode: the full myhealth app on the shared API.
-///
-/// Built with `--dart-define=SHARED_API_ORIGIN=https://…`, every repository
-/// provider is replaced by a server adapter or by a stub that fails with
-/// [SharedModeUnavailableFailure]. Screens that read the local database
-/// directly are blocked by the router with an explanation. The local
-/// database is a separate, never-seeded scratch store, so no local or demo
-/// data can appear as if it were the clinic's.
 library;
 
 import 'dart:async';
@@ -37,16 +29,12 @@ import 'theme/theme.dart';
 
 const kSharedApiOrigin = String.fromEnvironment('SHARED_API_ORIGIN');
 
-/// Whether the app runs on the shared server. Overridden in tests.
 final sharedModeProvider = Provider<bool>((ref) => kSharedApiOrigin != '');
 
-/// The shared API client; only provided in shared mode.
 final sharedClientProvider = Provider<SharedClient>(
   (ref) => throw StateError('Shared client is only available in shared mode.'),
 );
 
-/// Routes whose screens read the local database directly. In shared mode
-/// they show [SharedModeUnavailableScreen] instead of empty local data.
 bool sharedModeBlocks(String location) {
   if (location.startsWith('/admin')) {
     return ![
@@ -67,9 +55,6 @@ bool sharedModeBlocks(String location) {
 
 const sharedUnavailableRoute = '/shared-unavailable';
 
-/// Server-authoritative policy: the principal is the signed-in shared
-/// session; the server re-authorizes every request and revocation surfaces
-/// as 401/403 from it, never as a local database lookup.
 class SharedAccessPolicy extends AccessPolicy {
   SharedAccessPolicy(AppDatabase db, this._auth, this._client)
     : super(db, _auth);
@@ -115,7 +100,6 @@ class SharedAccessPolicy extends AccessPolicy {
   }
 }
 
-/// Provider overrides that put the whole app on the shared server.
 List<Override> sharedModeOverrides(
   SharedClient client, {
   AppDatabase Function()? openScratch,
@@ -127,8 +111,6 @@ List<Override> sharedModeOverrides(
       const String.fromEnvironment('APP_MODE', defaultValue: 'production'),
     ),
   ),
-  // A separate scratch store, never seeded: nothing local can pass as
-  // clinic data.
   appDatabaseProvider.overrideWith((ref) {
     final db =
         openScratch?.call() ??
@@ -179,7 +161,6 @@ List<Override> sharedModeOverrides(
   pharmacyRepositoryProvider.overrideWithValue(
     RemotePharmacyRepository(client),
   ),
-  // No server adapter yet: visible failures, never local data.
   recordActivityRepositoryProvider.overrideWithValue(
     UnavailableRecordActivityRepository(),
   ),
@@ -233,7 +214,6 @@ List<Override> sharedModeOverrides(
   ),
 ];
 
-/// Shown instead of a screen that has no server adapter yet.
 class SharedModeUnavailableScreen extends StatelessWidget {
   const SharedModeUnavailableScreen({this.from, super.key});
 
@@ -261,8 +241,6 @@ class SharedModeUnavailableScreen extends StatelessWidget {
   }
 }
 
-/// Admin home in shared mode: server health, people and desk billing from
-/// the shared API (the local admin workspace reads the device database).
 class SharedAdminHomeScreen extends ConsumerStatefulWidget {
   const SharedAdminHomeScreen({super.key});
 
@@ -373,7 +351,6 @@ class _SharedAdminState extends ConsumerState<SharedAdminHomeScreen> {
   }
 }
 
-/// When the server ends the session (401/expiry), end the app's session too.
 void bindSharedSession(ProviderContainer container) {
   final client = container.read(sharedClientProvider);
   client.sessions.listen((session) {
@@ -381,7 +358,6 @@ void bindSharedSession(ProviderContainer container) {
   });
 }
 
-/// The admin home: the local workspace, or the shared-server admin home.
 class AdminHomeSwitch extends ConsumerWidget {
   const AdminHomeSwitch({super.key});
 

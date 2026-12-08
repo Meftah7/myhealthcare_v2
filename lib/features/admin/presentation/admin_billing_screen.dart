@@ -1,10 +1,3 @@
-/// Admin → billing overview (ported from the FirstSemMyHealth admin "Billing"
-/// view): every invoice across all patients, filterable by status.
-///
-/// Phase 5: an invoice is never "marked paid" by hand. Money taken at the
-/// desk is recorded as a payment with its receipt number; a paid invoice
-/// shows the payment history behind it and can be refunded (with a reason);
-/// unconfirmed card payments are reconciled against the provider.
 library;
 
 import 'package:flutter/material.dart';
@@ -342,8 +335,6 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-/// The payments behind a settled invoice, each refundable for whatever has
-/// not been refunded yet. A failed read says so.
 class _PaymentsPanel extends ConsumerWidget {
   const _PaymentsPanel({required this.invoice});
   final Invoice invoice;
@@ -382,7 +373,6 @@ class _PaymentsPanel extends ConsumerWidget {
     );
   }
 
-  /// What is left to refund of a settled charge, in BHD.
   static double _refundable(
     PaymentTransaction p,
     List<PaymentTransaction> all,
@@ -437,8 +427,6 @@ class _PaymentsPanel extends ConsumerWidget {
   }
 }
 
-/// A small form dialog: a required first field and a second one, returned
-/// trimmed. Keeps what was typed until confirmed or cancelled.
 class _TwoFieldDialog extends StatefulWidget {
   const _TwoFieldDialog({
     required this.title,

@@ -1,6 +1,3 @@
-// Shared-mode appointments, messages and billing never show success the
-// server did not confirm: a 409 booking shows the server's reason, a failed
-// send keeps the draft and retries with the same idempotency key.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -115,7 +112,6 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pumpAndSettle();
-    // Not shown as sent; draft kept; an error is shown.
     expect(find.text('Can I move my visit?'), findsOneWidget);
     expect(find.textContaining('sent'), findsNothing);
     server.failSends = false;

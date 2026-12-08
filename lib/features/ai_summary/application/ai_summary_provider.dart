@@ -1,5 +1,3 @@
-/// AI health summary: build context → cache lookup → generate → persist
-/// (P3-02, P3-07, P3-08, P3-14).
 library;
 
 import 'dart:async';
@@ -20,10 +18,6 @@ import '../../../services/ai/patient_context_builder.dart';
 import '../../admin/application/settings_providers.dart';
 import '../../patient/application/patient_data_providers.dart';
 
-/// The [AiService] for the current patient (P3-07). Picks the live provider
-/// (Gemini, free tier) when AI is enabled, not forced to mock, and a key is
-/// present — always wrapped so any failure falls back to the deterministic
-/// [MockAiService].
 final aiServiceProvider = FutureProvider<AiService>((ref) async {
   final patient = await ref.watch(patientProfileProvider.future);
   final records = await ref.watch(patientTimelineProvider.future);
@@ -52,7 +46,6 @@ final aiServiceProvider = FutureProvider<AiService>((ref) async {
       : const UnavailableAiService();
 });
 
-/// True when the live provider is active (used to label the summary source).
 final aiUsingRealServiceProvider = FutureProvider<bool>((ref) async {
   final settings = await ref.watch(appSettingsProvider.future);
   final hasKey = await ref.watch(aiKeyPresentProvider.future);
@@ -126,7 +119,6 @@ final aiSummaryControllerProvider = Provider<AiSummaryController>(
   AiSummaryController.new,
 );
 
-/// The current patient's AI summary (cached-or-generated).
 final patientAiSummaryProvider = FutureProvider<AiSummary>((ref) {
   return ref.watch(aiSummaryControllerProvider).load();
 });

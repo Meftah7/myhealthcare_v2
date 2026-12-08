@@ -1,7 +1,3 @@
-/// Home-dashboard building blocks shared by the staff and admin workspaces,
-/// in the patient app's visual language: an action feature card, four compact
-/// shortcut tiles and rounded workspace cards. Colours come from the patient
-/// palette; nothing here hardcodes a separate enterprise style.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,7 +6,6 @@ import '../../../app/theme/theme.dart';
 import '../../presentation/readable_label.dart';
 import 'patient_components.dart';
 
-/// The one most useful next action, using the patient's action colour.
 class NavyFeatureCard extends StatelessWidget {
   const NavyFeatureCard({
     required this.title,
@@ -94,8 +89,6 @@ class NavyFeatureCard extends StatelessWidget {
                   ],
                 ],
               );
-              // With large text on a narrow screen the icon moves above the
-              // text, so the words keep the full width.
               final narrow =
                   c.maxWidth < MediaQuery.textScalerOf(context).scale(320);
               if (narrow) {
@@ -136,11 +129,9 @@ class ShortcutItem {
   final String label;
   final VoidCallback onTap;
 
-  /// A real count (e.g. unread); `null` hides the badge.
   final int? badge;
 }
 
-/// Four compact shortcut tiles; two per row on very narrow screens.
 class ShortcutGrid extends StatelessWidget {
   const ShortcutGrid({required this.items, super.key});
 
@@ -150,7 +141,6 @@ class ShortcutGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        // Fewer columns as text grows: a tile needs ~84 dp at 1x text.
         final fit = (c.maxWidth / MediaQuery.textScalerOf(context).scale(84))
             .floor();
         final columns = fit >= 4
@@ -228,11 +218,9 @@ class WorkspaceItem {
   final String description;
   final VoidCallback onTap;
 
-  /// Shown as a visible badge when the item is outside current scope.
   final String? futureWorkLabel;
 }
 
-/// Rounded workspace cards: 1, 2 or 3 per row by available width.
 class WorkspaceCardGrid extends StatelessWidget {
   const WorkspaceCardGrid({required this.items, super.key});
 

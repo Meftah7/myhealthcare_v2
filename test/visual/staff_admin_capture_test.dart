@@ -1,9 +1,3 @@
-// Real Flutter renders of the redesigned staff and admin Today screens, the
-// role workspaces and the existing schedule, with bundled fonts. Writes PNGs
-// only when CAPTURE_DIR is set; otherwise skipped.
-//
-//   CAPTURE_DIR=docs/rebuild_screenshots/staff_admin \
-//     flutter test test/visual/staff_admin_capture_test.dart
 import 'dart:io';
 import 'dart:ui' as ui;
 

@@ -1,4 +1,3 @@
-/// Confirmation dialog (P2-18). `SectionHeader` now lives in app_card.dart.
 library;
 
 import 'package:flutter/material.dart';
@@ -6,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../app/theme/theme.dart';
 import '../../l10n/app_localizations.dart';
 
-/// Shows a yes/no dialog; returns true only if the user confirms.
 Future<bool> confirm(
   BuildContext context, {
   required String title,
@@ -20,8 +18,6 @@ Future<bool> confirm(
     builder: (context) {
       final t = AppLocalizations.of(context)!;
       final theme = Theme.of(context);
-      // Preserve the existing patient destructive action; staff/admin resolve
-      // their semantic foreground/background pair from the active theme.
       final destructiveScheme = Radii.cardOf(context) == Radii.card
           ? theme.colorScheme
           : AppColors.patientLight;

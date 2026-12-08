@@ -1,4 +1,3 @@
-/// Staff inbox — patient messages waiting for a reply (P10-07).
 library;
 
 import 'package:flutter/material.dart';

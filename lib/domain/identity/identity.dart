@@ -1,17 +1,3 @@
-/// Identity and relationship concepts, kept apart so each can change on its
-/// own:
-///
-/// * **Account** — a login identity (credentials, role, active flag). This is
-///   the existing `User` entity.
-/// * **Patient** — a person who receives care. Usually backed by the account
-///   of the same id, but a *dependent* (a child, or an adult someone cares
-///   for) is a patient with no login of their own.
-/// * **ProxyGrant** — one account's permission to see, or act for, another
-///   patient. Persisted in the `family_links` table.
-/// * **StaffCredential** — a clinician's licence or registration.
-/// * **CareTeamAssignment** — a clinician formally assigned to a patient.
-/// * **Role / Permission** — what kind of action an account may attempt
-///   (see `permissions.dart`).
 library;
 
 import 'package:flutter/foundation.dart';
@@ -20,13 +6,10 @@ import '../entities/family_link.dart';
 import '../entities/user.dart';
 import '../enums.dart';
 
-/// A login identity. An alias today; the separate name marks code that is
-/// about credentials and sign-in rather than about a patient's care.
 typedef Account = User;
 
 enum ProxyAccess { view, manage }
 
-/// Access that [proxyAccountId] holds to [patientId]'s data.
 @immutable
 class ProxyGrant {
   const ProxyGrant({
@@ -37,8 +20,6 @@ class ProxyGrant {
     required this.grantedAt,
   });
 
-  /// Only an accepted family link is a grant; a pending request grants
-  /// nothing.
   static ProxyGrant? fromFamilyLink(FamilyLink link) {
     if (!link.isAccepted) return null;
     return ProxyGrant(
@@ -61,9 +42,6 @@ class ProxyGrant {
   bool get canAct => access == ProxyAccess.manage;
 }
 
-/// The two identities every patient-facing action carries: who is acting,
-/// and whose record it lands on. They differ when a guardian books for a
-/// dependent or a proxy pays a linked account's invoice.
 @immutable
 class PatientSubject {
   const PatientSubject({
@@ -75,7 +53,6 @@ class PatientSubject {
   final String actingAccountId;
   final String patientId;
 
-  /// The proxy grant that authorised acting for someone else, if any.
   final String? grantId;
 
   bool get isSelf => actingAccountId == patientId;

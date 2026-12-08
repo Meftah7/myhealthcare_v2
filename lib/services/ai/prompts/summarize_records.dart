@@ -1,4 +1,3 @@
-/// Versioned summarization prompt with a strict JSON output contract (P3-04).
 library;
 
 const summarizePromptVersion = 'summarize-v1';
@@ -38,7 +37,6 @@ $contextText
 --- END RECORD ---
 ''';
 
-/// System prompt for the Messages API (P3-05).
 const summarizeSystemPrompt =
     'You are a careful clinical summarisation assistant. You output only valid '
     'JSON in the exact requested shape. You never fabricate clinical data.';

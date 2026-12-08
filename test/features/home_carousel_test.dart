@@ -1,6 +1,3 @@
-// Home restructure: sections in the new order, and the Upcoming appointments
-// carousel shows a ticket number, a room, a "N of M" count and advances.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,10 +23,6 @@ void main() {
   testWidgets('home carousel: ticket number, room, count, auto-slide', (
     tester,
   ) async {
-    // A compact width on purpose: this test is about the *reading order* of
-    // the sections, which is a vertical stack on a phone. From `expanded` up
-    // the same sections deliberately split into two columns, so `dy` no longer
-    // encodes the order there — that layout is covered in responsive_test.dart.
     tester.view.physicalSize = const Size(420, 2200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -77,13 +70,10 @@ void main() {
     );
     await _settle(tester);
 
-    // Care alerts come first: upcoming appointments sit above the Services
-    // carousel and Quick Access.
     final upcoming = tester.getTopLeft(find.text('Upcoming appointments')).dy;
     final services = tester.getTopLeft(find.text('Services').first).dy;
     expect(upcoming, lessThan(services));
 
-    // The carousel shows a well-formed ticket number and a room.
     expect(find.text('TICKET'), findsWidgets);
     expect(
       find.byWidgetPredicate(
@@ -93,12 +83,8 @@ void main() {
     );
     expect(find.textContaining('Room '), findsWidgets);
 
-    // The count is visible.
     expect(find.textContaining(RegExp(r'^\d+ of \d+$')), findsOneWidget);
 
-    // Every four seconds the next card slides in. On a phone there is no
-    // pause button and no arrows (those are for mouse users): touch users
-    // swipe.
     expect(find.byTooltip('Pause appointment slideshow'), findsNothing);
     expect(find.byTooltip('Previous appointment'), findsNothing);
     final firstCount = tester

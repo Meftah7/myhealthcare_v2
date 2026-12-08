@@ -1,11 +1,3 @@
-/// The admin dashboard "Quick actions" — row tiles, the same shape the patient
-/// and staff dashboards use.
-///
-/// The *operations* live here, grouped by who they touch: add a user or a
-/// department, broadcast, answer feedback, raise an invoice, work home visits,
-/// verify a document, re-seed.
-/// The work queue and reports have their own rows on Home; configuration (AI
-/// settings, AI activity, the audit log) lives in the Settings hub.
 library;
 
 import 'dart:async';
@@ -43,7 +35,6 @@ class AdminQuickActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    // Unknown counts (loading/failed) show the plain label, not "0".
     final feedback = ref.watch(openFeedbackCountProvider).valueOrNull ?? 0;
     final homeVisits = ref.watch(openHomeVisitCountProvider) ?? 0;
 
@@ -103,8 +94,6 @@ class AdminQuickActions extends ConsumerWidget {
         ),
     ];
 
-    // Two tiles per row on a phone, three once there's room — the same shape
-    // the patient and staff dashboards use.
     final key = 'actions:${ref.watch(currentUserProvider)!.id}';
     final config = ref.watch(adminConfigurationProvider(key));
     final visible = (config.valueOrNull?['visible'] as List?)?.cast<String>();
@@ -138,7 +127,6 @@ class AdminQuickActions extends ConsumerWidget {
         ),
         LayoutBuilder(
           builder: (context, box) {
-            // Two groups side by side when each still fits two tiles.
             final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
             final width = box.maxWidth >= 640 * scale
                 ? (box.maxWidth - Space.md) / 2
@@ -184,7 +172,6 @@ class AdminQuickActions extends ConsumerWidget {
     );
   }
 
-  /// A titled row of tiles.
   Widget _group(BuildContext context, String title, List<_QuickAction> items) =>
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -349,8 +336,6 @@ class _QuickActionTile extends StatelessWidget {
   );
 }
 
-// --- broadcast composer -------------------------------------------------
-
 Future<void> showBroadcastSheet(BuildContext context, WidgetRef ref) {
   return showModalBottomSheet<void>(
     context: context,
@@ -492,8 +477,6 @@ class _BroadcastSheetState extends ConsumerState<_BroadcastSheet> {
     );
   }
 }
-
-// --- create invoice ---------------------------------------------------
 
 Future<void> showCreateInvoiceSheet(BuildContext context, WidgetRef ref) {
   return showModalBottomSheet<void>(

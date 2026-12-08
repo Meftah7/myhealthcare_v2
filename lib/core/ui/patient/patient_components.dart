@@ -1,9 +1,3 @@
-/// Shared building blocks for the rebuilt patient experience (approved blue
-/// design): rounded white cards on a soft-grey canvas, pale-blue icon tiles,
-/// a full-width blue primary action and honest state views.
-///
-/// These widgets are purely visual — they never read repositories or
-/// providers; feature controllers pass data and callbacks in.
 library;
 
 import 'package:flutter/material.dart';
@@ -11,13 +5,10 @@ import 'package:flutter/material.dart';
 import '../../../app/theme/theme.dart';
 import '../../presentation/readable_label.dart';
 
-/// Patient page inset (≈22 logical px on phones).
 const double kPatientInset = 22;
 
-/// Rounded patient card radius.
 const BorderRadius kPatientCardRadius = BorderRadius.all(Radius.circular(22));
 
-/// Rounded white surface with a hairline border — the patient "card".
 class SurfaceCard extends StatelessWidget {
   const SurfaceCard({
     required this.child,
@@ -54,7 +45,6 @@ class SurfaceCard extends StatelessWidget {
   }
 }
 
-/// A section title with an optional trailing action ("View All").
 class SectionHeading extends StatelessWidget {
   const SectionHeading(
     this.title, {
@@ -109,8 +99,6 @@ class SectionHeading extends StatelessWidget {
       padding: const EdgeInsets.only(top: Space.lg, bottom: Space.sm),
       child: action == null
           ? heading
-          // Side by side when the title fits on its own line; otherwise the
-          // action drops below so the title never breaks mid-word.
           : LayoutBuilder(
               builder: (context, constraints) {
                 final painter = TextPainter(
@@ -157,7 +145,6 @@ class SectionHeading extends StatelessWidget {
   }
 }
 
-/// Full-width filled #246BFD action.
 class PrimaryActionButton extends StatelessWidget {
   const PrimaryActionButton({
     required this.label,
@@ -197,7 +184,6 @@ class PrimaryActionButton extends StatelessWidget {
   }
 }
 
-/// Full-width pale-blue secondary action.
 class SoftActionButton extends StatelessWidget {
   const SoftActionButton({
     required this.label,
@@ -231,8 +217,6 @@ class SoftActionButton extends StatelessWidget {
   }
 }
 
-/// Semantic accent families used for icon tiles and status badges. Each is
-/// always paired with an icon or label — colour is never the only signal.
 enum PatientAccent { blue, green, amber, red, neutral }
 
 extension PatientAccentColors on PatientAccent {
@@ -245,7 +229,6 @@ extension PatientAccentColors on PatientAccent {
   };
 }
 
-/// A rounded soft-colour square holding an icon.
 class IconTile extends StatelessWidget {
   const IconTile({
     required this.icon,
@@ -273,7 +256,6 @@ class IconTile extends StatelessWidget {
   }
 }
 
-/// A small text badge ("Not available", "Sign in").
 class StatusBadge extends StatelessWidget {
   const StatusBadge(
     this.label, {
@@ -300,7 +282,6 @@ class StatusBadge extends StatelessWidget {
             const SizedBox(width: 3),
           ],
           Flexible(
-            // Wraps rather than truncating: a scope label must stay legible.
             child: Text(
               label,
               textAlign: TextAlign.center,
@@ -316,7 +297,6 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// One row of a discovery list: soft icon tile, title, blue hint, chevron.
 class DiscoveryOptionRow extends StatelessWidget {
   const DiscoveryOptionRow({
     required this.icon,
@@ -385,11 +365,8 @@ class DiscoveryOptionRow extends StatelessWidget {
   }
 }
 
-/// The kinds of non-content state a patient page can be in.
 enum PatientStateKind { loading, empty, error, unavailable, stale }
 
-/// One honest presentation for loading / empty / error / unavailable / stale
-/// states, so optional services never pretend to be operational.
 class PatientStateView extends StatelessWidget {
   const PatientStateView({
     required this.kind,
@@ -466,7 +443,6 @@ class PatientStateView extends StatelessWidget {
   }
 }
 
-/// Large patient page title (≈28 logical px).
 class PatientPageTitle extends StatelessWidget {
   const PatientPageTitle(this.title, {this.subtitle, super.key});
 
@@ -505,12 +481,6 @@ class PatientPageTitle extends StatelessWidget {
   }
 }
 
-/// A scrollable patient page with the ≈22px inset, width cap and a bottom
-/// spacer that clears the navigation bar / safe area.
-///
-/// The spacer is tall enough for the last item to scroll fully clear of the
-/// floating Care Navigator button, which rests up to 86dp above the bottom
-/// navigation (6dp margin + 24dp of its tap box + the 56dp circle).
 class PatientPageScaffold extends StatelessWidget {
   const PatientPageScaffold({
     required this.children,
@@ -562,8 +532,6 @@ class PatientPageScaffold extends StatelessWidget {
   }
 }
 
-/// Two-option segment (e.g. General / Virtual Care). Side by side when both
-/// labels fit; stacked when large text or a narrow screen would split words.
 class BookingModeSegment<T> extends StatelessWidget {
   const BookingModeSegment({
     required this.options,
@@ -572,7 +540,6 @@ class BookingModeSegment<T> extends StatelessWidget {
     super.key,
   });
 
-  /// (value, label, icon) per option.
   final List<(T, String, IconData)> options;
   final T selected;
   final ValueChanged<T> onSelected;
@@ -644,7 +611,6 @@ class BookingModeSegment<T> extends StatelessWidget {
           if (painter.width > widest) widest = painter.width;
           painter.dispose();
         }
-        // Icon + gap + horizontal padding per option, plus the frame.
         final perOption = widest + 20 + Space.xs + Space.sm * 2 + 2;
         final fits = perOption * options.length + 8 <= constraints.maxWidth;
         final children = [for (final o in options) option(o)];
@@ -667,16 +633,11 @@ class BookingModeSegment<T> extends StatelessWidget {
   }
 }
 
-/// The visible "Future work" scope label for anything outside the proposal:
-/// existing supplementary features (still fully working) and planned
-/// extensions alike. Readable text, not just colour or a tooltip.
 class FutureWorkBadge extends StatelessWidget {
   const FutureWorkBadge({required this.label, this.compact = false, super.key});
 
-  /// The localized "Future work" text.
   final String label;
 
-  /// Drops the icon for narrow tiles so the words themselves always fit.
   final bool compact;
 
   @override
@@ -687,13 +648,11 @@ class FutureWorkBadge extends StatelessWidget {
   );
 }
 
-/// The visible scope label on a navigation entry (bar, menu, rail).
 class NavScopeBadge extends StatelessWidget {
   const NavScopeBadge(this.label, {super.key});
 
   final String label;
 
-  /// The badge's text style — also used to measure whether the bar fits.
   static TextStyle? styleOf(BuildContext context) => Theme.of(context)
       .textTheme
       .labelSmall
@@ -709,7 +668,6 @@ class NavScopeBadge extends StatelessWidget {
         borderRadius: Radii.pill,
         border: Border.all(color: palette.warning.withValues(alpha: .35)),
       ),
-      // Wraps (never clips) when the slot is narrow.
       child: Text(
         label,
         maxLines: 2,

@@ -1,5 +1,3 @@
-// Front desk "Edit appointment": clinician, time, visit type and reason.
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -30,7 +28,6 @@ void main() {
       ),
     )).valueOrNull!;
 
-    // Only the type and reason: the time and queue number stay.
     final retyped = (await repo.deskEdit(
       id: booked.id,
       staffId: booked.staffId,
@@ -43,7 +40,6 @@ void main() {
     expect(retyped.reasonText, 'Tooth pain');
     expect(retyped.ticketTag, booked.ticketTag);
 
-    // Another clinic's dentist at one of their open times.
     final dentist = (await c.read(userRepositoryProvider).allStaff())
         .valueOrNull!
         .firstWhere((s) => s.role == StaffRole.dentist);
@@ -61,9 +57,6 @@ void main() {
     expect(moved.valueOrNull!.departmentId, dentist.departmentId);
     expect(moved.valueOrNull!.slotStart, slot.start);
 
-    // A checked-in patient moved within the day stays checked in; a move to
-    // another day needs a new check-in.
-    // (Checked in directly: the desk only checks in today's visits.)
     await (db.update(
       db.appointments,
     )..where((a) => a.id.equals(booked.id))).write(
@@ -84,7 +77,6 @@ void main() {
     )).valueOrNull!.first;
     expect((await move(later)).status, AppointmentStatus.booked);
 
-    // A doctor's time can't be kept for someone who doesn't take bookings.
     final pharmacist = (await c.read(userRepositoryProvider).allStaff())
         .valueOrNull!
         .firstWhere((s) => s.role == StaffRole.pharmacist);
@@ -97,7 +89,6 @@ void main() {
     );
     expect(refused.isOk, isFalse);
 
-    // Only the desk may use it.
     await signInAs(c, 'staff1@myhealth.demo');
     final denied = await repo.deskEdit(
       id: booked.id,
@@ -110,7 +101,6 @@ void main() {
   });
 }
 
-/// A weekday about a week ahead, so there are open times.
 DateTime _soon() {
   var day = DateTime.now().add(const Duration(days: 7));
   while (day.weekday == DateTime.friday || day.weekday == DateTime.saturday) {

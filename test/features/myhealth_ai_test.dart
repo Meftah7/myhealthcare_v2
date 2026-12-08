@@ -1,11 +1,3 @@
-// MyHealth AI in the app: the bundled knowledge registry matches real routes
-// and role rules; open conversation goes to the gateway with only sanitized,
-// document-free context and the session's role; buttons are resolved from
-// the app's registry and re-checked; personal answers stay on the device;
-// the service being away falls back to the on-device guide; and staff and
-// administrators have the assistant too. The AI service is a fake client
-// (a mocked contract), not a live-provider test.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -35,7 +27,6 @@ import '../support/mfa.dart';
 import '../support/sessions.dart';
 import '../support/test_database.dart';
 
-/// [FakeReportAiClient] that also speaks the MyHealth AI contract.
 class FakeAssistantClient extends FakeReportAiClient
     implements InAppAssistantClient {
   final calls =
@@ -82,7 +73,6 @@ class FakeAssistantClient extends FakeReportAiClient
   }
 }
 
-/// [FakeAssistantClient] that also summarizes and answers about documents.
 class FakeDocumentClient extends FakeAssistantClient
     implements DocumentAssistantClient {
   final summarized = <String>[];
@@ -154,7 +144,6 @@ Future<ProviderContainer> _as(String email, FakeAssistantClient fake) async {
     overrides: [reportAiClientProvider.overrideWithValue(fake)],
   );
   await signInAs(c, email);
-  // Warm the registry and, for staff, the job role.
   await c.read(assistantKnowledgeProvider.future);
   if (email.startsWith('staff')) await c.read(staffProfileProvider.future);
   return c;
@@ -215,7 +204,6 @@ void main() {
             );
           }
         }
-        // The app's own patient actions agree with the registry.
         for (final a in AssistantAction.values) {
           if (a.route case final route?) {
             expect(knowledge[a.id]?.route, route, reason: a.id);
@@ -225,8 +213,6 @@ void main() {
     );
 
     test('never points at a screen the app no longer links to', () {
-      // These screens still have routes, but Home, Services, Records and the
-      // menu no longer open them, so MyHealth AI must not offer them.
       const retired = [
         AppRoutes.patientCalculators,
         AppRoutes.patientConverters,
@@ -350,7 +336,6 @@ void main() {
         expect(sent.join('\n'), isNot(contains('10.4')));
         expect(sent.join('\n'), isNot(contains('Hemoglobin')));
       }
-      // The question asked while the document was attached stays here too.
       expect(fake.calls.last.history.where((t) => t.fromUser), isEmpty);
     });
 
@@ -439,12 +424,10 @@ void main() {
       expect(answer.quotes, ['Hemoglobin 10.4 g/dL Low']);
       expect(fake.askedAbout.single.text, isNot(contains('990112345')));
 
-      // Medical questions are refused on the device, never sent.
       final medical = await _say(c, 'Is my hemoglobin dangerous?');
       expect(medical.isMedicalRefusal, isTrue);
       expect(fake.askedAbout, hasLength(1));
 
-      // The AI unavailable: the on-device summary instead.
       fake.failDocument = const ReportAiException(
         ReportAiFailureKind.providerUnavailable,
       );
@@ -673,7 +656,6 @@ void main() {
       await settle();
       expect(find.byType(CareNavigatorPanel), findsOneWidget);
       expect(find.textContaining('your schedule, patients'), findsOneWidget);
-      // Attaching saves to a patient's Records: not offered to staff.
       expect(find.byKey(const ValueKey('assistant-attach')), findsNothing);
 
       await tester.enterText(

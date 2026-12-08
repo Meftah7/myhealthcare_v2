@@ -1,5 +1,3 @@
-/// Saved payment methods — the cards a patient can pay invoices or top up
-/// their wallet with. Rendered as the bottom section of the Payments screen.
 library;
 
 import 'package:flutter/material.dart';
@@ -169,7 +167,6 @@ class _CardTile extends ConsumerWidget {
   }
 }
 
-/// Add-a-card sheet, shared by the Payment Methods list and the top-up flow.
 class AddCardSheet extends ConsumerStatefulWidget {
   const AddCardSheet({super.key});
 

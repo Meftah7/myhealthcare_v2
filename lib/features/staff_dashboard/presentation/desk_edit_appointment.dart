@@ -1,5 +1,3 @@
-/// Front desk: change any detail of a visit that has not started — the
-/// department, clinician, day and time, visit type and reason.
 library;
 
 import 'dart:async';
@@ -34,7 +32,6 @@ class DeskEditAppointmentSheet extends ConsumerStatefulWidget {
 }
 
 class _EditState extends ConsumerState<DeskEditAppointmentSheet> {
-  /// Null until the desk picks another clinic.
   String? _pickedDepartment;
   late String? _staffId = widget.visit.staffId;
   late DateTime _day = widget.visit.slotStart.isAfter(DateTime.now())
@@ -45,7 +42,6 @@ class _EditState extends ConsumerState<DeskEditAppointmentSheet> {
     text: widget.visit.reasonText ?? '',
   );
 
-  /// Null keeps the current time.
   OpenSlot? _slot;
   Future<Result<List<OpenSlot>>>? _slots;
   bool _checked = false;
@@ -74,7 +70,6 @@ class _EditState extends ConsumerState<DeskEditAppointmentSheet> {
 
   bool get _sameClinician => _staffId == widget.visit.staffId;
 
-  /// A new clinician needs one of their own open times.
   bool get _ready =>
       _checked &&
       !_busy &&
@@ -106,7 +101,6 @@ class _EditState extends ConsumerState<DeskEditAppointmentSheet> {
           ..invalidate(deskDayAppointmentsProvider)
           ..invalidate(deskArrivalsProvider)
           ..invalidate(workforceDataProvider('home'));
-        // Show the booking on its (possibly new) day.
         ref.read(workspaceDayProvider.notifier).state = clinicDay(
           value.slotStart,
         );
@@ -127,7 +121,6 @@ class _EditState extends ConsumerState<DeskEditAppointmentSheet> {
     final departments = ref.watch(departmentsProvider);
     final visit = widget.visit;
     final nurses = ref.watch(deskNursesProvider).valueOrNull ?? const [];
-    // A nurse visit sits under "Nursing", not under the nurse's department.
     final home = nurses.any((n) => n.id == visit.staffId)
         ? nursingChoice
         : visit.departmentId;
@@ -201,7 +194,6 @@ class _EditState extends ConsumerState<DeskEditAppointmentSheet> {
                       ? _staffId
                       : null;
                   return DropdownButtonFormField<String>(
-                    // Rebuilt when the department changes the list.
                     key: ValueKey('desk-edit-clinician-$departmentId'),
                     initialValue: selected,
                     isExpanded: true,

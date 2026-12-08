@@ -1,17 +1,3 @@
-/// Reads the text of a document a patient attaches: PDF, Word (.docx and
-/// legacy .doc) or plain text (.txt). Untrusted input, so every format is
-/// checked and bounded:
-///  • the extension must match what the bytes actually are, executables are
-///    refused whatever they are called, and empty or oversized files too;
-///  • PDF reuses the bounded extractor (page and text caps);
-///  • .docx is a zip: entry count and decompressed size are capped while
-///    inflating, so a zip bomb stops early;
-///  • .doc is an OLE compound file: sector chains are bounded and checked,
-///    and the text is read from Word's piece table (MS-DOC), never by
-///    treating the binary as text;
-///  • .txt must be UTF-8 (with or without BOM) or UTF-16 with a BOM.
-/// Password-protected files and scanned PDFs without text are reported as
-/// such. The caller runs [readDocument] off the UI isolate with a timeout.
 library;
 
 import 'dart:convert';
@@ -23,11 +9,8 @@ import 'package:xml/xml.dart';
 
 import '../pdf/pdf_text.dart';
 
-/// Largest file accepted (the same limit as Records originals).
 const maxDocumentBytes = 20 * 1024 * 1024;
 
-/// Collects file bytes only while the stream stays within the attachment cap.
-/// This also covers providers that omit the size or return a stale size.
 Future<Uint8List> readBoundedDocumentBytes(Stream<Uint8List> chunks) async {
   final bytes = BytesBuilder(copy: false);
   await for (final chunk in chunks) {
@@ -39,7 +22,6 @@ Future<Uint8List> readBoundedDocumentBytes(Stream<Uint8List> chunks) async {
   return bytes.takeBytes();
 }
 
-/// Most text kept from one document.
 const maxDocumentChars = maxExtractedChars;
 
 enum DocumentFormat {
@@ -58,10 +40,8 @@ enum DocumentFormat {
   final String mimeType;
   final List<String> extensions;
 
-  /// Every extension the picker offers.
   static const pickerExtensions = ['pdf', 'docx', 'doc', 'txt'];
 
-  /// The format a file name claims, or null for anything else.
   static DocumentFormat? forFileName(String name) {
     final dot = name.lastIndexOf('.');
     if (dot < 0) return null;
@@ -80,23 +60,19 @@ enum DocumentFormat {
   }
 }
 
-/// Why a document could not be read.
 enum DocumentProblem {
   empty,
   tooLarge,
   unsupportedType,
 
-  /// The bytes are not what the extension says.
   mismatch,
   executable,
   encrypted,
   malformed,
 
-  /// No text at all — typically a scanned PDF.
   noText,
   unsupportedEncoding,
 
-  /// Too complex to read within the limits (time, pages, size).
   tooComplex,
 }
 
@@ -118,23 +94,18 @@ class ExtractedDocument {
 
   final DocumentFormat format;
 
-  /// The text, line breaks normalised to `\n`.
   final String text;
 
-  /// False when the text was cut at [maxDocumentChars].
   final bool complete;
   final List<int> unreadablePages;
 }
 
-/// Validates and reads [bytes] on a background isolate with a time limit.
 Future<ExtractedDocument> readDocument({
   required String fileName,
   required Uint8List bytes,
   Duration timeout = const Duration(seconds: 25),
   bool allowImageOnly = false,
 }) async {
-  // Cheap checks first, on this isolate, so the file is not copied for a
-  // file that is refused anyway.
   final format = checkDocument(fileName: fileName, bytes: bytes);
   try {
     return await compute(_extractEntry, (
@@ -165,22 +136,19 @@ bool _startsWith(Uint8List b, List<int> magic) {
   return true;
 }
 
-const _pdfMagic = [0x25, 0x50, 0x44, 0x46, 0x2D]; // %PDF-
-const _zipMagic = [0x50, 0x4B, 0x03, 0x04]; // PK\3\4
+const _pdfMagic = [0x25, 0x50, 0x44, 0x46, 0x2D];
+const _zipMagic = [0x50, 0x4B, 0x03, 0x04];
 const _cfbMagic = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 
 bool _isExecutable(Uint8List b) =>
-    _startsWith(b, const [0x4D, 0x5A]) || // MZ (Windows)
-    _startsWith(b, const [0x7F, 0x45, 0x4C, 0x46]) || // ELF
-    _startsWith(b, const [0xFE, 0xED, 0xFA, 0xCE]) || // Mach-O
+    _startsWith(b, const [0x4D, 0x5A]) ||
+    _startsWith(b, const [0x7F, 0x45, 0x4C, 0x46]) ||
+    _startsWith(b, const [0xFE, 0xED, 0xFA, 0xCE]) ||
     _startsWith(b, const [0xFE, 0xED, 0xFA, 0xCF]) ||
     _startsWith(b, const [0xCE, 0xFA, 0xED, 0xFE]) ||
     _startsWith(b, const [0xCF, 0xFA, 0xED, 0xFE]) ||
-    _startsWith(b, const [0xCA, 0xFE, 0xBA, 0xBE]); // fat binary / class
+    _startsWith(b, const [0xCA, 0xFE, 0xBA, 0xBE]);
 
-/// The format of an acceptable file, or [DocumentReadException]: unknown
-/// extension, empty, too large, executable, or bytes that do not match the
-/// extension.
 DocumentFormat checkDocument({
   required String fileName,
   required Uint8List bytes,
@@ -198,7 +166,6 @@ DocumentFormat checkDocument({
   }
   final ok = switch (format) {
     DocumentFormat.pdf => looksLikePdf(bytes, allowPrefix: true),
-    // An encrypted .docx is an OLE container, checked when read.
     DocumentFormat.docx =>
       _startsWith(bytes, _zipMagic) || _startsWith(bytes, _cfbMagic),
     DocumentFormat.doc => _startsWith(bytes, _cfbMagic),
@@ -211,8 +178,6 @@ DocumentFormat checkDocument({
   return format;
 }
 
-/// Reads the text of an already checked document. Throws
-/// [DocumentReadException].
 ExtractedDocument extractDocument(
   DocumentFormat format,
   Uint8List bytes, {
@@ -244,8 +209,6 @@ String _normalise(String text) => text
     .replaceAll(RegExp(r'\n{3,}'), '\n\n')
     .trim();
 
-// --- PDF -------------------------------------------------------------------
-
 bool _containsAscii(Uint8List b, String token) {
   final t = ascii.encode(token);
   outer:
@@ -265,7 +228,6 @@ bool _containsAscii(Uint8List b, String token) {
   } on FormatException {
     throw const DocumentReadException(DocumentProblem.malformed);
   } on Object {
-    // A password-protected PDF cannot be opened without its password.
     throw DocumentReadException(
       _containsAscii(bytes, '/Encrypt')
           ? DocumentProblem.encrypted
@@ -274,13 +236,9 @@ bool _containsAscii(Uint8List b, String token) {
   }
 }
 
-// --- DOCX ------------------------------------------------------------------
-
 const _maxZipEntries = 5000;
 const _maxDocumentXmlBytes = 40 * 1024 * 1024;
 
-/// An output stream that refuses to grow past [cap] bytes: decompression
-/// stops as soon as a zip entry inflates beyond it.
 class _CappedOutput extends OutputMemoryStream {
   _CappedOutput(this.cap);
   final int cap;
@@ -312,7 +270,6 @@ class _CappedOutput extends OutputMemoryStream {
 
 String _docxText(Uint8List bytes) {
   if (_startsWith(bytes, _cfbMagic)) {
-    // Office stores a password-protected .docx inside an OLE container.
     final cfb = _Cfb.parse(bytes);
     throw DocumentReadException(
       cfb.has('EncryptedPackage')
@@ -326,7 +283,6 @@ String _docxText(Uint8List bytes) {
   } on Object {
     throw const DocumentReadException(DocumentProblem.malformed);
   }
-  // A truncated zip decodes to nothing rather than throwing.
   if (archive.isEmpty) {
     throw const DocumentReadException(DocumentProblem.malformed);
   }
@@ -363,7 +319,6 @@ String _docxText(Uint8List bytes) {
   return buffer.toString();
 }
 
-/// Paragraphs and tables in reading order.
 void _writeBlock(XmlElement parent, StringBuffer out) {
   for (final child in parent.childElements) {
     switch (child.name.local) {
@@ -386,7 +341,6 @@ void _writeBlock(XmlElement parent, StringBuffer out) {
           ];
           out.writeln(cells.join(' | '));
         }
-      // Content controls and custom XML wrap ordinary blocks.
       case 'sdt' || 'sdtContent' || 'customXml':
         _writeBlock(child, out);
     }
@@ -408,8 +362,6 @@ String _paragraphText(XmlElement p) {
   return out.toString();
 }
 
-// --- DOC (OLE compound file + Word piece table) -----------------------------
-
 const _endOfChain = 0xFFFFFFFE;
 const _freeSector = 0xFFFFFFFF;
 
@@ -421,7 +373,6 @@ class _DirEntry {
   final int size;
 }
 
-/// A bounded reader for OLE compound files (MS-CFB).
 class _Cfb {
   _Cfb._(
     this.bytes,
@@ -477,7 +428,6 @@ class _Cfb {
       throw const DocumentReadException(DocumentProblem.malformed);
     }
 
-    // FAT sector numbers: 109 in the header, the rest in the DIFAT chain.
     final fatSectors = <int>[];
     for (var i = 0; i < 109 && fatSectors.length < numFat; i++) {
       final s = _u32(b, 0x4C + i * 4);
@@ -527,7 +477,6 @@ class _Cfb {
       for (final s in sectors) {
         final base = (s + 1) * sectorSize;
         if (base + sectorSize > b.length) {
-          // The last sector of a file may be short.
           if (base < b.length) out.add(b.sublist(base));
           continue;
         }
@@ -597,7 +546,6 @@ class _Cfb {
     final entry = dir.where((e) => e.type == 2 && e.name == name).firstOrNull;
     if (entry == null) return null;
     if (entry.size >= cutoff) return _readChain(entry.start, entry.size);
-    // Small streams live in the mini stream, in 64-byte sectors.
     final sectors = _chain(entry.start, miniFat, miniStream.length ~/ 64 + 1);
     final out = BytesBuilder(copy: false);
     for (final s in sectors) {
@@ -614,8 +562,6 @@ class _Cfb {
   }
 }
 
-/// Windows-1252 for the bytes Word stores in "compressed" text pieces
-/// (0x80–0x9F differ from Latin-1).
 const _cp1252 = {
   0x80: 0x20AC,
   0x82: 0x201A,
@@ -661,7 +607,6 @@ String _docText(Uint8List bytes) {
   if (u16(wd, 0) != 0xA5EC) {
     throw const DocumentReadException(DocumentProblem.malformed);
   }
-  // Word 6/95 and older keep text differently: not supported.
   if (u16(wd, 2) < 0x00C1) {
     throw const DocumentReadException(DocumentProblem.unsupportedType);
   }
@@ -674,7 +619,6 @@ String _docText(Uint8List bytes) {
     throw const DocumentReadException(DocumentProblem.malformed);
   }
 
-  // FIB: FibBase (32 bytes), csw + FibRgW, cslw + FibRgLw, cbRgFcLcb + blob.
   final csw = u16(wd, 0x20);
   final lwAt = 0x22 + csw * 2;
   final cslw = u16(wd, lwAt);
@@ -692,7 +636,6 @@ String _docText(Uint8List bytes) {
   }
   final clx = Uint8List.sublistView(table, fcClx, fcClx + lcbClx);
 
-  // Skip Prc entries (formatting), then the piece table (Pcdt).
   var i = 0;
   while (i < clx.length && clx[i] == 0x01) {
     final cb = u16(clx, i + 1);
@@ -743,21 +686,18 @@ String _docText(Uint8List bytes) {
   return _wordControls(out.toString());
 }
 
-/// Word's special characters: paragraph and cell marks become line breaks
-/// and separators; field instructions are dropped and their results kept.
 String _wordControls(String raw) {
   final out = StringBuffer();
-  // Per open field: true while still in its instruction part.
   final fields = <bool>[];
   for (final code in raw.runes) {
     switch (code) {
-      case 0x13: // field begin
+      case 0x13:
         fields.add(true);
         continue;
-      case 0x14: // field separator
+      case 0x14:
         if (fields.isNotEmpty) fields[fields.length - 1] = false;
         continue;
-      case 0x15: // field end
+      case 0x15:
         if (fields.isNotEmpty) fields.removeLast();
         continue;
     }
@@ -765,7 +705,7 @@ String _wordControls(String raw) {
     switch (code) {
       case 0x0D || 0x0B || 0x0C || 0x0E:
         out.write('\n');
-      case 0x07: // cell / row end
+      case 0x07:
         out.write(' | ');
       case 0x09:
         out.write('\t');
@@ -784,8 +724,6 @@ String _wordControls(String raw) {
       .join('\n');
 }
 
-// --- TXT -------------------------------------------------------------------
-
 String _txtText(Uint8List b) {
   try {
     if (_startsWith(b, const [0xEF, 0xBB, 0xBF])) {
@@ -796,15 +734,12 @@ String _txtText(Uint8List b) {
   } on FormatException {
     throw const DocumentReadException(DocumentProblem.unsupportedEncoding);
   }
-  // NUL bytes: binary data, or UTF-16 without a byte-order mark.
   if (b.contains(0)) {
     throw const DocumentReadException(DocumentProblem.unsupportedEncoding);
   }
   try {
     return utf8.decode(b);
   } on FormatException {
-    // Not UTF-8 (for example Windows-1256): ask for a UTF-8 copy rather
-    // than guessing a code page.
     throw const DocumentReadException(DocumentProblem.unsupportedEncoding);
   }
 }

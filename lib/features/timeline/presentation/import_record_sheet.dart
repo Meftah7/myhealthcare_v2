@@ -1,17 +1,3 @@
-/// Import a PDF from outside the clinic (a lab result, an old report) as a
-/// health record (Phase 5): pick the file, say who it is for and who issued
-/// it, review the text read from it, and save.
-///
-/// The text is read on this device; the original file is stored with the
-/// record (in the app's database, on every platform) and fingerprinted, so it
-/// can be opened again exactly as imported. The record is marked "not
-/// reviewed by a clinician" until one reviews it. Nothing is uploaded to any
-/// outside service by the import itself — the AI chat may send the text to
-/// the live model to explain it, only when an admin has enabled live AI.
-///
-/// Failures never lose what was entered: a file that can't be read, or a
-/// save that fails, leaves every field as it was with the reason and a way
-/// to try again.
 library;
 
 import 'package:file_picker/file_picker.dart';
@@ -38,7 +24,6 @@ import '../../patient/application/family_link_providers.dart';
 import '../../patient/application/patient_data_providers.dart';
 import '../../records/application/records_providers.dart';
 
-/// Returns the saved record, or null if the patient closed the sheet.
 Future<MedicalRecord?> showImportRecordSheet(
   BuildContext context, {
   String? patientId,
@@ -73,7 +58,6 @@ class _ImportRecordSheetState extends ConsumerState<_ImportRecordSheet> {
   RecordType _recordType = RecordType.labResult;
   DateTime _occurredAt = DateTime.now();
 
-  /// Whose record this is: the signed-in patient, or someone they manage.
   late String? _patientId = widget.patientId;
   String? _duplicateRecordId;
   bool _allowDuplicate = false;
@@ -83,8 +67,6 @@ class _ImportRecordSheetState extends ConsumerState<_ImportRecordSheet> {
   String? _error;
   String? _issuerError;
 
-  /// One key per save attempt, kept across a retry so a retried save files
-  /// the record once.
   IdempotencyKey _key = IdempotencyKey.generate();
 
   @override
@@ -114,8 +96,6 @@ class _ImportRecordSheetState extends ConsumerState<_ImportRecordSheet> {
         });
         return;
       }
-      // Untrusted input: check the magic bytes, then parse off the UI isolate
-      // with page/text caps and a timeout (SEC-PAT-10).
       if (!looksLikePdf(bytes)) throw const FormatException('not a PDF');
       final text = await compute(
         extractPdfText,
@@ -208,7 +188,6 @@ class _ImportRecordSheetState extends ConsumerState<_ImportRecordSheet> {
           context,
         ).showSnackBar(SnackBar(content: Text(t.importedRecordSavedMessage)));
       case Err(:final failure):
-        // Everything entered stays; the same key makes "Save" again safe.
         setState(() {
           _saving = false;
           if (failure is DuplicateUploadFailure) {

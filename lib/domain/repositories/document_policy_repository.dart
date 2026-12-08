@@ -32,22 +32,14 @@ class DocumentPolicy {
 }
 
 abstract interface class DocumentPolicyRepository {
-  /// Administrators may review proposals before requesting a template grant.
   Future<Result<List<DocumentPolicy>>> forReview();
 
-  /// Explicit clinic template grant. New versions start unapproved.
-  /// expectedWording protects edited drafts; createOnly prevents overwriting
-  /// another administrator's concurrently created version.
   Future<Result<void>> saveDraft(
     DocumentPolicyDraft draft, {
     String? expectedWording,
     bool createOnly = false,
   });
 
-  /// Clinic administrator, clinic template grant and recent authentication.
-  /// Records acceptance; approval never alters an already-approved version.
-  /// The reviewed snapshot must still match. Superseding an older policy and
-  /// appending approval/retirement audits commit in the same transaction.
   Future<Result<void>> approve(
     String templateId, {
     required DocumentPolicyDraft expectedDraft,

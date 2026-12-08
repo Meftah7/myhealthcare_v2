@@ -1,7 +1,3 @@
-/// Runtime mode selected at build time.
-///
-/// Debug/profile builds default to demo; release builds default to production.
-/// Either can be selected explicitly with `--dart-define=APP_MODE=...`.
 enum AppMode {
   demo,
   production;

@@ -1,5 +1,3 @@
-/// Front desk: open an account for a patient who has none, so they can be
-/// booked straight away. Identity and contact details only.
 library;
 
 import 'dart:math';
@@ -20,7 +18,6 @@ import '../../../domain/enums.dart';
 import '../../../domain/repositories/auth_repository.dart';
 import '../../tasks/presentation/task_detail_screen.dart' show workText;
 
-/// A random password the receptionist can read out: no look-alike characters.
 String newTemporaryPassword([Random? random]) {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
   final source = random ?? Random.secure();
@@ -207,7 +204,6 @@ class _DeskNewPatientState extends ConsumerState<DeskNewPatientForm> {
   }
 }
 
-/// The new account's temporary password, shown once for the patient.
 class DeskTemporaryPasswordCard extends StatelessWidget {
   const DeskTemporaryPasswordCard({required this.password, super.key});
 

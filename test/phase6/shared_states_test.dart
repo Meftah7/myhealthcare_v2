@@ -1,6 +1,3 @@
-// Phase 6: the shared read/write feedback never turns a failure into an
-// all-clear, and offers only the recovery that can help.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,7 +65,6 @@ void main() {
       );
       expect(validation.message, 'Enter a receipt number.');
       expect(validation.action, RecoveryAction.none);
-      // An unknown error never leaks its text.
       final unknown = describeFailure(t, StateError('db locked at 0x1f'));
       expect(unknown.message, t.feedbackUnexpected);
       expect(unknown.action, RecoveryAction.retry);
@@ -98,7 +94,6 @@ void main() {
       );
       await tester.tap(find.text('go'));
       await tester.pump();
-      // Let the snackbar finish sliding in before anything taps it.
       await tester.pump(const Duration(milliseconds: 800));
     }
 

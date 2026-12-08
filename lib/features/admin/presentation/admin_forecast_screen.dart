@@ -1,6 +1,3 @@
-/// Admin → capacity forecast (ported from the FirstSemMyHealth admin "AI
-/// Forecast & Overflow Predictions" widget): a 7-day, per-weekday view of the
-/// clinic's busiest hours and where demand is likely to outrun capacity.
 library;
 
 import 'package:flutter/material.dart';

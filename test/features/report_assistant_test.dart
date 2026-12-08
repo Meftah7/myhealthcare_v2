@@ -1,11 +1,3 @@
-// The assistant on the device: ordinary conversation through the AI service
-// (history, the current message sent once, duplicates refused), readiness
-// and errors shown honestly, the "no medical questions" rule with its fixed
-// refusal and buttons, emergencies, navigation without a document, stale
-// replies discarded after reset / sign-out, the on-device reader, and the
-// chat panel on phone and laptop. The AI service is a fake client (mocked
-// contract) — not a live-provider test.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -403,7 +395,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 80));
       }
 
-      // Enter submits exactly like Send.
       await tester.enterText(
         find.byKey(const ValueKey('assistant-input')),
         'What is diabetes?',
@@ -416,7 +407,6 @@ void main() {
       );
       expect(book, findsOneWidget);
       expect(find.text('Book an appointment'), findsOneWidget);
-      // Nothing happens until the patient taps.
       expect(
         router.routerDelegate.currentConfiguration.uri.path,
         AppRoutes.patientHome,

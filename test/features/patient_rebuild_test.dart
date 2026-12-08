@@ -1,7 +1,3 @@
-// Patient rebuild (approved blue design, updated spec): theme tokens, the
-// signed-in route policy, catalogue scope (Future work), the five-tab shell,
-// Home section order and the native drawer.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,7 +57,6 @@ void main() {
       final light = AppTheme.patientLight;
       Color filled(ThemeData t) =>
           t.filledButtonTheme.style!.backgroundColor!.resolve(<WidgetState>{})!;
-      // Smart blue actions on the blue-slate clay page (DESIGN.md §2).
       expect(filled(light), AppColors.smartBlue);
       expect(light.scaffoldBackgroundColor, const Color(0xFFEEF2F7));
       expect(light.colorScheme.onSurface, AppColors.prussianBlue3);
@@ -73,9 +68,7 @@ void main() {
       final dark = AppTheme.patientDark;
       expect(dark.scaffoldBackgroundColor, AppColors.prussianBlue3);
       expect(dark.extension<PatientPalette>()!.card, AppColors.prussianBlue);
-      // The lightest palette step keeps filled actions AA on navy.
       expect(filled(dark), AppColors.lavenderGrey);
-      // Readable light blue-grey for small links/icons on navy.
       expect(dark.extension<PatientPalette>()!.link, const Color(0xFFB9C4D6));
     });
 
@@ -155,16 +148,11 @@ void main() {
             .map((i) => i.id),
         ['records', 'documents', 'explain-report', 'nutrition'],
       );
-      // Wellbeing tools are not on Home: Vitals and the health summary open
-      // from Records.
       for (final id in ['vitals', 'summary', 'calculators', 'converters']) {
         expect(ids, isNot(contains(id)));
       }
-      // Imaging results are listed in Records and allergies have their own
-      // Home alert, so neither needs a Quick Access tile.
       expect(ids, isNot(contains('imaging')));
       expect(ids, isNot(contains('allergies')));
-      // Neither Home nor Services offers these two.
       for (final id in ['emergency', 'select-hospital']) {
         expect(all.map((item) => item.id), isNot(contains(id)));
       }
@@ -175,7 +163,6 @@ void main() {
         PatientCatalog.bookAppointment.route,
         AppRoutes.patientBookLanding,
       );
-      // Account administration moved to the drawer.
       expect(ids, isNot(contains('billing')));
       expect(PatientCatalog.drawerTools.map((i) => i.id), [
         'family',
@@ -200,9 +187,6 @@ void main() {
           reason: id,
         );
       }
-      // Owner-approved scope (2026-10-13): Messages;
-      // (2026-11-29): Nutrition, Family & linked accounts, Billing & payments;
-      // (2026-11-30): Notifications, Feedback.
       for (final id in [
         'messages',
         'nutrition',
@@ -218,8 +202,6 @@ void main() {
           reason: id,
         );
       }
-      // Core proposal features are never relabelled — including the report
-      // chatbot while its live model is pending.
       for (final id in [
         'records',
         'documents',
@@ -248,8 +230,6 @@ void main() {
                 'e-referral' || 'wearables' => CatalogActionKind.serviceDetail,
                 _ => CatalogActionKind.futureWork,
               }, reason: item.id);
-              // Planned items never route to a working feature; a detail
-              // page only explains Future work.
               expect(
                 item.route,
                 item.action == CatalogActionKind.serviceDetail
@@ -268,7 +248,6 @@ void main() {
               }
           }
         }
-        // Weather and News: explanation only, no source or tab.
         expect(PatientCatalog.weather.scope, CatalogScope.planned);
         expect(PatientCatalog.news.scope, CatalogScope.planned);
       },
@@ -296,7 +275,6 @@ void main() {
 
     final c = await _pumpApp(tester);
 
-    // Signed out: sign-in is required (no guest Home).
     expect(find.widgetWithText(TextFormField, 'Email'), findsOneWidget);
     c.read(routerProvider).go(AppRoutes.patientHome);
     await _settle(tester);
@@ -316,16 +294,13 @@ void main() {
     await _settle(tester);
     expect(_location(c), AppRoutes.patientHome);
 
-    // The patient bar (or its large-text menu fallback) is in place.
     expect(find.byType(PatientBottomNavigation), findsOneWidget);
 
-    // Quick Access sits directly below the Services carousel.
     final servicesY = tester.getTopLeft(find.text('View All').last).dy;
     final quickY = tester
         .getTopLeft(find.byKey(const ValueKey('quick-access')))
         .dy;
     expect(quickY, greaterThan(servicesY));
-    // Supplementary features carry a visible Future work label.
     expect(find.text('Future work'), findsWidgets);
 
     for (final id in ['book-appointment', 'documents', 'explain-report']) {
@@ -409,14 +384,12 @@ void main() {
     expect(find.byKey(const ValueKey('catalog-find-doctor')), findsOneWidget);
     expect(find.byKey(const ValueKey('shortcuts-edit')), findsOneWidget);
 
-    // Messages is its own branch at its preserved path.
     c.read(routerProvider).go(AppRoutes.patientMessages);
     await _settle(tester);
     expect(_location(c), AppRoutes.patientMessages);
     c.read(routerProvider).go(AppRoutes.patientHome);
     await _settle(tester);
 
-    // The native drawer holds the account actions.
     await tester.tap(find.byTooltip('Open navigation menu').first);
     await _settle(tester);
     expect(find.byType(Drawer), findsOneWidget);
@@ -432,18 +405,15 @@ void main() {
     ]) {
       expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
     }
-    // There is no About & support section in the drawer.
     for (final key in ['drawer-about', 'drawer-terms', 'drawer-privacy']) {
       expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
     }
 
-    // A drawer row closes the drawer, then navigates.
     await tester.tap(find.byKey(const ValueKey('drawer-billing')));
     await _settle(tester);
     expect(find.byType(Drawer), findsNothing);
     expect(_location(c), AppRoutes.patientBilling);
 
-    // Sign-out is confirmed and ends the session.
     c.read(routerProvider).go(AppRoutes.patientHome);
     await _settle(tester);
     await tester.tap(find.byTooltip('Open navigation menu').first);
@@ -457,5 +427,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump(const Duration(milliseconds: 1));
   });
 }

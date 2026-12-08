@@ -1,9 +1,3 @@
-/// Deterministic offline [AiService] (P3-03) — built before the real one so no
-/// screen is ever blocked on an API key.
-///
-/// It derives a plausible summary from the patient's *actual* data (conditions,
-/// abnormal labs, medication timeline, vitals trends), so it looks real in a
-/// demo and produces the same output every run.
 library;
 
 import '../../core/result.dart';
@@ -30,7 +24,6 @@ class MockAiService implements AiService {
 
   @override
   Future<Result<HealthSummary>> summarizeRecords(PatientContext context) async {
-    // A tiny delay so callers exercise their loading states.
     await Future<void>.delayed(const Duration(milliseconds: 250));
 
     final conditions = patient.chronicConditions;
@@ -154,7 +147,6 @@ class MockAiService implements AiService {
       );
     }
 
-    // Chronic condition with no active medication.
     for (final c in patient.chronicConditions) {
       final treated = medications.any(
         (m) => m.isCurrent && _looksRelated(m.name, c),
@@ -169,7 +161,6 @@ class MockAiService implements AiService {
       }
     }
 
-    // Overdue follow-up: last visit > 8 months ago for a chronic patient.
     if (patient.chronicConditions.isNotEmpty && records.isNotEmpty) {
       final last = records
           .map((r) => r.occurredAt)
@@ -200,7 +191,7 @@ class MockAiService implements AiService {
             m.contains('bisoprolol'),
       'Hyperlipidaemia' => m.contains('statin'),
       'Hypothyroidism' => m.contains('levothyroxine'),
-      _ => true, // don't false-flag conditions we don't model
+      _ => true,
     };
   }
 

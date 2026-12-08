@@ -1,14 +1,3 @@
-/// The pharmacist's working tabs, all built on the existing pharmacy queue
-/// (signed, active prescriptions — `PharmacyRepository.queue`) and its
-/// supported outcomes:
-///
-/// * Home ([PharmacyWorkspace]) — the next prescription to review as the
-///   primary card, figures, the queue with a direct action on every item,
-///   dispensing history, stock and the role tools.
-/// * Schedule ([PharmacyWorkSchedule]) — "Pharmacy work": the same queue
-///   grouped by prescription date, plus the pharmacist's own shifts.
-/// * Patients ([PharmacyPatients]) — only the patients in that queue, with
-///   only the prescription details pharmacy work needs. No chart access.
 library;
 
 import 'dart:async';
@@ -44,7 +33,6 @@ import 'staff_top_actions.dart';
 
 String _t(BuildContext c, String en, String ar) => workText(c, en, ar);
 
-/// The order's status in words and colour, clarification first.
 StaffStatus pharmacyStatus(BuildContext context, PharmacyOrder o) =>
     o.clarificationPending
     ? StaffStatus(
@@ -61,7 +49,6 @@ StaffStatus pharmacyStatus(BuildContext context, PharmacyOrder o) =>
 String _medicine(PharmacyOrder o) =>
     [o.name, ?o.dose].where((s) => s.isNotEmpty).join(' · ');
 
-/// Opens the existing outcome sheet for one prescription.
 Future<void> reviewPrescription(BuildContext context, PharmacyOrder o) =>
     showModalBottomSheet<void>(
       context: context,
@@ -77,8 +64,6 @@ Future<void> _receiveStock(BuildContext context) => showModalBottomSheet<void>(
   builder: (_) => const ReceiveStockSheet(),
 );
 
-/// One queue item: medicine, patient, prescriber and date, its status, and
-/// Review prescription (disabled once dispensed).
 class PharmacyOrderRow extends StatelessWidget {
   const PharmacyOrderRow({
     required this.order,
@@ -113,10 +98,6 @@ class PharmacyOrderRow extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Home
-// ---------------------------------------------------------------------------
-
 class PharmacyWorkspace extends ConsumerWidget {
   const PharmacyWorkspace({super.key});
 
@@ -135,9 +116,7 @@ class PharmacyWorkspace extends ConsumerWidget {
           ..invalidate(workforceDataProvider('conversations'));
       },
       children: [
-        // 1. The one primary card: the next prescription to review.
         const _NextPrescriptionCard(),
-        // 2. Today in four figures.
         const SizedBox(height: Space.md),
         StaffFigureGrid([
           StaffFigure(
@@ -165,7 +144,6 @@ class PharmacyWorkspace extends ConsumerWidget {
             accent: PatientAccent.red,
           ),
         ]),
-        // 3. The queue, each item with its own action.
         SectionHeading(
           t('Prescription queue', 'قائمة الوصفات'),
           actionLabel: t('Pharmacy work', 'عمل الصيدلية'),
@@ -188,7 +166,6 @@ class PharmacyWorkspace extends ConsumerWidget {
             ],
           ),
         ),
-        // 4. Conversations, then history and stock (formerly My work).
         const StaffUnreadConversations(),
         const SizedBox(height: Space.md),
         const PharmacyDispensingHistory(),
@@ -346,12 +323,6 @@ class _PharmacyStock extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Schedule — Pharmacy work
-// ---------------------------------------------------------------------------
-
-/// The pharmacy role has no appointment schedule: its dated work is the
-/// prescription queue, grouped here by prescription date, and its own shifts.
 class PharmacyWorkSchedule extends ConsumerWidget {
   const PharmacyWorkSchedule({super.key});
 
@@ -466,12 +437,6 @@ class PharmacyWorkSchedule extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Patients
-// ---------------------------------------------------------------------------
-
-/// Patients with prescriptions in the pharmacy queue — name and their
-/// prescriptions only, which is what pharmacy work is authorized to see.
 class PharmacyPatients extends ConsumerStatefulWidget {
   const PharmacyPatients({super.key});
 

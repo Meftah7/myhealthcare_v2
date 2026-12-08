@@ -1,10 +1,3 @@
-/// The administrator's exception queues (Phase 6): work that is overdue,
-/// unowned, unconfirmed or undelivered — each with how much, how old, and
-/// where to fix it. Replaces vanity totals as the dashboard's focus.
-///
-/// Every queue is its own provider, so one failing read shows as "couldn't
-/// check" on its own row and never hides the others — or turns into an
-/// all-clear.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,7 +23,6 @@ enum AttentionKind {
   feedback,
 }
 
-/// One exception queue as the dashboard shows it.
 class AttentionItem {
   const AttentionItem({
     required this.kind,
@@ -43,13 +35,10 @@ class AttentionItem {
   final AttentionKind kind;
   final int count;
 
-  /// Where to fix it.
   final String route;
 
-  /// When the longest-waiting item started waiting.
   final DateTime? oldest;
 
-  /// Breakdown worth naming ("unassigned" → 2, "overdue" → 1).
   final Map<String, int> parts;
 }
 
@@ -63,7 +52,6 @@ DateTime? _earliest(Iterable<DateTime?> times) {
   return list.firstOrNull;
 }
 
-/// Open result reviews that are unassigned, overdue or escalated.
 final resultReviewAttentionProvider = FutureProvider<AttentionItem>((
   ref,
 ) async {
@@ -88,7 +76,6 @@ final resultReviewAttentionProvider = FutureProvider<AttentionItem>((
   );
 });
 
-/// Patient messages past their reply-by time.
 final overdueMessagesProvider = FutureProvider<List<CareMessage>>((ref) async {
   final waiting = _unwrap(
     await ref.watch(careMessageRepositoryProvider).awaitingReply(),
@@ -116,7 +103,6 @@ final messageAttentionProvider = FutureProvider<AttentionItem>((ref) async {
   );
 });
 
-/// Open referrals with no owner, past due, or waiting on clarification.
 final referralAttentionProvider = FutureProvider<AttentionItem>((ref) async {
   final open = await ref.watch(pendingReferralRequestsProvider.future);
   final now = DateTime.now();
@@ -133,8 +119,6 @@ final referralAttentionProvider = FutureProvider<AttentionItem>((ref) async {
   );
 });
 
-/// Card payments still being confirmed, and money that settled against a
-/// bill that was no longer open (needs a refund).
 final paymentAttentionProvider = FutureProvider<AttentionItem>((ref) async {
   final all = _unwrap(
     await ref.watch(billingRepositoryProvider).transactions(),
@@ -174,7 +158,6 @@ final deliveryAttentionProvider = FutureProvider<AttentionItem>((ref) async {
   );
 });
 
-/// Unpaid invoices past their due date — not every unpaid bill.
 final overdueInvoiceAttentionProvider = FutureProvider<AttentionItem>((
   ref,
 ) async {
@@ -223,8 +206,6 @@ final feedbackAttentionProvider = FutureProvider<AttentionItem>((ref) async {
   );
 });
 
-/// Every queue with its kind (so a failed read can still say which queue
-/// it was), most clinically urgent first.
 final adminAttentionSources = <(AttentionKind, FutureProvider<AttentionItem>)>[
   (AttentionKind.resultReviews, resultReviewAttentionProvider),
   (AttentionKind.unansweredMessages, messageAttentionProvider),
@@ -237,7 +218,6 @@ final adminAttentionSources = <(AttentionKind, FutureProvider<AttentionItem>)>[
   (AttentionKind.feedback, feedbackAttentionProvider),
 ];
 
-/// Re-read every queue.
 void refreshAdminAttention(WidgetRef ref) {
   for (final (_, p) in adminAttentionSources) {
     ref.invalidate(p);

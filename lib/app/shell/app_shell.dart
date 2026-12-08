@@ -1,6 +1,3 @@
-/// Adaptive navigation shell (DESIGN.md §6).
-///
-/// Shared rail and sidebar for every role, with role-specific compact bars.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,7 +10,6 @@ import '../../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'shell_insets.dart';
 
-/// One navigation destination in a role shell.
 class AppDestination {
   const AppDestination({
     required this.icon,
@@ -26,8 +22,6 @@ class AppDestination {
   final IconData selectedIcon;
   final String label;
 
-  /// A visible scope label shown with the destination wherever it appears
-  /// (bottom bar, destination menu, rail) and read after the label.
   final String? badge;
 
   String get semanticLabel => badge == null ? label : '$label, $badge';
@@ -51,20 +45,13 @@ class AppShell extends StatefulWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  /// A native navigation drawer on the shell's outer Scaffold (patient
-  /// account / settings). Pages open it through [ShellDrawerScope].
   final Widget? drawer;
 
-  /// Supplementary account actions to show after the primary sidebar rows.
   final Widget? sidebarExtras;
 
-  /// Maps the active branch to the highlighted destination. Lets a shell keep
-  /// extra branches (routes retained for deep links) that have no tab of
-  /// their own — they highlight the destination they are reached from.
   final int Function(int branchIndex)? selectedDestinationFor;
   final Set<int> resetBranchesOnSelect;
 
-  /// Replaces the stock compact bar (the patient shell's centre-tile bar).
   final Widget Function(
     BuildContext context,
     int selected,
@@ -73,12 +60,8 @@ class AppShell extends StatefulWidget {
   compactBarBuilder;
   final List<AppDestination> destinations;
 
-  /// A widget stacked over the whole shell — e.g. the patient Care Navigator
-  /// FAB. Sits below the router's Navigator, so tooltips / text selection
-  /// work; hidden on full-screen pushes over the shell.
   final Widget? overlay;
 
-  /// Optional role context that remains visible while switching branches.
   final Widget? contextHeader;
   final int? compactLeadingCount;
   final bool keepCompactSectionsVisible;
@@ -88,16 +71,10 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  /// Bumped when the already-selected destination is tapped again, which every
-  /// [AppScaffold] below listens for to scroll its content back to the top.
   final _scrollToTop = ValueNotifier<int>(0);
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _drawerOpen = false;
 
-  /// Where the shell's navigation is, for the floating overlay to stay clear
-  /// of it: the bottom bar's measured height and whether the current layout
-  /// builds one at all, and the width of the patient rail / sidebar. The last
-  /// two are set by [_content] on every build, before the overlay is wrapped.
   final _bottomBarHeight = ValueNotifier<double>(0);
   bool _hasBottomBar = false;
   double _sideNavWidth = 0;
@@ -113,11 +90,9 @@ class _AppShellState extends State<AppShell> {
     final reselected = index == widget.navigationShell.currentIndex;
     widget.navigationShell.goBranch(
       index,
-      // Tapping the current tab again pops it to its root...
       initialLocation:
           reselected || widget.resetBranchesOnSelect.contains(index),
     );
-    // ...and, if it was already at its root, sends it back to the top.
     if (reselected) _scrollToTop.value++;
   }
 
@@ -132,11 +107,8 @@ class _AppShellState extends State<AppShell> {
     final scaffold = _content(context);
     if (widget.overlay == null) return scaffold;
     final hasBar = _hasBottomBar;
-    // The rail / sidebar sits on the start side: the right in RTL.
     final navOnLeft = Directionality.of(context) == TextDirection.ltr;
     final side = _sideNavWidth;
-    // The floating overlay steps aside while the drawer is open, and is told
-    // where the shell's navigation is so it never parks on top of it.
     return Stack(
       children: [
         scaffold,
@@ -157,7 +129,6 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  /// Wraps a bottom bar so its height reaches [_bottomBarHeight].
   Widget _bottomBar(Widget bar) {
     _hasBottomBar = true;
     return MeasureHeight(
@@ -262,7 +233,6 @@ class _AppShellState extends State<AppShell> {
       return Scaffold(
         key: _scaffoldKey,
         body: _layout(body),
-        // The floating clay dock is the redesign's signature element.
         bottomNavigationBar: _bottomBar(
           _ClayDock(
             child: CompactNavigation(
@@ -306,8 +276,6 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// A rounded, raised clay object that hosts navigation: compact bottom bars
-/// float above the content, and rails sit inset from the window edge.
 class _ClayDock extends StatelessWidget {
   const _ClayDock({required this.child}) : _rail = false;
   const _ClayDock.rail({required this.child}) : _rail = true;
@@ -342,11 +310,6 @@ class _ClayDock extends StatelessWidget {
   }
 }
 
-/// The rail, with the brand lockup on top and room to scroll.
-///
-/// A plain [NavigationRail] overflows on a short landscape window (a 600×420
-/// tablet with five destinations); the scroll view plus [IntrinsicHeight] is
-/// the documented fix, and costs nothing when everything already fits.
 class _Rail extends StatelessWidget {
   const _Rail({
     required this.destinations,
@@ -487,8 +450,6 @@ class _Rail extends StatelessWidget {
   }
 }
 
-/// Full-size navigation labels: when five labels cannot fit, a single labelled
-/// destination button opens the complete navigation list instead of shrinking.
 class CompactNavigation extends StatelessWidget {
   const CompactNavigation({
     required this.destinations,
@@ -589,7 +550,6 @@ class CompactNavigation extends StatelessWidget {
                               destination.label,
                               semanticsLabel: destination.semanticLabel,
                             ),
-                            // The scope label stays visible in the menu too.
                             subtitle: destination.badge == null
                                 ? null
                                 : Align(

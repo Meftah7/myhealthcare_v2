@@ -218,7 +218,6 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(save);
         await tester.pumpAndSettle();
-        // The real service rejects this ungranted staff account. Input remains.
         await tester.scrollUntilVisible(
           start,
           -150,

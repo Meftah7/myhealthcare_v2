@@ -1,7 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
-// The package shapes Arabic only for RTL paragraphs; reuse its shaper for
-// Arabic runs embedded in LTR text.
 // ignore: implementation_imports
 import 'package:pdf/src/pdf/font/arabic.dart' as arabic;
 import 'package:pdf/widgets.dart' as pw;
@@ -9,9 +7,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'brand_pdf.dart';
 import 'reports.dart';
 
-/// The frozen parts of an issued visit report, for the clinic layout the
-/// sick-leave certificate uses (letterhead, patient strip, provenance,
-/// sections, signature, verification).
 class IssuedVisitLayout {
   const IssuedVisitLayout({
     required this.patientName,
@@ -30,7 +25,6 @@ class IssuedVisitLayout {
   final String sourceText;
 }
 
-/// Receives frozen text only; never reads a session, patient provider or clock.
 abstract interface class IssuedSickLeaveRenderer {
   Future<Uint8List> render({
     required String wording,
@@ -42,12 +36,8 @@ abstract interface class IssuedSickLeaveRenderer {
     String clinicName = 'myhealth',
     String? verificationUrl,
 
-    /// Draw the myhealth logo beside the clinic name. Only versions whose
-    /// frozen snapshot carries [BrandPdf.snapshotMark] (and drafts) set it.
     bool brandLogo = false,
 
-    /// An issued visit report: rendered in the clinic layout instead of
-    /// the plain wording page.
     IssuedVisitLayout? visitLayout,
   });
 }
@@ -128,7 +118,6 @@ class IssuedSickLeavePdf implements IssuedSickLeaveRenderer {
                 text('DRAFT / مسودة'),
                 style: const pw.TextStyle(fontSize: 24, color: PdfColors.grey),
               ),
-            // Separates the repeated header from text continued on later pages.
             pw.SizedBox(height: 12),
           ],
         ),
@@ -140,8 +129,6 @@ class IssuedSickLeavePdf implements IssuedSickLeaveRenderer {
         build: (_) => [
           pw.SizedBox(height: 24),
           for (final paragraph in wording.split('\n')) ...[
-            // Keep spanning text directly in MultiPage: a Padding wrapper
-            // prevents a long paragraph from continuing onto the next page.
             pw.Text(
               text(paragraph),
               overflow: pw.TextOverflow.span,
@@ -170,7 +157,5 @@ final _arabicRun = RegExp(
   r'(?:\s+[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+)*',
 );
 
-/// Joins and orders each Arabic run visually so it reads correctly when the
-/// surrounding paragraph is laid out left to right.
 String _shapeArabicRuns(String value) =>
     value.replaceAllMapped(_arabicRun, (m) => arabic.convert(m[0]!));

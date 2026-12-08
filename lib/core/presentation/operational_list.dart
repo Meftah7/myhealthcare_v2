@@ -1,8 +1,3 @@
-/// Shared searchable and filterable work list (Phase 6).
-///
-/// Search, filters and selection live in this stateful widget, so refreshing
-/// or paging the backing data does not make the operator lose their place.
-/// Wide windows use a table; compact windows use accessible cards.
 library;
 
 import 'package:flutter/material.dart';

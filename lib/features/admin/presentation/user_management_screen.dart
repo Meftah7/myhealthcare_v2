@@ -1,6 +1,3 @@
-/// Admin → user management (P5-14): directory with search, activate/deactivate,
-/// password reset, and account creation (patient / staff / admin) with the
-/// add button following the selected tab.
 library;
 
 import 'package:flutter/material.dart';
@@ -608,9 +605,6 @@ class _UserList extends ConsumerWidget {
   }
 }
 
-/// One directory row: collapsed it's name + email; tap to expand a detail
-/// panel with the account actions. Replaces the old trailing "⋮" menu — the
-/// actions now have room for labels and, for a patient, a couple more of them.
 class _UserCard extends ConsumerWidget {
   const _UserCard({required this.user});
 
@@ -632,8 +626,6 @@ class _UserCard extends ConsumerWidget {
       child: AppCard(
         padding: EdgeInsets.zero,
         child: Theme(
-          // Drop the ExpansionTile's stock top/bottom divider lines — the card
-          // hairline is the boundary.
           data: theme.copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
             shape: const RoundedRectangleBorder(),
@@ -819,7 +811,6 @@ class _UserCard extends ConsumerWidget {
           .read(adminActionsProvider)
           .setActive(id: user.id, active: !user.isActive),
     );
-    // Only confirm what actually happened.
     messenger.showSnackBar(
       SnackBar(
         content: Text(switch (r) {
@@ -965,10 +956,6 @@ Future<String?> _promptPassword(BuildContext context) {
   );
 }
 
-// --- create: patient / admin (simple account) --------------------------------
-
-/// Opens the right "add user" sheet for [role] — used by the admin dashboard's
-/// Quick actions as well as this screen's FAB.
 Future<void> showAddUserSheet(
   BuildContext context,
   WidgetRef ref,
@@ -1111,8 +1098,6 @@ class _CreatePersonSheetState extends ConsumerState<_CreatePersonSheet> {
   }
 }
 
-// --- create: staff (with department + specialty) ----------------------------
-
 Future<void> _showCreateStaff(BuildContext context, WidgetRef ref) {
   return showModalBottomSheet<void>(
     context: context,
@@ -1221,9 +1206,6 @@ class _CreateStaffSheetState extends ConsumerState<_CreateStaffSheet> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: Space.sm),
-            // Role first — it sets the account's permission set: only doctors
-            // and dentists take appointments; reception and pharmacy never
-            // read the clinical chart.
             DropdownButtonFormField<String>(
               initialValue: _jobTitle,
               decoration: InputDecoration(labelText: t.roleLabel),
@@ -1301,8 +1283,6 @@ class _CreateStaffSheetState extends ConsumerState<_CreateStaffSheet> {
   }
 }
 
-// --- admin: book a visit on a patient's behalf ------------------------------
-
 class _BookForPatientSheet extends ConsumerStatefulWidget {
   const _BookForPatientSheet({required this.patient});
 
@@ -1316,8 +1296,6 @@ class _BookForPatientSheet extends ConsumerStatefulWidget {
 class _BookForPatientSheetState extends ConsumerState<_BookForPatientSheet> {
   String? _departmentId;
   String? _staffId;
-  // A real slot from the clinician's schedule grid, not a free-form
-  // date/time — the repository rejects an off-grid time outright now.
   OpenSlot? _slot;
   VisitType _visitType = VisitType.followUp;
   final _reason = TextEditingController();
@@ -1489,8 +1467,6 @@ class _BookForPatientSheetState extends ConsumerState<_BookForPatientSheet> {
     );
   }
 }
-
-// --- admin: refer a patient (another department, or another hospital) -------
 
 class _ReferPatientSheet extends ConsumerStatefulWidget {
   const _ReferPatientSheet({required this.patient});

@@ -1,5 +1,3 @@
-/// Shared empty / error / loading widgets (P2-18). One of each, reused
-/// everywhere — DESIGN.md §5.2.
 library;
 
 import 'dart:async';
@@ -10,7 +8,6 @@ import '../../app/theme/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'readable_label.dart';
 
-/// Icon + one line + an optional single action.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     required this.icon,
@@ -37,7 +34,6 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// A failure message with a retry affordance.
 class ErrorStateView extends StatelessWidget {
   const ErrorStateView({required this.message, this.onRetry, super.key});
 
@@ -61,8 +57,6 @@ class ErrorStateView extends StatelessWidget {
 
 enum _StateTone { neutral, error }
 
-/// The shared layout for empty / error screens: a softly-tinted icon medallion,
-/// one line of copy, and at most one action.
 class _CenteredState extends StatelessWidget {
   const _CenteredState({
     required this.icon,
@@ -93,10 +87,6 @@ class _CenteredState extends StatelessWidget {
                 : scheme.surfaceContainerHighest)
             .withValues(alpha: tone == _StateTone.error ? 0.5 : 1);
 
-    // A scrollable, not a bare Center — this is dropped into all sorts of
-    // constrained-height spots (a squeezed Expanded, a small dialog), and a
-    // longer translated message must never hard-overflow just because there
-    // wasn't quite enough room; scrolling is the fallback, not an error.
     return SingleChildScrollView(
       child: Center(
         child: Padding(
@@ -151,7 +141,6 @@ class _CenteredState extends StatelessWidget {
   }
 }
 
-/// A shimmering placeholder block for content that is loading.
 class LoadingSkeleton extends StatefulWidget {
   const LoadingSkeleton({
     this.height = 16,
@@ -175,11 +164,6 @@ class _LoadingSkeletonState extends State<LoadingSkeleton>
   @override
   void initState() {
     super.initState();
-    // Eagerly created (not a lazy `late final` initializer) even though
-    // `build` skips it under reduce-motion: a lazy field first touched from
-    // `dispose()` constructs the controller then, and `vsync: this` needs a
-    // live context to find its TickerMode — which throws "Looking up a
-    // deactivated widget's ancestor is unsafe" on a context mid-teardown.
     _c = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
@@ -223,7 +207,6 @@ class _LoadingSkeletonState extends State<LoadingSkeleton>
   }
 }
 
-/// A stack of card-shaped placeholders that mirror the list they stand in for.
 class SkeletonList extends StatelessWidget {
   const SkeletonList({this.lines = 5, super.key});
 
@@ -232,11 +215,6 @@ class SkeletonList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // A ListView, not a Column — a placeholder must never hard-overflow the
-    // space it's loading into, whatever squeezes that space (a longer
-    // translated header above it, a short window, a big text-scale setting).
-    // shrinkWrap so it also lays out when a caller places it inside another
-    // scrollable (unbounded height) — it only ever holds a few cards.
     return ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(

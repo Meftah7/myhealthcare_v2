@@ -1,6 +1,3 @@
-/// Notifications entry point for the patient home top bar (redesign v2).
-///
-/// Shows an unread-count dot and opens the Notifications centre.
 library;
 
 import 'package:flutter/material.dart';
@@ -18,12 +15,10 @@ class NotificationsButton extends ConsumerWidget {
     super.key,
   });
 
-  /// Where the button goes — each role has its own notifications route.
   final String route;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Unknown shows no dot (not a "0 new" claim); the centre shows the error.
     final unread = ref.watch(unreadNotificationCountProvider) ?? 0;
     final scheme = Theme.of(context).colorScheme;
     final t = AppLocalizations.of(context)!;
@@ -39,8 +34,6 @@ class NotificationsButton extends ConsumerWidget {
           onPressed: () => context.go(route),
         ),
         if (unread > 0)
-          // Sits on the circle's top-end edge — the button draws a 40dp
-          // circle centred in a 48dp tap target, so the rim is 4dp in.
           Positioned.directional(
             textDirection: Directionality.of(context),
             end: 3,

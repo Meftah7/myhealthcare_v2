@@ -1,6 +1,3 @@
-/// Admin → departments (P5-15). Create / rename / describe / delete clinical
-/// departments. (The per-staff schedule-template editor is tracked separately;
-/// templates are currently provisioned by the seeder.)
 library;
 
 import 'dart:async';
@@ -21,8 +18,6 @@ import '../../../l10n/app_localizations.dart';
 import '../application/admin_providers.dart';
 import 'admin_top_actions.dart';
 
-/// Opens the "new department" dialog — used by the admin dashboard's Quick
-/// actions as well as this screen's FAB.
 Future<void> showNewDepartmentDialog(BuildContext context, WidgetRef ref) =>
     const DepartmentsScreen()._edit(context, ref, null);
 
@@ -33,13 +28,6 @@ class DepartmentsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final departments = ref.watch(departmentsProvider);
-    // Read once here, on this widget's own context — not inside `itemBuilder`
-    // below, whose `context` parameter shadows this one. A `ListView.builder`
-    // doesn't reliably re-invoke `itemBuilder` for already-realized rows
-    // purely because an *inherited* dependency (like `Theme`) changed deeper
-    // in the tree; reading it here makes this widget itself depend on Theme,
-    // so switching light/dark rebuilds the whole list with the right colors
-    // instead of leaving already-drawn rows on the old theme's colors.
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return AppScaffold(

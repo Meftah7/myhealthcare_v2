@@ -1,6 +1,3 @@
-// "My statistics" counts only the signed-in clinician's own work, and old demo
-// bookings get ordinary outcomes instead of all reading as no-shows.
-
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,7 +75,6 @@ void main() {
     );
     final noShows = after.where((a) => a.status == AppointmentStatus.noShow);
     expect(noShows.length, lessThan(after.length ~/ 4));
-    // Marked absent by a person (no automatic audit entry): left as it was.
     final same = after.firstWhere((a) => a.id == kept.id);
     expect(same.status, AppointmentStatus.noShow);
     expect(same.calledInAt, isNull);
@@ -164,7 +160,6 @@ void main() {
     expect(dentist.prescriptions, greaterThan(0));
     expect(dentist.averageWaitMinutes, isNotNull);
 
-    // The demo can still be reset afterwards.
     await seeder.reset();
     await seeder.addDemoActivity();
     expect((await db.select(db.medicationDispenses).get()), isNotEmpty);

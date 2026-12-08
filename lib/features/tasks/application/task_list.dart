@@ -9,8 +9,6 @@ enum TaskTimeGroup { urgent, overdue, today, upcoming, completed }
 TaskTimeGroup taskTimeGroup(StaffTask task, DateTime now) {
   if (!task.isOpen) return TaskTimeGroup.completed;
   if (task.priority == WorkPriority.urgent) return TaskTimeGroup.urgent;
-  // Waiting/blocked work whose review time has passed needs the owner now,
-  // whatever its original deadline.
   final review = task.nextReviewAt;
   if (review != null && review.isBefore(now)) return TaskTimeGroup.overdue;
   final due = task.dueAt;
@@ -32,7 +30,6 @@ List<StaffTask> visibleStaffWork(
 }) {
   final needle = query.trim().toLowerCase();
   final result = tasks.where((t) {
-    // Filtering never broadens the service's ownership or clinical scope.
     if (view != StaffWorkView.team &&
         t.staffId != staffId &&
         t.coverageStaffId != staffId) {
@@ -58,7 +55,6 @@ List<StaffTask> visibleStaffWork(
       now,
     ).index.compareTo(taskTimeGroup(b, now).index);
     if (group != 0) return group;
-    // Waiting/blocked work is ordered by its next review time, soonest first.
     final ra = a.nextReviewAt, rb = b.nextReviewAt;
     if (ra != null && rb != null) return ra.compareTo(rb);
     return compareStaffTasks(a, b, aiWeight: aiWeight);
@@ -66,13 +62,8 @@ List<StaffTask> visibleStaffWork(
   return result;
 }
 
-/// The latest handover offer on a task. An offer never transfers
-/// responsibility by itself: only an acceptance does, and only until the
-/// offer's expiry.
 enum HandoverState { none, pending, accepted, declined, expired }
 
-/// Derives [HandoverState] from task history entries
-/// `(action, afterJson, at)`.
 HandoverState handoverState(
   Iterable<(String, String, DateTime)> history,
   DateTime now,

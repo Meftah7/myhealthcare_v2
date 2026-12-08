@@ -1,6 +1,3 @@
-/// Clinical vocab for the synthetic seeder (P1-19): departments, specialties,
-/// chronic conditions, medications, and lab analytes with real reference
-/// ranges (adult, generic units).
 library;
 
 class DepartmentSeed {
@@ -31,7 +28,6 @@ const departments = [
   ]),
 ];
 
-/// A chronic condition and the analytes / vitals it tends to disturb.
 class ConditionSeed {
   const ConditionSeed(
     this.name, {
@@ -91,7 +87,6 @@ const generalMedications = [
   'Vitamin D 1000IU',
 ];
 
-/// A lab analyte with an adult reference range.
 class AnalyteSeed {
   const AnalyteSeed(
     this.name,
@@ -146,8 +141,6 @@ const facilities = [
   'Ibn Al-Nafees Hospital',
 ];
 
-/// Diagnostic-imaging studies + a plausible normal/near-normal report, used to
-/// seed `RecordType.imaging` records (P10-03).
 const imagingStudies = [
   (
     name: 'Chest X-ray (PA and lateral)',

@@ -1,8 +1,3 @@
-// Performance measurements (P6-08). Not a pass/fail gate beyond loose ceilings —
-// the numbers are written to docs/performance.md for the results chapter.
-//
-// Run: flutter test test/performance/performance_test.dart
-
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -39,7 +34,6 @@ void main() {
     results['Seed database (12 staff, ~60 patients, full history)'] =
         '${seedSw.elapsedMilliseconds} ms';
 
-    // Pick the patient with the most records for a worst-case timeline load.
     final records = RecordRepositoryImpl(db);
     final counts = await db
         .customSelect(
@@ -123,7 +117,6 @@ void main() {
     results['App cold start to first frame (test env)'] =
         '${sw.elapsedMilliseconds} ms';
 
-    // let the splash settle so the DB isn't torn down mid-open
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 80));
     }

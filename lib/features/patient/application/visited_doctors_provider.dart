@@ -1,6 +1,3 @@
-/// "Visited doctors" (P10-04): the patient's care team, derived from their
-/// appointment history — one entry per doctor they have actually seen, with a
-/// visit count, the last visit date and any upcoming appointment.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,7 +30,6 @@ class VisitedDoctor {
   bool get hasUpcoming => nextVisit != null;
 }
 
-/// Only a completed visit establishes that the patient has seen the doctor.
 bool _isVisited(Appointment a) => a.status == AppointmentStatus.completed;
 
 final visitedDoctorsProvider = FutureProvider<List<VisitedDoctor>>((ref) async {

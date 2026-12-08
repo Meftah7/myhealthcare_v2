@@ -1,5 +1,3 @@
-// Verifying a document from a picture of its QR code.
-
 import 'dart:io';
 import 'dart:typed_data';
 

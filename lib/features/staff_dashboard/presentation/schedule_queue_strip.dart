@@ -1,13 +1,3 @@
-/// "Today's queue" on the schedule day view: a tracking list of the patients
-/// still waiting, soonest first. Tapping any chip makes that patient current —
-/// it scrolls and glows their card on the timeline, exactly like "Next" — so
-/// the doctor can move freely in either direction, not just forward. "Next" is
-/// the fast-forward convenience for the common case of working the list in
-/// order. The currently selected patient's summary sits inline under the
-/// strip, always visible while they're selected.
-///
-/// Nothing here navigates away — that is the timeline card's job. There are
-/// no accept / decline actions here either — that is also the card's job.
 library;
 
 import 'package:flutter/material.dart';
@@ -112,8 +102,6 @@ class ScheduleQueueStrip extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: Space.xs),
-          // A Wrap, not a Row: on a narrow phone at large text the action
-          // drops below the status line instead of overflowing.
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -241,9 +229,6 @@ class _QueueChip extends StatelessWidget {
   }
 }
 
-/// The selected queue patient's summary — room, reason, key facts, and a way
-/// into their chart. Sits inline under the strip so it's always visible while
-/// they're selected, rather than a tap-away sheet.
 class _InlineSummary extends ConsumerWidget {
   const _InlineSummary({
     required this.appointment,

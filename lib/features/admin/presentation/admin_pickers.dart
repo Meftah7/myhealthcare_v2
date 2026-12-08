@@ -1,5 +1,3 @@
-/// Searchable pickers for admin forms, so operators choose a named patient
-/// or department instead of typing raw record IDs.
 library;
 
 import 'dart:async';
@@ -12,8 +10,6 @@ import '../../../domain/entities/entities.dart';
 import '../../booking/application/booking_providers.dart';
 import 'admin_workspace_shared.dart' show adminText;
 
-/// Type a name, CPR/ID or phone; pick a patient. [onSelected] receives the
-/// patient id (or `null` when the text no longer matches a selection).
 class PatientPickerField extends ConsumerStatefulWidget {
   const PatientPickerField({
     required this.onSelected,
@@ -81,7 +77,6 @@ class _PatientPickerState extends ConsumerState<PatientPickerField> {
   }
 }
 
-/// A department dropdown by name.
 class DepartmentPickerField extends ConsumerWidget {
   const DepartmentPickerField({
     required this.value,

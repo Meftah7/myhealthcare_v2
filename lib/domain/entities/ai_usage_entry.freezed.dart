@@ -14,10 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AiUsageEntry {
 
- String get id; AiFeature get feature; DateTime get at;/// True when a live model produced the answer; false for the deterministic
-/// offline fallback.
- bool get usedLiveModel; String? get userId;/// A one-line note — the prompt gist or the outcome.
- String? get summary;
+ String get id; AiFeature get feature; DateTime get at; bool get usedLiveModel; String? get userId; String? get summary;
 /// Create a copy of AiUsageEntry
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -220,11 +217,8 @@ class _AiUsageEntry implements AiUsageEntry {
 @override final  String id;
 @override final  AiFeature feature;
 @override final  DateTime at;
-/// True when a live model produced the answer; false for the deterministic
-/// offline fallback.
 @override final  bool usedLiveModel;
 @override final  String? userId;
-/// A one-line note — the prompt gist or the outcome.
 @override final  String? summary;
 
 /// Create a copy of AiUsageEntry

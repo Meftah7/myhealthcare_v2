@@ -48,7 +48,5 @@ Future<Map<int, String>> readScannedPdfPages({
 void cancelScannedPdfOcr(String id) {
   try {
     _cancel(id.toJS);
-  } on Object {
-    // The web build can also run without the optional OCR assets.
-  }
+  } on Object {}
 }

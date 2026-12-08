@@ -16,7 +16,6 @@ typedef ConversationMessage = ({
   bool mine,
 });
 
-/// Shared layout for patient care and staff team conversations.
 class ConversationView extends StatefulWidget {
   const ConversationView({
     required this.title,
@@ -222,8 +221,6 @@ class _Bubble extends StatelessWidget {
     final mine = message.mine;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // Patient threads use the approved filled blue for the patient's own
-    // messages; staff/admin threads keep their palette.
     final patient = theme.extension<PatientPalette>();
     final mineBg = patient?.action ?? scheme.primary;
     final mineFg = patient?.onAction ?? scheme.onPrimary;

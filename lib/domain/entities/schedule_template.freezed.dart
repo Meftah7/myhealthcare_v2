@@ -14,9 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ScheduleTemplate {
 
- String get id; String get staffId;/// 1 = Monday … 7 = Sunday (`DateTime.weekday`).
- int get weekday;/// Minutes from midnight, local clinic time.
- int get startMinutes; int get endMinutes; int get slotMinutes;
+ String get id; String get staffId; int get weekday; int get startMinutes; int get endMinutes; int get slotMinutes;
 /// Create a copy of ScheduleTemplate
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -218,9 +216,7 @@ class _ScheduleTemplate implements ScheduleTemplate {
 
 @override final  String id;
 @override final  String staffId;
-/// 1 = Monday … 7 = Sunday (`DateTime.weekday`).
 @override final  int weekday;
-/// Minutes from midnight, local clinic time.
 @override final  int startMinutes;
 @override final  int endMinutes;
 @override final  int slotMinutes;

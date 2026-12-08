@@ -1,6 +1,3 @@
-// Family Network account linking: request an existing account, the owner
-// must accept before any access, and either side can undo it.
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,7 +33,6 @@ void main() {
       final a = patients[0].id;
       final b = patients[1].id;
 
-      // Can't link to yourself.
       final self = await repo.request(
         ownerPatientId: a,
         viewerPatientId: a,
@@ -52,14 +48,12 @@ void main() {
       expect(requested.isOk, isTrue);
       expect(requested.valueOrNull!.status, FamilyLinkStatus.pending);
 
-      // No access yet — still pending.
       final beforeAccept = await repo.activeLink(
         viewerPatientId: a,
         ownerPatientId: b,
       );
       expect(beforeAccept.valueOrNull, isNull);
 
-      // A second request between the same two accounts is rejected.
       final dup = await repo.request(
         ownerPatientId: b,
         viewerPatientId: a,
@@ -68,7 +62,6 @@ void main() {
       expect(dup.isErr, isTrue);
       expect(dup.failureOrNull!.message, contains('already pending'));
 
-      // Only the owner (b) can accept.
       final wrongAcceptor = await repo.accept(
         linkId: requested.valueOrNull!.id,
         actingPatientId: a,
@@ -109,7 +102,6 @@ void main() {
       final b = patients[1].id;
       final c = patients[2].id;
 
-      // The viewer can cancel their own pending request.
       final r1 = await repo.request(
         ownerPatientId: b,
         viewerPatientId: a,
@@ -121,7 +113,6 @@ void main() {
       );
       expect(cancelled.isOk, isTrue);
 
-      // A stranger can't decline someone else's request.
       final r2 = await repo.request(
         ownerPatientId: b,
         viewerPatientId: a,
@@ -133,7 +124,6 @@ void main() {
       );
       expect(stranger.isErr, isTrue);
 
-      // Accept, then either side can unlink.
       await repo.accept(linkId: r2.valueOrNull!.id, actingPatientId: b);
       final unlinked = await repo.unlink(
         linkId: r2.valueOrNull!.id,
@@ -170,10 +160,6 @@ void main() {
       final manager = patients[0];
       final viewer = patients[1];
 
-      // Two open appointments a few days out, well clear of the 2-hour
-      // cancellation cutoff. Created here rather than taken from the seed:
-      // the seed's "today" is a fixed date, so its upcoming visits run out
-      // as the real clock moves past them.
       final owner = patients[2];
       final staffId = (await db.select(db.appointments).get()).first.staffId;
       final day = DateTime.now().add(const Duration(days: 3));
@@ -219,7 +205,6 @@ void main() {
         actingPatientId: owner.id,
       );
 
-      // View-only: the controller refuses before ever touching the appointment.
       await container
           .read(sessionProvider.notifier)
           .login(email: viewer.email, password: Seeder.demoPassword);
@@ -239,7 +224,6 @@ void main() {
         isNot(AppointmentStatus.cancelled),
       );
 
-      // Manage: the controller allows it.
       await container.read(sessionProvider.notifier).logout();
       await container
           .read(sessionProvider.notifier)
@@ -327,8 +311,6 @@ void main() {
         owner.id,
       )).valueOrNull!.length;
 
-      // View-only: authorization fails before ranking can read the owner's
-      // profile or appointment history.
       await container
           .read(sessionProvider.notifier)
           .login(email: viewer.email, password: Seeder.demoPassword);
@@ -349,13 +331,10 @@ void main() {
         beforeCount,
       );
 
-      // Manage: booking for the owner succeeds and lands under their account.
       await container.read(sessionProvider.notifier).logout();
       await container
           .read(sessionProvider.notifier)
           .login(email: manager.email, password: Seeder.demoPassword);
-      // Drafts never carry across accounts on a shared device, so the manager
-      // starts their own.
       expect(container.read(bookingTargetPatientIdProvider), isNull);
       container.read(bookingDraftProvider.notifier).state = draft;
       container.read(bookingTargetPatientIdProvider.notifier).state = owner.id;

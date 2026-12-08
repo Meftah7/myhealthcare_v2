@@ -1,14 +1,3 @@
-/// UI preferences (P8-07, redesign v2, Phase 6), grouped by where they are
-/// kept: "On this device" (theme, text size, language, motion, contrast —
-/// shared by anyone using this browser) and "For your account" (alert
-/// channels — per signed-in person on this device). Each group has its own
-/// reset, and a setting that fails to save says so. Clinic-wide settings
-/// (hours, AI) are administrator pages, not here.
-///
-/// A self-contained block for the profile screens — reads and writes
-/// [themeModeProvider] / [textScaleProvider] / [localeProvider] /
-/// [notificationPrefsProvider], which drive `MaterialApp` in `app.dart` and the
-/// reminder delivery preferences.
 library;
 
 import 'dart:async';
@@ -25,9 +14,6 @@ import '../../../core/presentation/readable_label.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../services/notifications/device_notifier.dart';
 
-/// Translated label for a [TextScaleLevel] — a device-local UI preference,
-/// not a domain enum, so its label lives here rather than in
-/// `enum_labels.dart` (mirrors `_statusLabel` in `admin_status_menu.dart`).
 String _textScaleLabel(BuildContext context, TextScaleLevel level) {
   final t = AppLocalizations.of(context)!;
   return switch (level) {
@@ -39,9 +25,6 @@ String _textScaleLabel(BuildContext context, TextScaleLevel level) {
   };
 }
 
-/// One togglable block inside [PreferencesSection]. Lets a caller — the
-/// compact Profile page vs. the full Preferences page — show only the blocks
-/// it needs from the one implementation, instead of two copies drifting apart.
 enum PrefsBlock { theme, textSize, language, notifications, accessibility }
 
 class PreferencesSection extends ConsumerWidget {
@@ -57,13 +40,8 @@ class PreferencesSection extends ConsumerWidget {
     super.key,
   });
 
-  /// Drops the "Preferences" [SectionHeader] — for a caller (a profile hub,
-  /// or a dedicated Preferences page with its own AppBar title) that already
-  /// has a heading above these cards.
   final bool showHeader;
 
-  /// Which blocks to render, in their fixed order (theme, text size,
-  /// language, notifications). Defaults to all four.
   final Set<PrefsBlock> blocks;
 
   @override
@@ -78,8 +56,6 @@ class PreferencesSection extends ConsumerWidget {
     final soundsOn = ref.watch(soundsEnabledProvider);
     final motionPref = ref.watch(motionPreferenceProvider);
     final highContrast = ref.watch(highContrastProvider);
-    // A preference that failed to save has already been rolled back to its
-    // previous value; say so rather than let the control silently snap back.
     ref.listen(settingsSaveFailureProvider, (_, _) {
       ScaffoldMessenger.of(
         context,
@@ -189,9 +165,6 @@ class PreferencesSection extends ConsumerWidget {
           icon: Icons.notifications_outlined,
           label: t.notificationChannelsLabel,
         ),
-        // SMS and email have no delivery provider in this prototype: shown
-        // (so the choice is visible) but off and disabled, never pretending
-        // to send.
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(t.smsLabel),
@@ -314,9 +287,6 @@ class PreferencesSection extends ConsumerWidget {
       PrefsBlock.notifications: notificationsBlock,
       PrefsBlock.accessibility: accessibilityBlock,
     };
-    // Grouped by where each setting lives (Phase 6), so nobody expects a
-    // device choice to follow their account, or one person's alert choices
-    // to change another's.
     const deviceBlocks = [
       PrefsBlock.theme,
       PrefsBlock.textSize,
@@ -391,9 +361,6 @@ class _BlockLabel extends StatelessWidget {
   }
 }
 
-/// A capital "A" at a fixed point size that ignores the app text-scale setting,
-/// so the slider's end markers stay put while the sample text between them
-/// changes.
 class _FixedA extends StatelessWidget {
   const _FixedA(this.size);
 
@@ -415,8 +382,6 @@ class _FixedA extends StatelessWidget {
   }
 }
 
-/// What the browser will actually do with alerts, with a way to ask when it
-/// hasn't been asked yet. The in-app inbox is the fallback in every case.
 class _AlertPermissionStatus extends ConsumerStatefulWidget {
   const _AlertPermissionStatus();
 

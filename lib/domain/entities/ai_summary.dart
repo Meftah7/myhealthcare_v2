@@ -1,7 +1,3 @@
-/// Cached AI health summary and its parts (P1-10).
-///
-/// This is the *persisted* record (metadata + cached output). P3-01 defines the
-/// live AI *response* models; [KeyEvent] / [Trend] / [RedFlag] are shared.
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -25,7 +21,7 @@ abstract class KeyEvent with _$KeyEvent {
 abstract class Trend with _$Trend {
   const factory Trend({
     required String metric,
-    required String direction, // 'up' | 'down' | 'stable'
+    required String direction,
     required String summary,
   }) = _Trend;
 }

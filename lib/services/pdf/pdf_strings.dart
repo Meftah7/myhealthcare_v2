@@ -1,10 +1,3 @@
-/// The fixed wording of exported documents, in English and Arabic (Phase 5).
-///
-/// PDFs are built outside the widget tree, so they cannot use
-/// `AppLocalizations`; this is the document's own small string table. Names,
-/// clinical free text and identifiers are printed as recorded — never
-/// machine-translated. Arabic wording needs review by a fluent speaker before
-/// any release (Phase 7).
 library;
 
 class PdfStrings {
@@ -19,7 +12,6 @@ class PdfStrings {
 
   String _t(String en, String ar) => isArabic ? ar : en;
 
-  // --- chrome ---------------------------------------------------------------
   String get clinicTagline =>
       _t('Integrated clinic & patient portal', 'عيادة متكاملة وبوابة للمرضى');
   String get disclaimer => _t(
@@ -29,11 +21,8 @@ class PdfStrings {
         'المباشرة.',
   );
 
-  /// Printed only while the app runs on seeded demo data.
   String get demoNote => _t('Synthetic demonstration data.', 'بيانات تجريبية.');
 
-  /// Demo placeholder — replace with the clinic's real details before
-  /// release.
   String get clinicContact => _t(
     'Manama, Kingdom of Bahrain  ·  +973 1700 0000  ·  care@myhealth.demo',
     'المنامة، مملكة البحرين  ·  0000 1700 973+  ·  care@myhealth.demo',
@@ -48,7 +37,6 @@ class PdfStrings {
   String generated(String when) => _t('Generated $when', 'أُنشئت في $when');
   String page(int n, int of) => _t('Page $n of $of', 'صفحة $n من $of');
 
-  // --- provenance block -----------------------------------------------------
   String get provenanceHeading => _t('About this document', 'عن هذه الوثيقة');
   String get issuedBy => _t('Issued by', 'صادرة عن');
   String get source => _t('Source', 'المصدر');
@@ -79,14 +67,12 @@ class PdfStrings {
     'تمت المراجعة — لم تُعتمد في السجل السريري',
   );
 
-  // --- report titles ----------------------------------------------------------
   String get vitalsTitle => _t('Vital signs report', 'تقرير العلامات الحيوية');
   String get certificateTitle => _t('Medical certificate', 'شهادة طبية');
   String get referralTitle => _t('Referral letter', 'خطاب إحالة');
   String get radiologyTitle => _t('Radiology report', 'تقرير الأشعة');
   String get recordTitle => _t('Health record', 'سجل صحي');
 
-  // --- sections & labels ------------------------------------------------------
   String get summary => _t('Summary', 'الملخص');
   String get summaryNote => _t(
     'A text summary of each measurement over the period, for readers who '
@@ -182,7 +168,6 @@ class PdfStrings {
       : const ['Analyte', 'Value', 'Reference', 'Flag'];
   String get noRange => _t('No range', 'بلا نطاق');
 
-  // --- patient-facing interpretation (Phase 2) ------------------------------
   String age(int years) => _t('Age $years', 'العمر $years');
   String get conditions => _t('CONDITIONS', 'الحالات المزمنة');
   String get medications => _t('CURRENT MEDICATIONS', 'الأدوية الحالية');
@@ -234,7 +219,6 @@ class PdfStrings {
     'لا يوجد موعد قادم. احجز موعدًا من التطبيق إذا طلب طبيبك المراجعة.',
   );
 
-  // --- visit summary --------------------------------------------------------
   String get visitTitle => _t('Visit summary', 'ملخص الزيارة');
   String get visit => _t('Visit', 'الزيارة');
   String get department => _t('Department', 'القسم');
@@ -246,7 +230,6 @@ class PdfStrings {
   String get nothingRecorded =>
       _t('Nothing was recorded for this visit.', 'لم يُسجل شيء لهذه الزيارة.');
 
-  // --- referral urgency & verification --------------------------------------
   String get urgency => _t('Urgency', 'درجة الاستعجال');
   String get urgencyRoutine => _t('Routine', 'روتيني');
   String get urgencyUrgent =>

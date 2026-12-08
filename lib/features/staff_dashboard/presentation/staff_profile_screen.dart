@@ -1,7 +1,3 @@
-/// Staff Settings (the fifth tab) — the patient Profile / settings screen's
-/// rows and spacing: who is signed in (name, role, department), a Preferences
-/// row first (opening the shared preference controls on their own page),
-/// account pages, and sign out.
 library;
 
 import 'dart:async';

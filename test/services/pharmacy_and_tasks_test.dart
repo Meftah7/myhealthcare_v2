@@ -1,5 +1,3 @@
-// Pharmacist dispensing (separate from prescribing, never twice) and the
-// first-class task next-review time.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
 import 'package:myhealthcare/core/failures.dart';
@@ -60,7 +58,7 @@ void main() {
         expect(untracked.failureOrNull, isA<ValidationFailure>());
         expect(await db.select(db.medicationDispenses).get(), isEmpty);
         expect((await repo.record(input('a'))).isOk, isTrue);
-        expect((await repo.record(input('a'))).isOk, isTrue); // retry
+        expect((await repo.record(input('a'))).isOk, isTrue);
         expect(
           (await repo.record(input('b'))).failureOrNull,
           isA<ConflictFailure>(),
@@ -68,7 +66,6 @@ void main() {
         final rows = await db.select(db.medicationDispenses).get();
         expect(rows, hasLength(1));
         expect(rows.single.pharmacistId, 'staff_pharmacy');
-        // The order itself is untouched.
         final med = await (db.select(
           db.medications,
         )..where((m) => m.id.equals(order.medicationId))).getSingle();
@@ -121,7 +118,7 @@ void main() {
         idempotencyKey: 'rx-1',
       );
       expect((await repo.receive(input)).isOk, isTrue);
-      expect((await repo.receive(input)).isOk, isTrue); // retry
+      expect((await repo.receive(input)).isOk, isTrue);
       expect(
         await (db.select(
           db.pharmacyStockBatches,
@@ -165,12 +162,11 @@ void main() {
         idempotencyKey: key,
       );
       expect((await repo.record(take(4, 'd1'))).isOk, isTrue);
-      expect((await repo.record(take(4, 'd1'))).isOk, isTrue); // retry
+      expect((await repo.record(take(4, 'd1'))).isOk, isTrue);
       var left = (await repo.stock()).valueOrNull!
           .firstWhere((b) => b.id == batch.id)
           .quantity;
       expect(left, 6);
-      // More than is left is refused and changes nothing.
       expect(
         (await repo.record(take(7, 'd2'))).failureOrNull,
         isA<ConflictFailure>(),
@@ -221,7 +217,6 @@ void main() {
       waiting.nextReviewAt!.difference(review).inSeconds.abs(),
       lessThan(2),
     );
-    // The original due date is unchanged and distinct.
     expect(waiting.dueAt!.difference(task.dueAt!).inSeconds.abs(), lessThan(2));
 
     await repo.setStatus(

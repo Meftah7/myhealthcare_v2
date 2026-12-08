@@ -1,8 +1,3 @@
-/// The top-up sheet for adding credit to the patient's wallet balance.
-///
-/// Same demo payment path as [showPayInvoiceSheet]: card details are
-/// validated locally, turned into a masked descriptor, and never stored or
-/// transmitted.
 library;
 
 import 'package:flutter/material.dart';
@@ -53,8 +48,6 @@ class _WalletTopUpSheetState extends ConsumerState<_WalletTopUpSheet> {
 
   bool _submitting = false;
 
-  /// One key per top-up attempt, kept across a retry after an unknown
-  /// outcome so a retry can never credit — or charge — twice.
   IdempotencyKey _key = IdempotencyKey.generate();
   String? _error;
 
@@ -390,8 +383,6 @@ class _WalletTopUpSheetState extends ConsumerState<_WalletTopUpSheet> {
           context,
         ).showSnackBar(SnackBar(content: Text(t.walletToppedUpMessage)));
       case Err(failure: PaymentPendingFailure()):
-        // Unknown outcome: the balance is not credited until the provider
-        // confirms; the same key makes a retry safe.
         setState(() {
           _submitting = false;
           _error = t.topUpPendingMessage;

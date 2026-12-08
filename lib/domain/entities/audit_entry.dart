@@ -1,4 +1,3 @@
-/// One row of the audit trail (P1-10/P1-11).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';

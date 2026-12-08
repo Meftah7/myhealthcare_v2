@@ -31,8 +31,6 @@ class AdminDashboardScreen extends ConsumerWidget {
     final overview = ref.watch(workspaceOverviewProvider);
     final userName =
         ref.watch(currentUserProvider)?.fullName ?? strings.roleAdmin;
-    // Shared server: the counts come from the same server queues the
-    // Requests and Payments lists show.
     final shared = ref.watch(sharedModeProvider);
     final sickLeaveCount = shared
         ? ref
@@ -50,8 +48,6 @@ class AdminDashboardScreen extends ConsumerWidget {
               .whenData(
                 (items) => items.where((item) => item.isInFlight).length,
               );
-    // The work queue and the reports read the device database, so the shared
-    // server does not offer them.
     final overdueWork = shared
         ? null
         : ref
@@ -83,7 +79,6 @@ class AdminDashboardScreen extends ConsumerWidget {
       message: t('Count unavailable', 'العدد غير متاح'),
       child: const Icon(Icons.info_outline),
     );
-    // Colour says whether something waits; the number says how much.
     PatientAccent waiting(AsyncValue<int>? count, PatientAccent busy) =>
         (count?.valueOrNull ?? 0) > 0 ? busy : PatientAccent.neutral;
 
@@ -100,7 +95,6 @@ class AdminDashboardScreen extends ConsumerWidget {
                   icon: Icons.work_outline,
                   label: t('Work', 'العمل'),
                   accent: waiting(overdueWork, PatientAccent.red),
-                  // Under the title, so it keeps its width on a small phone.
                   subtitle: overdueWork.when(
                     data: (value) => Align(
                       alignment: AlignmentDirectional.centerStart,
@@ -113,7 +107,6 @@ class AdminDashboardScreen extends ConsumerWidget {
                     error: (_, _) =>
                         Text(t('Count unavailable', 'العدد غير متاح')),
                   ),
-                  // Pushed, so the work page has a back button to Home.
                   onTap: () => unawaited(context.push('/admin/work')),
                 ),
               for (final (label, icon, count, route) in [
@@ -271,7 +264,6 @@ class AdminDashboardScreen extends ConsumerWidget {
     void open(String route) => unawaited(context.push(route));
 
     return StaffHomeScaffold(
-      // Room for the two lists side by side on a wide window.
       maxWidth: 1080,
       header: GreetingHeader(
         name: userName,

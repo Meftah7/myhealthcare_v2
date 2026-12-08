@@ -1,6 +1,3 @@
-// Receptionist (front desk) scope: books and checks in on a patient's
-// behalf, confirms issued copies administratively, and never signs,
-// issues or reads the clinical chart.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:myhealthcare/core/data/contracts.dart';
@@ -81,7 +78,6 @@ void main() {
     )..where((a) => a.id.equals(booked.id))).getSingle();
     expect(after.checkedInAt, isNotNull);
     expect(after.status, AppointmentStatus.confirmed);
-    // A repeated tap changes nothing.
     expect(
       (await repo.deskCheckIn(booked.id, at: DateTime.now())).isOk,
       isTrue,
@@ -146,7 +142,6 @@ void main() {
       final rows = await db.select(db.documentCopyConfirmations).get();
       expect(rows, hasLength(1));
       expect(rows.single.confirmedBy, 'staff_reception');
-      // Confirmation never creates another issued version.
       expect(await db.select(db.issuedDocumentVersions).get(), hasLength(1));
     });
 

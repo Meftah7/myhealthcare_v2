@@ -5,8 +5,6 @@ import '../../../services/documents/document_text.dart';
 
 Future<({String name, int? size, Future<Uint8List> Function() readBytes})?>
 pickAssistantDocument() async {
-  // Mobile document providers sometimes label supported files as generic data.
-  // Validate the selected document in the app instead of relying on that label.
   final mobile =
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;

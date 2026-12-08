@@ -3,9 +3,6 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
-/// Fetches `demo_seed.sqlite` next to the app (under the page's base href).
-/// Any failure — missing file, offline, not a SQLite file — returns null so
-/// the app falls back to seeding in the browser.
 Future<Uint8List?> loadDemoSnapshot() async {
   try {
     final response = await web.window.fetch('demo_seed.sqlite'.toJS).toDart;

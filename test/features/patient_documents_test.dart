@@ -1,6 +1,3 @@
-// Radiology results + visited doctors are derived from seeded data and the
-// document builders wire to live patient data (P10-03, P10-04).
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';

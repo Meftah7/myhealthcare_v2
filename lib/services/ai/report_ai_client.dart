@@ -1,51 +1,25 @@
-/// Client for the MyHealth report AI gateway (services/report_ai): readiness,
-/// ordinary conversation, document summaries and factual document lookup.
-///
-/// The provider key never lives on the device: the app talks to the gateway,
-/// configured at build time with
-///   --dart-define=REPORT_AI_ORIGIN=https://…   (gateway origin)
-///   --dart-define=REPORT_AI_CLIENT_TOKEN=…     (client installation token —
-///                                               not a provider credential,
-///                                               not secret in a web build)
-/// Without both, [UnconfiguredReportAiClient] reports the capability as
-/// unconfigured and the app labels its on-device guide and summaries.
-/// Being configured is not being connected: [ReportAiClient.checkReadiness]
-/// asks the gateway (authenticated, with a time limit).
-///
-/// Care Navigator uses [CareGuideClient] to send only an approved topic and
-/// language. The application provider disables the legacy free-text methods.
 library;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Why a live request did not produce an answer.
 enum ReportAiFailureKind {
-  /// This build has no gateway configured.
   unavailable,
 
-  /// The gateway is up but has no provider configured, or the provider
-  /// account cannot be used (key / balance) — not the patient's doing.
   providerUnavailable,
 
-  /// The gateway does not recognise this app (client token).
   unauthorized,
   timeout,
 
-  /// The AI provider failed or returned an unusable answer.
   provider,
 
-  /// The gateway answered something this app cannot read.
   invalidResponse,
   rateLimited,
 
-  /// The request was rejected (too large, invalid).
   rejected,
 
-  /// The gateway could not be reached (offline, DNS, blocked by CORS).
   network,
 
-  /// The request was cancelled by the app.
   cancelled,
 }
 
@@ -57,23 +31,17 @@ class ReportAiException implements Exception {
   String toString() => 'ReportAiException($kind)';
 }
 
-/// What the readiness check found.
 enum GatewayReadiness {
-  /// No gateway in this build.
   unconfigured,
   checking,
 
-  /// The gateway answered and has a provider configured. (Not proof that a
-  /// provider call will succeed.)
   available,
   unreachable,
   unauthorized,
 
-  /// The gateway answered but cannot reach a provider.
   providerUnavailable,
 }
 
-/// How much of a report the model was given.
 class ReportCoverage {
   const ReportCoverage({
     required this.explainedChars,
@@ -106,7 +74,6 @@ class ReportExplanation {
   final bool readable;
 }
 
-/// A factual answer from the attached document.
 class ReportAnswer {
   const ReportAnswer({
     required this.answer,
@@ -124,17 +91,13 @@ class ReportAnswer {
   final List<String> quotes;
   final ReportCoverage coverage;
 
-  /// A navigation action id (or null). Only an id — the app maps it to a
-  /// screen and checks access.
   final String? action;
   final List<String> actions;
 
-  /// The question was a medical one and [answer] is the fixed refusal.
   final bool refusal;
   final String? note;
 }
 
-/// One reply in ordinary conversation.
 class ChatReply {
   const ChatReply({
     required this.reply,
@@ -145,15 +108,12 @@ class ChatReply {
 
   final String reply;
 
-  /// Navigation action ids for buttons under the reply.
   final List<String> actions;
 
-  /// The message was a medical question; [reply] is the fixed refusal.
   final bool medical;
   final bool emergency;
 }
 
-/// How much of a document the summary covers, as the gateway processed it.
 class SummaryCoverage {
   const SummaryCoverage({
     required this.sourceChars,
@@ -173,7 +133,6 @@ class SummaryCoverage {
   final bool complete;
 }
 
-/// A short overview and the main points of one document.
 class DocumentSummary {
   const DocumentSummary({
     required this.overview,
@@ -190,7 +149,6 @@ class DocumentSummary {
   final SummaryCoverage coverage;
 }
 
-/// One earlier turn of a conversation.
 class ReportTurn {
   const ReportTurn({required this.fromPatient, required this.text});
   final bool fromPatient;
@@ -202,38 +160,28 @@ class ReportTurn {
   };
 }
 
-/// Request bounds mirrored from the gateway.
 abstract final class ReportAiLimits {
   static const maxTextChars = 50000;
   static const maxQuestionChars = 1000;
   static const maxHistoryTurns = 12;
   static const maxHistoryChars = 2000;
 
-  /// The most document text one summary request carries (the gateway
-  /// processes it in chunks).
   static const maxSummaryChars = 120000;
 }
 
-/// Byte progress of an upload: [sent] of [total] bytes.
 typedef UploadProgress = void Function(int sent, int total);
 
 abstract interface class ReportAiClient {
   bool get isConfigured;
 
-  /// Asks the gateway whether it is reachable, recognises this app and has
-  /// a provider configured.
   Future<GatewayReadiness> checkReadiness();
 
-  /// One turn of ordinary conversation (no document).
   Future<ChatReply> chat({
     required String message,
     required List<ReportTurn> history,
     CancelToken? cancelToken,
   });
 
-  /// Uploads a document's extracted text and returns its summary.
-  /// [onSendProgress] reports the real bytes sent; [idempotencyKey] makes a
-  /// retry of the same summary return the first result.
   Future<DocumentSummary> summarizeDocument({
     required String text,
     required String fileName,
@@ -245,10 +193,8 @@ abstract interface class ReportAiClient {
     CancelToken? cancelToken,
   });
 
-  /// The earlier explain contract (a summary as one text).
   Future<ReportExplanation> explain(String reportText, {bool arabic = false});
 
-  /// A factual question about the attached document.
   Future<ReportAnswer> ask({
     required String reportText,
     required String question,
@@ -325,7 +271,6 @@ abstract interface class CareGuideClient {
   });
 }
 
-/// How MyHealth AI classified its reply (`status` in the gateway contract).
 enum AssistantStatus {
   success('success'),
   clarificationRequired('clarification_required'),
@@ -346,11 +291,8 @@ enum AssistantStatus {
   }
 }
 
-/// Where a MyHealth AI reply came from.
 enum AssistantSource { deepseek, cache, local }
 
-/// One MyHealth AI reply. [targets] are navigation target ids only — the
-/// app resolves each against its own registry and checks access.
 class AssistantReply {
   const AssistantReply({
     required this.message,
@@ -371,16 +313,11 @@ class AssistantReply {
   final bool medical;
   final String? note;
 
-  /// A pre-written reply (out of scope, security, medical, greeting…): the
-  /// same text whichever path produced it.
   final bool fixed;
 }
 
-/// One earlier turn sent for context: already free of identifiers and of
-/// anything taken from a document.
 typedef AssistantTurn = ({bool fromUser, String text, List<String> targets});
 
-/// MyHealth AI's open conversation about the app (`POST /v1/assistant`).
 abstract interface class InAppAssistantClient {
   Future<AssistantReply> converse({
     required String message,
@@ -393,9 +330,6 @@ abstract interface class InAppAssistantClient {
   });
 }
 
-/// MyHealth AI on an attached document, from text with identifiers removed
-/// (`/v1/assistant/document/*`). The caller redacts before calling; the
-/// gateway redacts again.
 abstract interface class DocumentAssistantClient {
   Future<DocumentSummary> summarizeRedacted({
     required String text,
@@ -414,9 +348,6 @@ abstract interface class DocumentAssistantClient {
   });
 }
 
-/// A document the app verified against its own database: its type, its
-/// language and the facts of the record — never a name, ID, verification code
-/// or clinician (document_verifier.dart).
 class RecordFacts {
   const RecordFacts({
     required this.type,
@@ -426,12 +357,10 @@ class RecordFacts {
     this.relationship,
   });
 
-  /// The issued-document type (`sickLeaveCertificate`, `releasedLabReport`…).
   final String type;
   final String language;
   final Map<String, Object?> content;
 
-  /// A family member's document, opened through a family grant.
   final bool family;
   final String? relationship;
 
@@ -446,15 +375,12 @@ class RecordFacts {
   };
 }
 
-/// One part of MyHealth AI's explanation ("What does your document say?"…).
 class ExplanationSection {
   const ExplanationSection({required this.title, required this.lines});
   final String title;
   final List<String> lines;
 }
 
-/// MyHealth AI's explanation of a verified document, or its answer to a
-/// follow-up question about it.
 class DocumentExplanation {
   const DocumentExplanation({
     required this.status,
@@ -474,14 +400,11 @@ class DocumentExplanation {
   final List<ExplanationSection> sections;
   final List<String> quotes;
 
-  /// Navigation target ids (checked against the app's registry before showing).
   final List<String> targets;
   final bool arabic;
 
-  /// DeepSeek worded it (otherwise MyHealth's fixed wording).
   final bool live;
 
-  /// The health status the gateway read from the document's recorded flags.
   final String? level;
   final String? disclaimer;
   final bool emergency;
@@ -489,7 +412,6 @@ class DocumentExplanation {
   bool get urgent => level == 'documented_urgent';
   bool get refusal => status == 'medical_refusal';
 
-  /// A text version for conversation history.
   String get text => [
     message,
     for (final s in sections)
@@ -497,8 +419,6 @@ class DocumentExplanation {
   ].where((p) => p.trim().isNotEmpty).join('\n\n');
 }
 
-/// MyHealth AI on a document the app verified (`/v1/assistant/document/
-/// explain-record` and `followup-record`).
 abstract interface class RecordDocumentClient {
   Future<DocumentExplanation> explainRecord(
     RecordFacts facts, {
@@ -516,7 +436,6 @@ abstract interface class RecordDocumentClient {
   });
 }
 
-/// Bounds the app applies before sending (the gateway enforces them too).
 abstract final class AssistantLimits {
   static const maxHistoryTurns = 20;
   static const maxTurnChars = 2000;
@@ -542,10 +461,8 @@ class GatewayReportAiClient
              BaseOptions(
                baseUrl: origin,
                connectTimeout: const Duration(seconds: 10),
-               // Long documents are summarized in several provider calls.
                receiveTimeout: const Duration(seconds: 150),
                headers: {'Authorization': 'Bearer $token'},
-               // Status codes are mapped below, never thrown as text.
                validateStatus: (_) => true,
              ),
            );
@@ -642,7 +559,6 @@ class GatewayReportAiClient
       message: text.trim(),
       status: status,
       source: source,
-      // Only navigation exists; anything else is ignored.
       targets: [
         for (final a in (actions as List? ?? const []))
           if (a is Map && a['type'] == 'navigate' && a['target_id'] is String)
@@ -736,13 +652,9 @@ class GatewayReportAiClient
     DioExceptionType.connectionTimeout ||
     DioExceptionType.receiveTimeout ||
     DioExceptionType.sendTimeout => ReportAiFailureKind.timeout,
-    // Offline, DNS, refused, TLS, or a browser CORS block (which the web
-    // reports as a connection error).
     _ => ReportAiFailureKind.network,
   };
 
-  /// The failure for a non-200 reply: the gateway's `code` when present,
-  /// else the status.
   static ReportAiFailureKind _forStatus(int status, Object? body) {
     final code = body is Map ? body['code'] : null;
     switch (code) {
@@ -1067,8 +979,6 @@ class GatewayReportAiClient
 const _origin = String.fromEnvironment('REPORT_AI_ORIGIN');
 const _token = String.fromEnvironment('REPORT_AI_CLIENT_TOKEN');
 
-/// The configured client, or [UnconfiguredReportAiClient]. Overridable in
-/// tests.
 final reportAiClientProvider = Provider<ReportAiClient>((ref) {
   final origin = Uri.tryParse(_origin);
   final valid =

@@ -14,19 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Appointment {
 
- String get id; String get patientId; String get staffId; DateTime get slotStart; DateTime get slotEnd; VisitType get visitType; AppointmentStatus get status; DateTime get bookedAt; int get remindersSent; String? get departmentId; String? get reasonText; double? get noShowRisk; RiskBand? get riskBand;/// When the doctor pressed "Call patient" on the schedule ticket.
- DateTime? get calledInAt;/// When the doctor pressed "Patient arrived" — the visit is `inProgress`.
- DateTime? get checkedInAt;/// The doctor's closing summary, written at "Complete consultation".
- String? get outcomeNote;/// `[Hour letter A-X]-[facility-wide ticket number for that hour today]`,
-/// assigned once at booking time from [slotStart] (redesign v2 patient
-/// dashboard spec).
- String? get ticketTag;/// `[Department letter]-[doctor's sequence within that department]`,
-/// assigned once at booking time (redesign v2 patient dashboard spec).
- String? get roomNumber;/// The linked family member this visit was booked for, or null for the
-/// account holder's own visit.
- String? get bookedForName;/// Optimistic-concurrency version; pass it back as `expectedVersion`
-/// when changing this appointment.
- int get version;
+ String get id; String get patientId; String get staffId; DateTime get slotStart; DateTime get slotEnd; VisitType get visitType; AppointmentStatus get status; DateTime get bookedAt; int get remindersSent; String? get departmentId; String? get reasonText; double? get noShowRisk; RiskBand? get riskBand; DateTime? get calledInAt; DateTime? get checkedInAt; String? get outcomeNote; String? get ticketTag; String? get roomNumber; String? get bookedForName; int get version;
 /// Create a copy of Appointment
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -253,24 +241,12 @@ class _Appointment extends Appointment {
 @override final  String? reasonText;
 @override final  double? noShowRisk;
 @override final  RiskBand? riskBand;
-/// When the doctor pressed "Call patient" on the schedule ticket.
 @override final  DateTime? calledInAt;
-/// When the doctor pressed "Patient arrived" — the visit is `inProgress`.
 @override final  DateTime? checkedInAt;
-/// The doctor's closing summary, written at "Complete consultation".
 @override final  String? outcomeNote;
-/// `[Hour letter A-X]-[facility-wide ticket number for that hour today]`,
-/// assigned once at booking time from [slotStart] (redesign v2 patient
-/// dashboard spec).
 @override final  String? ticketTag;
-/// `[Department letter]-[doctor's sequence within that department]`,
-/// assigned once at booking time (redesign v2 patient dashboard spec).
 @override final  String? roomNumber;
-/// The linked family member this visit was booked for, or null for the
-/// account holder's own visit.
 @override final  String? bookedForName;
-/// Optimistic-concurrency version; pass it back as `expectedVersion`
-/// when changing this appointment.
 @override@JsonKey() final  int version;
 
 /// Create a copy of Appointment

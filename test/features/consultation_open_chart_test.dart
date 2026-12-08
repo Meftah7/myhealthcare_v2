@@ -1,6 +1,3 @@
-// "Open chart" on an in-progress consultation shows the patient's chart —
-// name, details and the chart sections — not an empty page.
-
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
@@ -76,7 +73,6 @@ void main() {
       UncontrolledProviderScope(container: c, child: const MyHealthCareApp()),
     );
     await _settle(tester);
-    // As a doctor does it: from the dashboard, into the consultation.
     final router = c.read(routerProvider);
     router.go(AppRoutes.staffDashboard);
     await _settle(tester);
@@ -87,17 +83,14 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
 
-    // The chart: the patient's header card and the chart's sections.
     expect(find.text('Aisha Smith'), findsWidgets);
     expect(find.text('Recent vitals'), findsOneWidget);
     expect(find.byKey(const ValueKey('consultation-open-chart')), findsNothing);
-    // The chart sits on the visit — the visit isn't opened a second time.
     expect(
       find.byType(ConsultationScreen, skipOffstage: false),
       findsOneWidget,
     );
 
-    // The chart's own pages open from here too.
     await tester.tap(find.widgetWithText(ChoiceChip, 'Documents'));
     await _settle(tester);
     await tester.tap(find.text('Open document workspace'));
@@ -110,7 +103,6 @@ void main() {
     await _settle(tester);
     expect(find.text('Recent vitals'), findsOneWidget);
 
-    // Back returns to the consultation, notes and all.
     await tester.pageBack();
     await _settle(tester);
     expect(

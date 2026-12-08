@@ -1,5 +1,3 @@
-// End-to-end auth flow: seeded DB → login → role-gated redirect (P2-02..P2-05).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,12 +61,9 @@ void main() {
     await _pump(tester);
     await _pump(tester);
 
-    // Patient shell: Home with Services and Quick Access; Records and
-    // Messages are tabs, account settings live in the drawer.
     expect(find.text('Services'), findsWidgets);
     expect(find.textContaining('Good '), findsOneWidget);
 
-    // The default tablet viewport exposes accounts through the rail.
     expect(find.byKey(const ValueKey('patient-rail-account')), findsOneWidget);
     expect(find.byTooltip('Open navigation menu'), findsNothing);
     expect(
@@ -78,12 +73,8 @@ void main() {
     );
     await tester.tap(find.text('Appointment').first.hitTestable());
     await _pump(tester);
-    // Root tab pages keep drawer access too.
     expect(find.byKey(const ValueKey('patient-rail-account')), findsOneWidget);
 
-    // Tear the tree down inside the test so the drift stream behind the
-    // notifications badge is cancelled (and its cleanup timer flushed) before
-    // the framework's end-of-test timer check.
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
@@ -109,7 +100,6 @@ void main() {
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Patients'), findsWidgets);
 
-    // Let the notification query stream close before teardown.
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });

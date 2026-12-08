@@ -1,7 +1,3 @@
-// Patient-facing interpretation in exported documents (Phase 2): flags in
-// the document's language, out-of-range explanations, previous values,
-// patient context, licence numbers and the visit summary.
-
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';

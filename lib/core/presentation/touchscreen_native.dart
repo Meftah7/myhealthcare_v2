@@ -16,7 +16,7 @@ final _getSystemMetrics = DynamicLibrary.open(
 ).lookupFunction<Int32 Function(Int32), int Function(int)>('GetSystemMetrics');
 
 bool _windowsHasTouchscreen() {
-  const digitizer = 94; // SM_DIGITIZER
-  const touch = 0x01 | 0x02; // NID_INTEGRATED_TOUCH | NID_EXTERNAL_TOUCH
+  const digitizer = 94;
+  const touch = 0x01 | 0x02;
   return (_getSystemMetrics(digitizer) & touch) != 0;
 }

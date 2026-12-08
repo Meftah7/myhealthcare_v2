@@ -1,5 +1,3 @@
-/// Home/Services building blocks driven by [PatientCatalog]: the paged quick
-/// tools, the service-promotion carousel and the Quick Access grid.
 library;
 
 import 'dart:async';
@@ -17,7 +15,6 @@ import '../application/catalog_dispatcher.dart';
 import '../application/home_shortcuts.dart';
 import '../domain/patient_catalog.dart';
 
-/// A rounded icon tile with a short label under it.
 class QuickAccessTile extends ConsumerWidget {
   const QuickAccessTile({required this.item, super.key});
 
@@ -29,9 +26,6 @@ class QuickAccessTile extends ConsumerWidget {
     final theme = Theme.of(context);
     final palette = PatientPalette.of(context);
     final title = item.title(t);
-    // Scope first: anything outside the proposal reads "Future work" (a
-    // working supplementary feature or a planned one); a missing core
-    // destination reads "Not available".
     final hint = item.isFutureWork
         ? t.paFutureWork
         : !item.isAvailable
@@ -104,8 +98,6 @@ class QuickAccessTile extends ConsumerWidget {
   }
 }
 
-/// A responsive grid of [QuickAccessTile]s: 2 columns on narrow phones or
-/// large text, 3 on phones, 4 where there is room.
 class CatalogGrid extends StatelessWidget {
   const CatalogGrid({required this.items, super.key});
 
@@ -120,8 +112,6 @@ class CatalogGrid extends StatelessWidget {
         var columns = width >= 560 ? 4 : (width >= 300 ? 3 : 2);
         if (scale > 1.3) columns = columns > 2 ? columns - 1 : 2;
         if (scale > 1.7) columns = 2;
-        // Never narrower than a readable tile; one column only when even two
-        // would be too narrow (very large text on a small phone).
         final minTile = 96 * scale.clamp(1.0, 3.0);
         while (columns > 1 && width / columns < minTile) {
           columns--;
@@ -147,7 +137,6 @@ class CatalogGrid extends StatelessWidget {
   }
 }
 
-/// Home features that are not already pinned in the shortcut row.
 class QuickAccessSection extends ConsumerWidget {
   const QuickAccessSection({super.key});
 
@@ -196,7 +185,6 @@ class QuickAccessSection extends ConsumerWidget {
   }
 }
 
-/// The patient's pinned shortcuts, with an editor shared across both tabs.
 class QuickToolsPager extends ConsumerStatefulWidget {
   const QuickToolsPager({super.key});
 
@@ -364,9 +352,6 @@ class _ShortcutControl extends ConsumerWidget {
   }
 }
 
-/// "<" / ">" buttons under a horizontal row, scrolling it by [step]. Shown
-/// only to mouse and trackpad users ([PointerInput.usesMouse]): on a touch
-/// screen the row is simply swiped, so the buttons would only take up room.
 class _ScrollArrows extends StatelessWidget {
   const _ScrollArrows({
     required this.controller,
@@ -377,7 +362,6 @@ class _ScrollArrows extends StatelessWidget {
 
   final ScrollController controller;
 
-  /// How far one press scrolls, given the row's current position.
   final double Function(ScrollPosition position) step;
 
   final String previousTooltip;
@@ -473,18 +457,13 @@ class _ToolTile extends ConsumerWidget {
   }
 }
 
-/// A large rounded service card with artwork, a title, a description and an action.
 class ServicePromotionCard extends ConsumerWidget {
   const ServicePromotionCard({required this.item, this.width, super.key});
 
-  // Above this scale the carousel gives each card the full available width
-  // and lets its text determine its height.
   static const double _maxCarouselTextScale = 1.6;
 
-  /// Height of the coloured artwork band at the top of the card.
   static const double _bandHeight = 112;
 
-  /// The small icon tile in the band's top-start corner, and its inset.
   static const double _tileSize = 40;
   static const double _tileInset = Space.md;
 
@@ -520,8 +499,6 @@ class ServicePromotionCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Original vector artwork: a soft gradient band with the
-            // service glyph — no screenshot crops or third-party media.
             Container(
               height: _bandHeight,
               decoration: BoxDecoration(
@@ -531,27 +508,16 @@ class ServicePromotionCard extends ConsumerWidget {
                   colors: [bg, Color.alphaBlend(fg.withValues(alpha: .18), bg)],
                 ),
               ),
-              // Clips the artwork at the band's edges.
               clipBehavior: Clip.hardEdge,
               child: Stack(
                 children: [
                   if (item.illustration case final art?)
-                    // The artwork region: from just past the icon tile to a
-                    // small inset from the end, down to the band's bottom
-                    // edge. A "Future work" badge takes its top and the
-                    // picture fills only the space below it, so the two
-                    // never overlap — even with large text. BoxFit.contain
-                    // keeps each picture's own proportions and lets a narrow
-                    // card shrink it rather than crowd the tile.
                     PositionedDirectional(
                       start: 0,
                       end: Space.sm,
                       top: badgeInArtwork ? Space.sm : Space.xs,
                       bottom: 0,
                       child: LayoutBuilder(
-                        // Starts past the icon tile, or — when the item asks
-                        // for a share of the banner — at that share from the
-                        // end, whichever leaves the tile more room.
                         builder: (context, box) => Padding(
                           padding: EdgeInsetsDirectional.only(
                             start: math.max(
@@ -686,11 +652,6 @@ class ServicePromotionCard extends ConsumerWidget {
   }
 }
 
-/// One horizontal carousel of [ServicePromotionCard]s — never auto-moving;
-/// the next card peeks in so it reads as swipeable. Every card is also a
-/// normal focusable button, so it works without swiping, and mouse users get
-/// "<" / ">" buttons that move one card at a time. At large text sizes the
-/// cards stack vertically with enough room for their full text.
 class ServiceCarousel extends StatefulWidget {
   const ServiceCarousel({required this.items, super.key});
 

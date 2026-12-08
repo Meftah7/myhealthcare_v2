@@ -1,13 +1,3 @@
-/// MyHealth AI's trusted navigation registry, read from the bundled
-/// knowledge base (`assets/ai/myhealth_ai_knowledge.json` — the same file the
-/// report AI gateway reads).
-///
-/// The gateway may only name a target id. The app resolves the id here to a
-/// fixed in-app route and its own label, and offers (and later runs) it only
-/// when the signed-in person may open it: their role and staff job role, any
-/// permission the target needs, and the router's own area rule — checked
-/// when the button is shown and again when it is tapped. A route or URL from
-/// the AI is never used.
 library;
 
 import 'dart:convert';
@@ -25,14 +15,12 @@ import '../../staff_dashboard/application/staff_providers.dart';
 
 const assistantKnowledgeAsset = 'assets/ai/myhealth_ai_knowledge.json';
 
-/// The assistant's name for [role] — also the value sent to the gateway.
 String assistantRoleName(UserRole role) => switch (role) {
   UserRole.patient => 'patient',
   UserRole.staff => 'staff',
   UserRole.admin => 'admin',
 };
 
-/// One place the assistant can offer to open.
 class AssistantTarget {
   const AssistantTarget({
     required this.id,
@@ -47,7 +35,6 @@ class AssistantTarget {
 
   final String id;
 
-  /// A fixed in-app path (never a pattern, never external).
   final String route;
   final Set<String> roles;
   final Set<StaffRole>? staffRoles;
@@ -114,8 +101,6 @@ const _icons = <String, IconData>{
   'feedback': Icons.feedback_outlined,
 };
 
-/// The parsed registry. Entries that are malformed (a pattern or external
-/// route, an unknown permission or staff role) are left out, never guessed.
 class AssistantKnowledge {
   AssistantKnowledge._(this.revision, this.targets);
 
@@ -179,12 +164,9 @@ class AssistantKnowledge {
   AssistantTarget? operator [](Object? id) => targets[id];
 }
 
-/// The bundled registry, loaded once.
 final assistantKnowledgeProvider = FutureProvider<AssistantKnowledge>((
   ref,
 ) async {
-  // Decoded here rather than with loadString, which hands files over 50 KB
-  // to a background isolate for no benefit at this size.
   final bytes = await rootBundle.load(assistantKnowledgeAsset);
   final text = utf8.decode(
     bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
@@ -194,15 +176,12 @@ final assistantKnowledgeProvider = FutureProvider<AssistantKnowledge>((
   );
 });
 
-/// The signed-in staff member's job role (null for anyone else, or while
-/// unknown — which offers no role-restricted targets).
 final assistantStaffRoleProvider = Provider<StaffRole?>((ref) {
   final user = ref.watch(currentUserProvider);
   if (user == null || !user.isStaff) return null;
   return StaffRole.parse(ref.watch(staffProfileProvider).valueOrNull?.jobTitle);
 });
 
-/// Whether [user] may be offered (and may run) [target].
 bool canOfferAssistantTarget({
   required User? user,
   required AssistantTarget target,
@@ -222,7 +201,6 @@ bool canOfferAssistantTarget({
   return canAccessLocation(target.route, user.role);
 }
 
-/// [canOfferAssistantTarget] for the current session.
 bool canOfferAssistantTargetNow(Ref ref, AssistantTarget target) =>
     canOfferAssistantTarget(
       user: ref.read(currentUserProvider),

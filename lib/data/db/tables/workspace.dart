@@ -3,7 +3,6 @@ import 'users.dart';
 import 'appointments.dart';
 import 'records.dart';
 
-/// Physical rooms, independent of legacy appointment ticket labels.
 class ClinicRooms extends Table {
   TextColumn get id => text()();
   TextColumn get displayLabel => text().withLength(min: 1, max: 80)();
@@ -15,7 +14,6 @@ class ClinicRooms extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// Explicit personal participation; never inferred from care assignments.
 class EncounterParticipants extends Table {
   TextColumn get appointmentId => text().references(Appointments, #id)();
   TextColumn get staffId => text().references(Users, #id)();
@@ -25,7 +23,6 @@ class EncounterParticipants extends Table {
   Set<Column<Object>> get primaryKey => {appointmentId, staffId};
 }
 
-/// Work shifts for roles that do not own appointment templates.
 class StaffShifts extends Table {
   TextColumn get id => text()();
   TextColumn get staffId => text().references(Users, #id)();
@@ -52,7 +49,6 @@ class MedicationClarifications extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// Assignment and nursing note; observations use the existing Vitals table.
 class NursingIntakes extends Table {
   TextColumn get id => text()();
   TextColumn get appointmentId => text().references(Appointments, #id)();

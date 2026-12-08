@@ -1,6 +1,3 @@
-/// Family Network account-linking state: requests, accepted links, and the
-/// permission-gated read (and, for "manage", write) access into a linked
-/// account's own data.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +12,6 @@ import '../../../domain/enums.dart';
 import '../../../domain/repositories/patient_repository.dart';
 import '../../auth/application/session.dart';
 
-/// The signed-in patient's id (null if not a patient session).
 final _currentPatientIdProvider = Provider<String?>((ref) {
   final user = ref.watch(currentUserProvider);
   return user?.isPatient ?? false ? user!.id : null;
@@ -32,7 +28,6 @@ T _unwrap<T>(Result<T> r) => switch (r) {
   Err(:final failure) => throw failure,
 };
 
-/// A family link paired with the other account's basic profile, for display.
 class FamilyLinkView {
   const FamilyLinkView({required this.link, required this.counterpart});
   final FamilyLink link;
@@ -55,7 +50,6 @@ Future<List<FamilyLinkView>> _withCounterparts(
   return views;
 }
 
-/// Requests for *my* data, waiting on me to accept or decline.
 final incomingFamilyRequestsProvider = FutureProvider<List<FamilyLinkView>>((
   ref,
 ) async {
@@ -66,7 +60,6 @@ final incomingFamilyRequestsProvider = FutureProvider<List<FamilyLinkView>>((
   return _withCounterparts(ref, links, (l) => l.viewerPatientId);
 });
 
-/// Requests I sent, waiting on the other side.
 final outgoingFamilyRequestsProvider = FutureProvider<List<FamilyLinkView>>((
   ref,
 ) async {
@@ -77,7 +70,6 @@ final outgoingFamilyRequestsProvider = FutureProvider<List<FamilyLinkView>>((
   return _withCounterparts(ref, links, (l) => l.ownerPatientId);
 });
 
-/// Accounts I've been granted access to.
 final linkedAccountsProvider = FutureProvider<List<FamilyLinkView>>((
   ref,
 ) async {
@@ -88,7 +80,6 @@ final linkedAccountsProvider = FutureProvider<List<FamilyLinkView>>((
   return _withCounterparts(ref, links, (l) => l.ownerPatientId);
 });
 
-/// Accounts that have been granted access to me.
 final viewersOfMeProvider = FutureProvider<List<FamilyLinkView>>((ref) async {
   final id = _requirePatient(ref);
   final links = _unwrap(
@@ -97,7 +88,6 @@ final viewersOfMeProvider = FutureProvider<List<FamilyLinkView>>((ref) async {
   return _withCounterparts(ref, links, (l) => l.viewerPatientId);
 });
 
-/// Live search for an account to link with, excluding the signed-in patient.
 final familyLinkSearchQueryProvider = StateProvider.autoDispose<String>(
   (_) => '',
 );
@@ -113,9 +103,6 @@ final familyLinkSearchResultsProvider =
       return results.where((p) => p.id != me).toList();
     });
 
-/// The accepted link granting me access to [ownerPatientId]'s data, or a
-/// thrown [AuthFailure] if there isn't one — every read/write into a linked
-/// account goes through this, not just a UI flag.
 Future<FamilyLink> _requireActiveLink(Ref ref, String ownerPatientId) async {
   final me = _requirePatient(ref);
   final link = _unwrap(
@@ -151,12 +138,10 @@ final linkedAppointmentsProvider =
       );
     });
 
-/// Pages of a linked account's timeline shown; "Load more" adds one.
 final linkedTimelinePagesProvider = StateProvider.family<int, String>(
   (ref, ownerId) => 1,
 );
 
-/// A linked account's timeline, paged — the source; invalidate this.
 final linkedTimelinePageProvider =
     FutureProvider.family<Page<MedicalRecord>, String>((ref, ownerId) async {
       await _requireActiveLink(ref, ownerId);
@@ -204,8 +189,6 @@ class FamilyLinkController {
       ..invalidate(outgoingFamilyRequestsProvider)
       ..invalidate(linkedAccountsProvider)
       ..invalidate(viewersOfMeProvider)
-      // Every family instance re-runs _requireActiveLink, so revoked access
-      // drops loaded data immediately (SEC-PAT-12).
       ..invalidate(linkedPatientProvider)
       ..invalidate(linkedPermissionProvider)
       ..invalidate(linkedAppointmentsProvider)
@@ -261,8 +244,6 @@ class FamilyLinkController {
     return result;
   }
 
-  /// Cancels [appointmentId] belonging to [ownerPatientId] — only allowed
-  /// when I hold a "manage" link over that account.
   Future<Result<void>> cancelForLinkedAccount({
     required String ownerPatientId,
     required String appointmentId,
@@ -293,10 +274,6 @@ class FamilyLinkController {
           patientId: ownerPatientId,
           newStart: newStart,
           newEnd: newEnd,
-          // Notification preferences are still device-scoped, not per-user
-          // (a larger, separate architecture gap) — this is the acting
-          // device's preferences, same limitation as everywhere else they're
-          // read.
           enabledChannels: _ref.read(notificationPrefsProvider).enabledChannels,
         );
     if (result case Ok()) {

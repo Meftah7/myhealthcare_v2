@@ -1,13 +1,8 @@
-/// Appointment + patient history → the 11-feature no-show vector (P4-08).
-///
-/// The encoding here MUST match tools/ml/features.py exactly — the parity test
-/// (P4-11) asserts Python and Dart agree within 1e-6.
 library;
 
 import '../../domain/entities/entities.dart';
 import '../../domain/enums.dart';
 
-/// Feature order — the column order of the exported model JSON.
 const noShowFeatureNames = [
   'lead_time_days',
   'prior_no_show_rate',
@@ -50,7 +45,7 @@ class NoShowFeatureInput {
   final int priorAppointmentCount;
   final int ageYears;
   final VisitType visitType;
-  final int dayOfWeek; // 1 = Monday … 7 = Sunday
+  final int dayOfWeek;
   final int hourOfDay;
   final bool hasChronicCondition;
   final int remindersAcknowledged;
@@ -86,7 +81,6 @@ class NoShowFeatureInput {
   }
 }
 
-/// Builds the feature input for [appointment] from the patient's prior history.
 NoShowFeatureInput buildNoShowFeatures({
   required Appointment appointment,
   required Patient patient,

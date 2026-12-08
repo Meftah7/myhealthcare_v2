@@ -260,9 +260,6 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
   }
 }
 
-/// Shared server: online payment submissions and what the payment provider
-/// said about them. Confirming asks the provider; it never takes or records
-/// money on its own (desk receipts stay under Invoices).
 class _SharedPayments extends ConsumerStatefulWidget {
   const _SharedPayments({required this.history, super.key});
 
@@ -277,8 +274,6 @@ class _SharedPaymentsState extends ConsumerState<_SharedPayments> {
   Timer? _debounce;
   final Set<String> _busy = {};
 
-  /// One key per submission while the same confirmation is retried, so a
-  /// retry after a lost response can never record a second payment.
   final Map<String, IdempotencyKey> _keys = {};
 
   @override
@@ -333,7 +328,6 @@ class _SharedPaymentsState extends ConsumerState<_SharedPayments> {
         .verifyOnlinePayment(payment, key: key);
     if (!mounted) return;
     setState(() => _busy.remove(payment.id));
-    // A previous outcome with a Try again action would otherwise stay up.
     messenger.hideCurrentSnackBar();
     switch (result) {
       case Ok(:final value):
@@ -370,9 +364,6 @@ class _SharedPaymentsState extends ConsumerState<_SharedPayments> {
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              // The server says what stopped it (provider unavailable,
-              // not configured); the generic "check your connection" text
-              // would be wrong here.
               retryable
                   ? t(
                       failure.message,
@@ -380,8 +371,6 @@ class _SharedPaymentsState extends ConsumerState<_SharedPayments> {
                     )
                   : describeFailure(l10n, failure).message,
             ),
-            // Long enough to read and retry, without following the
-            // reviewer to other screens.
             persist: false,
             duration: const Duration(seconds: 10),
             action: retryable

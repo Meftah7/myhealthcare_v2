@@ -1,9 +1,3 @@
-// Patient re-check: every main patient section at 320, 768 and 1024 dp with
-// the Small, Default and Large text preferences renders without a layout
-// exception. Set CAPTURE_DIR to also write a PNG of each.
-//
-//   CAPTURE_DIR=docs/rebuild_screenshots/patient_widths \
-//     flutter test test/visual/patient_widths_test.dart
 import 'dart:io';
 import 'dart:ui' as ui;
 

@@ -1,6 +1,3 @@
-/// Secure storage for the LLM API key (P3-06). Never logged, never committed.
-///
-/// Provider credentials are never compiled into the application binary.
 library;
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -18,8 +15,6 @@ class AiKeyStore {
     try {
       stored = await _storage.read(key: _key);
     } catch (_) {
-      // Secure storage can be unavailable (locked keystore, test harness with
-      // no plugin, …) — treat the key as unavailable.
       stored = null;
     }
     if (stored != null && stored.isNotEmpty) return stored;

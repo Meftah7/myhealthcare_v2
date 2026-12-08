@@ -1,5 +1,3 @@
-// Newly supported patient routes remain available in shared mode; unrelated
-// administration pages that still require local storage remain blocked.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,7 +37,6 @@ void main() {
       );
       expect(find.byType(SharedModeUnavailableScreen), findsNothing);
       expect(sharedModeBlocks('/admin/profile/audit'), isTrue);
-      // Supported screens still open normally.
       c.read(routerProvider).go(AppRoutes.patientAppointments);
       for (var i = 0; i < 16; i++) {
         await tester.pump(const Duration(milliseconds: 80));

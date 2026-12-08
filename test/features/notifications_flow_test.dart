@@ -1,6 +1,3 @@
-// Notifications UI: the header badge shows unread count, opens the centre,
-// tapping a message marks it read and drops the badge.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +57,6 @@ void main() {
     await passMfa(tester);
     await _settle(tester);
 
-    // Header badge is showing an unread count.
     expect(find.byTooltip('Notifications (2 unread)'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Notifications (2 unread)'));
@@ -70,10 +66,8 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Notifications'), findsOneWidget);
     expect(find.text('Mark all read'), findsOneWidget);
 
-    // Bottom nav is still visible (nested under the Home branch).
     expect(find.text('Appointment'), findsWidgets);
 
-    // Open the first message; it opens a detail sheet and is marked read.
     final firstCard = find
         .descendant(
           of: find.byType(NotificationsScreen),
@@ -82,11 +76,9 @@ void main() {
         .first;
     await tester.tap(firstCard);
     await _settle(tester);
-    // Close the detail sheet.
     await tester.tapAt(const Offset(20, 20));
     await _settle(tester);
 
-    // Mark all read, then the action disappears.
     if (find.text('Mark all read').evaluate().isNotEmpty) {
       await tester.tap(find.text('Mark all read'));
       await _settle(tester);

@@ -1,6 +1,3 @@
-/// A lab result's values: each flagged against its reference range, with a
-/// one-sided or missing range shown as it really is — a value without a
-/// range reads "No range", never "Normal" (Phase 4).
 library;
 
 import 'package:flutter/material.dart';
@@ -12,7 +9,6 @@ import '../../../domain/entities/entities.dart';
 import '../../../domain/enums.dart';
 import '../../../l10n/app_localizations.dart';
 
-/// The reference range as printed: `3.5–5.0`, `< 5.2`, `> 60`, or null.
 String? labReferenceText(LabValue v) {
   final low = v.refLow;
   final high = v.refHigh;
@@ -32,7 +28,6 @@ class LabValuesTable extends StatelessWidget {
 
   final List<LabValue> labs;
 
-  /// Staff view: add where each value came from and who verified it.
   final bool showProvenance;
   final Map<String, String> clinicianNames;
 

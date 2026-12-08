@@ -1,5 +1,3 @@
-/// Visited doctors (P10-04): the patient's care team, one card per doctor they
-/// have seen, with a visit count, the last visit and a "Book again" shortcut.
 library;
 
 import 'package:flutter/material.dart';

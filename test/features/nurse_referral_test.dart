@@ -1,5 +1,3 @@
-// Doctor → nurse → doctor, within one open visit.
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -15,7 +13,6 @@ void main() {
   test('the doctor cannot end the visit until the nurse sends the patient '
       'back', () async {
     final (c, db) = await seededContainer();
-    // An open visit of staff_01, today.
     final visit = (await db.select(db.appointments).get()).firstWhere(
       (a) => a.staffId == 'staff_01' && a.status == AppointmentStatus.booked,
     );
@@ -28,7 +25,6 @@ void main() {
         slotEnd: Value(now.add(const Duration(minutes: 20))),
         status: const Value(AppointmentStatus.inProgress),
         checkedInAt: Value(now),
-        // Its ticket number belongs to the day it was booked for.
         ticketTag: const Value(null),
       ),
     );
@@ -52,7 +48,6 @@ void main() {
       throwsA(anything),
     );
     expect(await endVisit(), isFalse);
-    // Nor by setting the status directly.
     final direct = await c
         .read(appointmentRepositoryProvider)
         .updateStatus(
@@ -62,7 +57,6 @@ void main() {
         );
     expect(direct.isOk, isFalse);
 
-    // Cancelling frees the visit; then send again.
     await repo.cancelNurseRequest((await intakes()).single['id'] as String);
     expect(await intakes(), isEmpty);
     await repo.sendToNurse(visit.id, 'staff_nurse', 'Check blood pressure');
@@ -92,7 +86,6 @@ void main() {
       'Slightly high',
     );
 
-    // A second round keeps the first note, and cancelling restores it.
     await c
         .read(workforceRepositoryProvider)
         .sendToNurse(visit.id, 'staff_nurse', 'Repeat it');

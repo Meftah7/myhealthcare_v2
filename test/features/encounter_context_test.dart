@@ -1,5 +1,3 @@
-// The open encounter's stage is explicit (draft / awaiting signature / save
-// failed / signed) and its context never survives a change of account.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/domain/enums.dart';
 import 'package:myhealthcare/features/consultation/application/consultation_providers.dart';
@@ -23,7 +21,6 @@ void main() {
       s(AppointmentStatus.inProgress, DraftSaveState.saved, true),
       EncounterStage.draft,
     );
-    // A nurse's saved draft waits for a doctor's signature.
     expect(
       s(AppointmentStatus.inProgress, DraftSaveState.saved, false),
       EncounterStage.awaitingSignature,

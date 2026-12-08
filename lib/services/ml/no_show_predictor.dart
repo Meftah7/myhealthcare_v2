@@ -1,10 +1,3 @@
-/// Pure-Dart inference for the no-show model (P4-09, P4-10).
-///
-/// Loads `assets/models/no_show_model.json` (trained offline by
-/// tools/ml/train_no_show.py), scales the feature vector with the exported
-/// StandardScaler params, applies the logistic regression, and returns a
-/// probability + risk band. A linear model gives per-feature contributions for
-/// free — the explainability story.
 library;
 
 import 'dart:convert';
@@ -24,7 +17,6 @@ class FeatureContribution {
   final String name;
   final double value;
 
-  /// `coef * (value - mean) / scale` — signed effect on the log-odds.
   final double contribution;
 }
 
@@ -38,7 +30,6 @@ class NoShowPrediction {
   final double probability;
   final RiskBand band;
 
-  /// Sorted by absolute effect, largest first.
   final List<FeatureContribution> contributions;
 }
 

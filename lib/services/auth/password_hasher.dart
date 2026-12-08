@@ -1,11 +1,3 @@
-/// Salted, stretched password hashing (P2-01 — built early because the auth
-/// repository and the seeder both need it).
-///
-/// PBKDF2-HMAC-SHA256. The stored hash string embeds its iteration count
-/// (`<iterations>:<base64 key>`) so the work factor can change over time and
-/// the bulk seeder can use a cheap count without breaking login. The report
-/// should note a production system would use a memory-hard KDF (Argon2id /
-/// scrypt / bcrypt).
 library;
 
 import 'dart:convert';
@@ -17,29 +9,17 @@ import 'package:crypto/crypto.dart';
 class PasswordHash {
   const PasswordHash({required this.hash, required this.salt});
 
-  /// `<iterations>:<base64 derived key>`.
   final String hash;
 
-  /// Base64 of the random salt.
   final String salt;
 }
 
 class PasswordHasher {
   const PasswordHasher({this.iterations = 120000, this.keyLength = 32});
 
-  /// Work factor for *new* hashes. Verification reads the count from the
-  /// stored string, so existing hashes keep working when this changes.
-  /// 120,000 (up from an earlier 20,000) balances OWASP's PBKDF2-SHA256
-  /// guidance against this being a pure-Dart loop with no native/hardware
-  /// acceleration; a memory-hard KDF (Argon2id/scrypt/bcrypt) is still the
-  /// right choice for production.
   final int iterations;
   final int keyLength;
 
-  /// Reject an iteration count outside this range before ever running the
-  /// PBKDF2 loop. [verify] reads the count from the *stored* hash string, so
-  /// without this bound a tampered/corrupted database row could embed an
-  /// absurd count and hang the login thread on every attempt against it.
   static const _minIterations = 1000;
   static const _maxIterations = 2000000;
   static const maxPasswordBytes = 1024;

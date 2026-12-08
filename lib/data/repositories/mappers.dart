@@ -1,8 +1,3 @@
-/// Drift row → domain entity mappers (P1-12…P1-17).
-///
-/// One direction only: rows come from the database as generated `*Row` classes
-/// and are converted to `lib/domain/entities` types here. Writes build drift
-/// `Companion`s inline in each repository.
 library;
 
 import '../../domain/entities/entities.dart';

@@ -1,6 +1,3 @@
-// Staff-dashboard rebuild: the Quick actions grid, today's queue actions,
-// the staff directory and the activity log.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,8 +51,6 @@ Future<ProviderContainer> _signInStaff(WidgetTester tester) async {
   return container;
 }
 
-/// Quick actions sit at the end of the lazily built staff Home list, so
-/// scroll the tile into view before tapping it.
 Future<void> _tapQuickAction(WidgetTester tester, String label) async {
   final tile = find.text(label);
   await tester.scrollUntilVisible(
@@ -82,14 +77,11 @@ void main() {
 
     await _tapQuickAction(tester, 'New note');
 
-    // Patient picker sheet opens.
     expect(find.textContaining('Add a clinical note for'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'a');
     await _settle(tester);
     expect(find.byType(ListTile), findsWidgets);
     await tester.tap(
-      // Scoped to the sheet: the dashboard behind it has ListTiles of its own,
-      // and an unscoped `.first` picks whichever the layout happens to build.
       find
           .descendant(
             of: find.byType(BottomSheet),
@@ -102,7 +94,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 80));
     }
 
-    // The chart note sheet is now up.
     expect(find.text('Add clinical note'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
@@ -123,7 +114,6 @@ void main() {
     await _tapQuickAction(tester, 'Verify document');
     expect(find.widgetWithText(AppBar, 'Verify document'), findsOneWidget);
     expect(find.text('Verification code'), findsOneWidget);
-    // A QR scan button sits in the code field on phones and the web.
     expect(find.byIcon(Icons.qr_code_scanner), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
@@ -139,7 +129,6 @@ void main() {
     final container = await _signInStaff(tester);
     addTearDown(container.dispose);
 
-    // Reached from the Settings tab, not a Quick action.
     await tester.tap(find.text('Settings').last);
     await _settle(tester);
     await tester.scrollUntilVisible(
@@ -153,7 +142,6 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Staff directory'), findsOneWidget);
     expect(find.textContaining('clinicians'), findsOneWidget);
     expect(find.textContaining('On duty'), findsWidgets);
-    // Back button returns to Settings.
     expect(find.byType(BackButton), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
@@ -184,7 +172,6 @@ void main() {
     expect(find.widgetWithText(AppBar, 'My activity'), findsOneWidget);
     await tester.tap(find.text('Prescriptions'));
     await _settle(tester);
-    // Either issued prescriptions or the empty state — both are fine.
     expect(find.byType(Scaffold), findsWidgets);
 
     await tester.pumpWidget(const SizedBox());

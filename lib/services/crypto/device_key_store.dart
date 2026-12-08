@@ -1,9 +1,3 @@
-/// Random 256-bit keys for on-device encryption, held in platform secure
-/// storage (Android Keystore, iOS/macOS Keychain, Windows DPAPI, libsecret).
-///
-/// Keys are generated from a CSPRNG on first use and are never derived from a
-/// password or constant. Destroying a key crypto-shreds everything it
-/// protected (SEC-PAT-08, SEC-XCUT-02).
 library;
 
 import 'dart:async';
@@ -18,14 +12,10 @@ class DeviceKeyStore {
 
   final FlutterSecureStorage _storage;
 
-  /// Key for the SQLite3MultipleCiphers database.
   static const databaseKey = 'device_key.database.v1';
 
-  /// Key for imported health documents on disk.
   static const documentKey = 'device_key.documents.v1';
 
-  // One shared load per key name, so concurrent first calls can't each
-  // generate (and race to store) a different key. Failed loads are retried.
   static final _cache = <String, Future<Uint8List>>{};
 
   Future<Uint8List> keyFor(String name) async =>

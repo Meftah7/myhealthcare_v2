@@ -1,4 +1,3 @@
-/// Encounter history is linked by ID, never inferred from dates.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,8 +51,6 @@ final appointmentRecordsProvider = FutureProvider.autoDispose
       final medications = _unwrap(
         await ref.watch(medicationRepositoryProvider).forPatient(patientId),
       );
-      // Certificates and bills are extras: if either can't be read, the
-      // clinical content still shows.
       final sickLeave =
           (await ref.watch(sickLeaveRepositoryProvider).forPatient(patientId))
               .valueOrNull ??

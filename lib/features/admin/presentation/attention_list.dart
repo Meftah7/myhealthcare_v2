@@ -1,8 +1,3 @@
-/// The admin's "Needs attention" list (Phase 6): one row per exception queue
-/// with work in it — how many, the breakdown, how long the oldest has
-/// waited, and a tap through to fix it. A queue that could not be checked
-/// says so on its own row; queues checked and empty collapse into one quiet
-/// line. Nothing here ever reads "all clear" on a failed read.
 library;
 
 import 'dart:async';
@@ -59,8 +54,6 @@ String _parts(AppLocalizations t, Map<String, int> parts) => [
       },
 ].join(' · ');
 
-/// Opens a queue: a tab route is switched to, anything else is pushed so
-/// Back returns to the dashboard.
 void openAttentionRoute(BuildContext context, String route) {
   const tabs = {AppRoutes.adminBilling, AppRoutes.adminUsers};
   if (tabs.contains(route)) {

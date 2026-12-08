@@ -1,7 +1,3 @@
-/// One appointment's full detail: date/time, clinician, department, room,
-/// ticket, visit type, reason, status, calendar export, and the same
-/// reschedule/cancel actions the list card offers — reached by tapping a
-/// card instead of only being able to act from the list.
 library;
 
 import 'dart:convert';
@@ -38,8 +34,6 @@ class AppointmentDetailScreen extends ConsumerWidget {
 
   final String appointmentId;
 
-  /// Arrived straight from a confirmed booking: show the confirmation with
-  /// a link back to Home.
   final bool justBooked;
 
   @override

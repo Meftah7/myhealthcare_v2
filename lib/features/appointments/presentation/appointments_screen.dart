@@ -1,5 +1,3 @@
-/// My appointments, filtered by upcoming, past and cancelled visits.
-/// Appointment details own the cancel and reschedule actions.
 library;
 
 import 'package:flutter/material.dart';
@@ -40,7 +38,6 @@ enum _AppointmentFilter { all, upcoming, past, cancelled }
 class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
   static const _pageSize = 40;
 
-  /// Pagination applies to the currently selected filter.
   int _visiblePast = _pageSize;
   _AppointmentFilter _filter = _AppointmentFilter.all;
 
@@ -59,7 +56,6 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
       actions: const [PatientTopActions()],
       onRefresh: () async => ref.invalidate(patientAppointmentsProvider),
       children: [
-        // Filters stay available while the list loads; booking remains below.
         PillSegmented<_AppointmentFilter>(
           segments: [
             (_AppointmentFilter.all, t.allAppointmentsTitle),
@@ -222,8 +218,6 @@ class UpcomingBookingAppointments extends ConsumerWidget {
   }
 }
 
-/// A one-line "nothing here yet" note inside a section — the quiet sibling of
-/// [EmptyState], which owns a whole screen.
 class _EmptyNote extends StatelessWidget {
   const _EmptyNote(this.text);
   final String text;
@@ -319,9 +313,6 @@ class PatientAppointmentCard extends ConsumerWidget {
   }
 }
 
-/// The reschedule/cancel buttons, split out from [PatientAppointmentCard] so they can own
-/// their own busy/error state — a card built by a stateless widget has
-/// nowhere to hold "this request is in flight" or "it just failed".
 class ApptActions extends ConsumerStatefulWidget {
   const ApptActions({required this.appt, super.key});
 
@@ -377,10 +368,6 @@ class _ApptActionsState extends ConsumerState<ApptActions> {
 
   Future<void> _reschedule() async {
     if (_busy) return;
-    // A picked, listed slot — not a free-form date/time — so it's already
-    // on the clinician's real schedule grid; the repository still checks it
-    // itself, since another booking can land on it between picking and
-    // confirming.
     final slot = await pickOpenSlot(
       context,
       staffId: appt.staffId,
@@ -390,9 +377,6 @@ class _ApptActionsState extends ConsumerState<ApptActions> {
     );
     if (slot == null || !mounted) return;
     setState(() => _busy = true);
-    // The original appointment is left untouched unless this actually
-    // succeeds — a rejected slot (already taken, in the past) surfaces as a
-    // message, not a silently-unchanged screen.
     final result = await ref
         .read(appointmentRepositoryProvider)
         .reschedule(
@@ -420,10 +404,6 @@ class _ApptActionsState extends ConsumerState<ApptActions> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = AppLocalizations.of(context)!;
-    // Outlined for the tertiary action and error-outlined for the
-    // destructive one — the same pair the rest of the app uses
-    // (DESIGN.md §5.1). Wrap so they stack instead of overflowing when
-    // the card is narrow or the text is scaled up.
     return Align(
       alignment: AlignmentDirectional.centerEnd,
       child: Wrap(

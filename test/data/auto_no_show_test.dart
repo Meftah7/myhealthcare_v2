@@ -1,5 +1,3 @@
-// Visits nobody turned up for become no-shows 30 minutes after the start.
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/data/db/app_database.dart';

@@ -1,15 +1,3 @@
-/// Forgot password: verified, single-use recovery.
-///
-/// 1. The requester enters an email or national ID. A 6-digit code goes to
-///    the email already on the account — the screen says the same thing
-///    whether or not the identifier matched, so it can't be used to discover
-///    accounts.
-/// 2. They enter the code and a new password. The code works once, expires
-///    after 10 minutes, and is burnt after 5 wrong guesses.
-///
-/// Where no delivery channel exists (a production build with no email
-/// provider configured) step 1 instead queues a request for an administrator
-/// to verify the person, and no password can be set from this screen.
 library;
 
 import 'package:flutter/material.dart';
@@ -113,7 +101,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     if (!mounted) return;
     switch (result) {
       case Err(:final failure):
-        // Keep what they typed; only the code is likely wrong.
         setState(() {
           _busy = false;
           _step = _Step.verify;
@@ -310,8 +297,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 }
 
-/// The simulated inbox a demo build shows in place of real email. Labelled
-/// as simulated so nobody mistakes it for how production recovery works.
 class _DemoInbox extends StatelessWidget {
   const _DemoInbox({required this.outbox});
 

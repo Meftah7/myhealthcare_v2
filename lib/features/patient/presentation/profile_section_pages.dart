@@ -1,6 +1,3 @@
-/// Each patient-profile section as its own page. The Profile screen lists them
-/// as rows; tapping a row pushes the matching page (with a back button in the
-/// top-left that returns to the same Profile screen).
 library;
 
 import 'package:flutter/material.dart';
@@ -17,8 +14,6 @@ import 'family_network_section.dart';
 import 'health_details_section.dart';
 import 'personal_info_section.dart';
 
-/// Shared shell: an app bar with an automatic back button, content capped at
-/// a readable form width, scrollable.
 class _SectionScaffold extends StatelessWidget {
   const _SectionScaffold({required this.title, required this.child});
 
@@ -44,7 +39,6 @@ class _SectionScaffold extends StatelessWidget {
   }
 }
 
-/// A section that needs the loaded patient — handles its own loading / error.
 class _PatientSectionPage extends ConsumerWidget {
   const _PatientSectionPage({required this.title, required this.builder});
 

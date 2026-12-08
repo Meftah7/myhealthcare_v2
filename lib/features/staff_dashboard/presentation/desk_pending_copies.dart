@@ -1,6 +1,3 @@
-/// Front desk: the issued documents still waiting for the administrative copy
-/// check. Each has a context menu (the ⋮ button, a right-click or a long
-/// press); confirming still goes through the identity check.
 library;
 
 import 'dart:async';
@@ -23,7 +20,6 @@ import '../../tasks/presentation/task_detail_screen.dart' show workText;
 import '../../workforce/workforce_repository.dart';
 import 'role_workspaces.dart' show ConfirmCopySheet, staffFailureText;
 
-/// A waiting document, with the names staff read.
 typedef DeskPendingCopy = ({
   IssuedDocument document,
   String patientName,
@@ -64,7 +60,6 @@ class _PendingCopiesState extends ConsumerState<DeskPendingCopiesSheet> {
   @override
   void initState() {
     super.initState();
-    // Otherwise a right-click opens the browser's menu over ours.
     if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
   }
 
@@ -130,7 +125,6 @@ class _PendingCopiesState extends ConsumerState<DeskPendingCopiesSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // The shared server has no list yet: check by reference there.
     if (ref.watch(sharedModeProvider)) return const ConfirmCopySheet();
     String t(String en, String ar) => workText(context, en, ar);
     final theme = Theme.of(context);

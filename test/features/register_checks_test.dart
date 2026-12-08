@@ -1,8 +1,3 @@
-// Creating an account: the password rule shown matches the one enforced
-// (8 characters), phone and national ID are required, and an email or
-// national ID already in use is reported on the step where it is typed —
-// not only when the account is finally created.
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,7 +33,6 @@ void main() {
         );
     final db = newTestDatabase();
     await Seeder(db).run();
-    // A known national ID already on file.
     await (db.update(db.users)
           ..where((u) => u.email.equals('patient1@myhealth.demo')))
         .write(const UsersCompanion(nationalId: Value('912345678')));
@@ -63,7 +57,6 @@ void main() {
 
     final continueButton = find.widgetWithText(FilledButton, 'Continue');
 
-    // Step 1 — the password rule is shown up front and matches the check.
     expect(find.text('At least 8 characters'), findsOneWidget);
     await tester.enterText(_field('Full name'), 'Ali');
     await tester.enterText(_field('Email'), 'Patient1@MyHealth.demo');
@@ -72,7 +65,6 @@ void main() {
     await _settle(tester);
     expect(find.text('Step 1 of 3 · Account'), findsOneWidget);
 
-    // Eight characters is enough; the taken email is now caught here.
     await tester.enterText(_field('Password'), '12345678');
     await tester.tap(continueButton);
     await _settle(tester);
@@ -82,13 +74,11 @@ void main() {
     );
     expect(find.text('Step 1 of 3 · Account'), findsOneWidget);
 
-    // A new email moves on.
     await tester.enterText(_field('Email'), 'ali.new@example.test');
     await tester.tap(continueButton);
     await _settle(tester);
     expect(find.text('Step 2 of 3 · Details'), findsOneWidget);
 
-    // Step 2 — phone and national ID are required, not optional.
     expect(find.textContaining('(optional)'), findsNothing);
     await tester.tap(continueButton);
     await _settle(tester);

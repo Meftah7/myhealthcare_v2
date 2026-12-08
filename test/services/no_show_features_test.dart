@@ -1,5 +1,3 @@
-// No-show feature extraction + predictor behaviour (P6-01).
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/domain/entities/entities.dart';
 import 'package:myhealthcare/domain/enums.dart';
@@ -69,7 +67,7 @@ void main() {
         start: DateTime(2026, 3),
         status: AppointmentStatus.cancelled,
       ),
-      _appt(id: 'd', start: DateTime(2026, 12)), // unresolved — ignored
+      _appt(id: 'd', start: DateTime(2026, 12)),
     ];
     final f = buildNoShowFeatures(
       appointment: target,
@@ -96,7 +94,7 @@ void main() {
     final far = _appt(
       id: 't2',
       start: DateTime(2027),
-      bookedAt: DateTime(2024), // ~3 years lead
+      bookedAt: DateTime(2024),
     );
     final f = buildNoShowFeatures(
       appointment: far,

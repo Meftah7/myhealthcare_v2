@@ -1,7 +1,3 @@
-// End to end: the full app's repositories in shared mode against the real
-// Node shared server. A patient books through the app's booking contract,
-// the doctor starts, drafts and signs the visit, the prescription reaches
-// the pharmacist, and the patient sees the signed note and linked report.
 @TestOn('vm')
 library;
 
@@ -28,8 +24,6 @@ import '../support/test_database.dart';
 const _password = 'Synthetic-Test-Password-2026!';
 
 void main() {
-  // Storage needs the binding; the binding's fake HTTP is switched off so
-  // the app talks to the real test server.
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
   late Process server;
@@ -79,7 +73,6 @@ void main() {
   }
 
   test('book, consult, sign and dispense across roles', () async {
-    // Patient books through the app's booking contract.
     final patient = await signedIn('patient@shared.demo');
     final me = patient.read(currentUserProvider)!;
     expect(me.role, UserRole.patient);
@@ -98,7 +91,6 @@ void main() {
         (await patient.read(sharedClientProvider).request('/api/clinicians'))
             as List;
     final doctorId = (staffRows.single as Map)['id'] as String;
-    // Today: a visit cannot start before its own day.
     final day = DateTime.now();
     final slots = (await appointments.openSlots(doctorId, day)).valueOrNull!;
     expect(slots, isNotEmpty);
@@ -121,7 +113,6 @@ void main() {
     final documents = patient.read(documentServiceProvider);
     expect((await records.timeline(me.id)).valueOrNull, isEmpty);
 
-    // Doctor: start, draft (versioned) and sign once.
     final doc = await signedIn('doctor@shared.demo');
     final docAppts = doc.read(appointmentRepositoryProvider);
     expect(
@@ -188,7 +179,6 @@ void main() {
     expect(report.documentType, ExportDocument.completedVisitReport);
     expect(report.appointmentId, booked.id);
 
-    // Pharmacist sees the signed prescription and dispenses it once.
     final pharmacy = await signedIn('pharmacy@shared.demo');
     final repo = pharmacy.read(pharmacyRepositoryProvider);
     final order = (await repo.queue()).valueOrNull!.single;

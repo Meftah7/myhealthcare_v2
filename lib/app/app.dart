@@ -1,6 +1,3 @@
-/// Root widget: `MaterialApp.router` with the DESIGN.md theme, go_router, and
-/// the device UI preferences (theme mode + locale + text size) (tasks P0-05,
-/// P0-06, P0-07, P8-07).
 library;
 
 import 'package:flutter/material.dart';
@@ -28,12 +25,8 @@ class MyHealthCareApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final highContrast = ref.watch(highContrastProvider);
     final user = ref.watch(currentUserProvider);
-    // Patients, guests and the sign-in screens use the approved blue patient
-    // geometry; staff/admin share these colours with their existing geometry.
     final patientLook = user == null || user.role == UserRole.patient;
     return MaterialApp.router(
-      // Dispose the navigator, open dialogs/PDF previews and widget-local
-      // chart state when a session is locked or the acting account changes.
       key: ValueKey(user?.id),
       title: 'myhealth',
       debugShowCheckedModeBanner: false,
@@ -59,8 +52,6 @@ class MyHealthCareApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: ref.watch(routerProvider),
-      // PointerInput tells mouse/trackpad use apart from touch, for controls
-      // that only show with a pointer.
       builder: (context, child) => PointerInput(
         child: _AppFrame(
           textScale: ref.watch(textScaleProvider).factor,
@@ -72,12 +63,6 @@ class MyHealthCareApp extends ConsumerWidget {
   }
 }
 
-/// Wraps the routed content in the app-wide text-scale override plus the
-/// session-idle monitor and the two full-screen overlays (booking confirmation
-/// + the opening splash).
-///
-/// Split out so the overlays and the [child] subtree are not rebuilt when the
-/// only thing that changed is a MediaQuery inset (a keyboard opening, say).
 class _AppFrame extends StatelessWidget {
   const _AppFrame({
     required this.textScale,
@@ -91,13 +76,9 @@ class _AppFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // `textScalerOf` subscribes to just that aspect of MediaQuery; the rest of
-    // the data is read once here and passes straight through.
     final base = MediaQuery.textScalerOf(context);
     final scheme = Theme.of(context).colorScheme;
     final isLight = Theme.of(context).brightness == Brightness.light;
-    // An explicit in-app choice overrides the OS setting Motion.reduced()
-    // otherwise reads; "system" leaves MediaQuery's own value untouched.
     final disableAnimations = switch (motionPreference) {
       MotionPreference.reduced => true,
       MotionPreference.full => false,
@@ -109,14 +90,6 @@ class _AppFrame extends StatelessWidget {
         textScaler: _ScaledTextScaler(base, textScale),
         disableAnimations: disableAnimations,
       ),
-      // Most screens build their own header instead of a Material `AppBar`
-      // (whose theme otherwise sets this automatically), so without this the
-      // status bar — and, on Android, the gesture/nav bar — sits at
-      // Flutter's engine default (a solid white strip) regardless of the
-      // app's actual theme. This is the one place every screen passes
-      // through, so it's the reliable spot to keep it in sync with the
-      // current theme instead of matching only where an AppBar happens to
-      // be present.
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: AppColors.pageGradient(
@@ -124,9 +97,6 @@ class _AppFrame extends StatelessWidget {
           ),
         ),
         child: Theme(
-          // AppTheme stays opaque when used on its own. Only the real root,
-          // which guarantees a painted gradient underneath, makes route
-          // scaffolds transparent.
           data: Theme.of(
             context,
           ).copyWith(scaffoldBackgroundColor: Colors.transparent),
@@ -161,9 +131,6 @@ class _AppFrame extends StatelessWidget {
   }
 }
 
-/// The device's own [TextScaler] multiplied by the in-app text-size preference
-/// ([TextScaleLevel.factor]). At the Large level the factor is 1.0, so the
-/// platform setting passes through unchanged.
 class _ScaledTextScaler extends TextScaler {
   const _ScaledTextScaler(this._base, this._factor);
 

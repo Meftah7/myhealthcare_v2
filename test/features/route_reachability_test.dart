@@ -1,6 +1,3 @@
-// Every route the app links to resolves: all AppRoutes constants and every
-// literal path passed to push/go anywhere in lib/. A dead link (a button
-// that would open the router's error page) fails this test.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

@@ -1,9 +1,3 @@
-// Gate 1 — object-level authorization, enforced in the repositories: the
-// acting identity comes from the signed-in principal, and caller-supplied
-// patient/staff IDs are only ever the *target*. Negative tests for
-// cross-patient, cross-clinician, revoked-proxy and insufficient-role
-// access, plus the dependent (proxy) workflow keeping both identities.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -26,14 +20,12 @@ Matcher get _denied => isA<Err<dynamic>>().having(
   isA<AccessDeniedFailure>(),
 );
 
-/// A seeded appointment's (patient, staff) pair — a real care relationship.
 Future<AppointmentRow> _someAppointment(AppDatabase db, {String? patientId}) {
   final q = db.select(db.appointments)..limit(1);
   if (patientId != null) q.where((a) => a.patientId.equals(patientId));
   return q.getSingle();
 }
 
-/// A patient [staffId] has never seen.
 Future<String> _unrelatedPatient(AppDatabase db, String staffId) async {
   final related = (await (db.select(
     db.appointments,
@@ -136,9 +128,7 @@ void main() {
       await signInAs(c, 'patient1@myhealth.demo');
       final appts = c.read(appointmentRepositoryProvider);
 
-      // Naming the real owner: no grant.
       expect(await appts.cancel(theirs.id, patientId: 'patient_002'), _denied);
-      // Naming themself: the stored owner still decides.
       final spoofed = await appts.cancel(theirs.id, patientId: 'patient_001');
       expect(spoofed.failureOrNull, isA<AccessDeniedFailure>());
 
@@ -197,7 +187,6 @@ void main() {
         _denied,
       );
 
-      // Nothing was written.
       final row = await (db.select(
         db.appointments,
       )..where((a) => a.id.equals(theirs.id))).getSingle();
@@ -241,7 +230,6 @@ void main() {
         await signInAs(c, _staffEmail(colleague));
         final appts = c.read(appointmentRepositoryProvider);
 
-        // Claiming to be the owning clinician.
         expect(
           await appts.updateStatus(
             id: appt.id,
@@ -250,7 +238,6 @@ void main() {
           ),
           _denied,
         );
-        // As themself, on a colleague's visit.
         expect(
           (await appts.updateStatus(
             id: appt.id,
@@ -286,12 +273,10 @@ void main() {
         final stranger = await _unrelatedPatient(db, appt.staffId);
         await signInAs(c, _staffEmail(appt.staffId));
 
-        // Their own patient: full chart.
         expect(
           await c.read(recordRepositoryProvider).timeline(appt.patientId),
           isA<Ok<dynamic>>(),
         );
-        // Someone else's: no chart, no notes, no prescriptions.
         expect(
           await c.read(recordRepositoryProvider).timeline(stranger),
           _denied,
@@ -314,7 +299,6 @@ void main() {
               ),
           _denied,
         );
-        // Demographics stay available (queues, search), clinical fields empty.
         final profile = (await c.read(patientRepositoryProvider).byId(stranger))
             .valueOrNull!;
         expect(profile.allergies, isEmpty);
@@ -428,7 +412,6 @@ void main() {
         await c.read(vitalsRepositoryProvider).forPatient('patient_001'),
         _denied,
       );
-      // …but do see bookings and bills.
       expect(
         await c.read(appointmentRepositoryProvider).forPatient('patient_001'),
         isA<Ok<dynamic>>(),
@@ -453,7 +436,6 @@ void main() {
                     jobTitle: kNurseJobTitle,
                   ))
               .valueOrNull!;
-      // Give the nurse a care relationship so only the role is missing.
       await c
           .read(careTeamRepositoryProvider)
           .assign(
@@ -481,7 +463,6 @@ void main() {
             ),
         _denied,
       );
-      // Charting is within a nurse's role.
       expect(
         await c.read(recordRepositoryProvider).timeline(appt.patientId),
         isA<Ok<dynamic>>(),
@@ -506,7 +487,6 @@ void main() {
           _denied,
         );
       }
-      // The audit trail records the signed-in actor, not a claimed one.
       await c
           .read(auditRepositoryProvider)
           .record(
@@ -580,7 +560,6 @@ void main() {
         isA<Ok<dynamic>>(),
       );
 
-      // The owner revokes.
       await signInAs(c, 'patient11@myhealth.demo');
       await c
           .read(familyLinkRepositoryProvider)
@@ -655,7 +634,6 @@ void main() {
       expect(booked.isOk, isTrue, reason: '$booked');
       final appt = booked.valueOrNull!;
 
-      // The patient is the member; the actor is the guardian.
       expect(appt.patientId, dependentId);
       expect(appt.bookedForName, 'Sara Ali');
       final row = await (db.select(
@@ -668,7 +646,6 @@ void main() {
       expect(audit.single.actorUserId, guardian);
       expect(audit.single.subjectPatientId, dependentId);
 
-      // The guardian's own record is untouched; their list shows both.
       final own =
           (await c.read(appointmentRepositoryProvider).forPatient(guardian))
               .valueOrNull!;
@@ -676,7 +653,6 @@ void main() {
       final listed = await c.read(patientAppointmentsProvider.future);
       expect(listed.where((a) => a.id == appt.id), isNotEmpty);
 
-      // The dependent has no login of their own.
       final dependent = await (db.select(
         db.users,
       )..where((u) => u.id.equals(dependentId))).getSingle();

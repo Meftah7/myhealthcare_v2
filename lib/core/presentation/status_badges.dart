@@ -1,5 +1,3 @@
-/// Clinical status widgets (DESIGN.md §5.2). Colour + icon + text, never one
-/// alone.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,13 +8,6 @@ import '../../l10n/app_localizations.dart';
 import '../i18n/enum_labels.dart';
 import 'readable_label.dart';
 
-/// The one status badge in the app: a filled container carrying an icon **and**
-/// a word (DESIGN.md §1 rule 3 — status is never colour alone, because ~8% of
-/// men can't separate red from green).
-///
-/// Every badge in the app is built from this — the clinical ones below from the
-/// status ramp, the workflow ones ([AppointmentStatusPill]) from `ColorScheme`
-/// roles — so a chip means the same thing and looks the same everywhere.
 class StatusPill extends StatelessWidget {
   const StatusPill({
     required this.label,
@@ -27,7 +18,6 @@ class StatusPill extends StatelessWidget {
     super.key,
   });
 
-  /// Builds one from a clinical ramp entry.
   StatusPill.clinical(
     ClinicalStatusStyle style, {
     required this.label,
@@ -42,7 +32,6 @@ class StatusPill extends StatelessWidget {
   final Color container;
   final Color onContainer;
 
-  /// Tightens the padding for use inside a dense list row.
   final bool dense;
 
   @override
@@ -74,7 +63,6 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-/// No-show risk band (P4-17, P5-05).
 class RiskBadge extends StatelessWidget {
   const RiskBadge(this.band, {super.key});
 
@@ -93,12 +81,6 @@ class RiskBadge extends StatelessWidget {
   }
 }
 
-/// Where an appointment sits in its workflow (booked → confirmed → completed,
-/// or cancelled / no-show).
-///
-/// Not a *clinical* status, so it draws from `ColorScheme` roles rather than
-/// the risk ramp — but it is still colour **plus icon plus word**, and still a
-/// [StatusPill], so it reads as the same kind of object as a risk badge.
 class AppointmentStatusPill extends StatelessWidget {
   const AppointmentStatusPill(this.status, {this.dense = false, super.key});
 
@@ -150,7 +132,6 @@ class AppointmentStatusPill extends StatelessWidget {
   }
 }
 
-/// Risk-flag severity (P5-01).
 class SeverityChip extends StatelessWidget {
   const SeverityChip(this.severity, {super.key});
 
@@ -169,7 +150,6 @@ class SeverityChip extends StatelessWidget {
   }
 }
 
-/// Inline indicator for a lab value relative to its reference range (P2-10).
 class AbnormalValueIndicator extends StatelessWidget {
   const AbnormalValueIndicator({
     required this.flag,
@@ -190,7 +170,6 @@ class AbnormalValueIndicator extends StatelessWidget {
       AbnormalFlag.low => ramp.labLow,
       AbnormalFlag.high => ramp.labHigh,
       AbnormalFlag.critical => ramp.labCritical,
-      // Not judged: neutral colour, but never the "normal" look.
       AbnormalFlag.unknown => ClinicalStatusStyle(
         container: ramp.labNormal.container,
         onContainer: ramp.labNormal.onContainer,
@@ -222,8 +201,6 @@ class AbnormalValueIndicator extends StatelessWidget {
   }
 }
 
-/// The AI-generated disclaimer strip (P3-13). Lives here so every AI surface
-/// can drop it in; it uses `tertiaryContainer`, not a status colour.
 class AiDisclaimerBanner extends StatelessWidget {
   const AiDisclaimerBanner({super.key});
 

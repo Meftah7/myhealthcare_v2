@@ -1,4 +1,3 @@
-/// The Services tab shares Home's featured cards above the catalogue grid.
 library;
 
 import 'package:flutter/material.dart';

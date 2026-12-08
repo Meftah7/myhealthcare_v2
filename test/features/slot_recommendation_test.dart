@@ -1,6 +1,3 @@
-// Suggested booking times (Phase 3): ranked from aggregate clinic history and
-// the patient's own visits, never forced, and never exposing other patients.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -165,7 +162,6 @@ void main() {
           expect(s.booked, greaterThanOrEqualTo(5));
           expect(s.attended + s.noShows, lessThanOrEqualTo(s.booked));
         }
-        // The demo pattern: late mornings run behind early afternoons.
         final waits = {
           for (final s in stats)
             if (s.avgWaitMinutes != null) s.hour: s.avgWaitMinutes!,
@@ -200,7 +196,6 @@ void main() {
         expect(all.any((s) => identical(s.slot, r.slot)), isTrue);
         expect(r.reasons, isNotEmpty);
       }
-      // The full list is unchanged: still every slot, in time order.
       expect(!all.first.slot.start.isAfter(all.last.slot.start), isTrue);
     });
   });

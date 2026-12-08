@@ -1,7 +1,3 @@
-/// Ideal weight, body fat, due date and ovulation estimate screens.
-///
-/// Results come only from `domain/estimates.dart`; an invalid input clears
-/// the result instead of leaving a stale one. Nothing entered is saved.
 library;
 
 import 'package:flutter/material.dart';
@@ -16,8 +12,6 @@ import 'health_tools_directory.dart' show toolsAppBar;
 
 double? _num(String text) => double.tryParse(text.trim().replaceAll(',', '.'));
 
-/// Shared layout: estimate badge, description, form card, result card,
-/// method and limitations.
 class _EstimatePage extends StatelessWidget {
   const _EstimatePage({
     required this.title,
@@ -165,8 +159,6 @@ TextField _numberField(
   onChanged: (_) => changed(),
 );
 
-// ---------------------------------------------------------------------------
-
 class IdealWeightScreen extends StatefulWidget {
   const IdealWeightScreen({super.key});
 
@@ -185,7 +177,6 @@ class _IdealWeightState extends State<IdealWeightScreen> {
     super.dispose();
   }
 
-  // Editing an input hides the previous result until recalculated.
   void _changed() => setState(() => _submitted = false);
 
   @override
@@ -298,7 +289,6 @@ class _BodyFatState extends State<BodyFatScreen> {
   }
 }
 
-/// Shared date + cycle form for the two pregnancy-related estimates.
 mixin _CycleForm<T extends StatefulWidget> on State<T> {
   final cycle = TextEditingController(text: '28');
   DateTime? lmp;

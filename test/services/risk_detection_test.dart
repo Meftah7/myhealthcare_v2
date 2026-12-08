@@ -1,5 +1,3 @@
-// Rule-based risk detection + task generation (P5-01, P5-02, P5-03).
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/utils/ids.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
@@ -169,7 +167,6 @@ void main() {
     expect(list, isNotEmpty);
     expect(list.first.ruleScore, closeTo(0.9, 1e-9));
 
-    // Re-running does not duplicate.
     await gen.generateFor(staffId: staffId, flags: open);
     final again = (await tasks.forStaff(staffId)).valueOrNull!;
     expect(again, hasLength(list.length));

@@ -1,9 +1,3 @@
-// Service detail pages: each visible Services entry opens one shared
-// detail layout; only Health Trackers offers a real action (View Vitals).
-// Planned services explain Future work and never offer sign-in, connect or
-// booking actions they cannot honour. Layout holds in Arabic/dark/Large text
-// on a short phone and on desktop.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,7 +100,6 @@ void main() {
 
       expect(find.text(heading), findsOneWidget, reason: entry);
       expect(find.text('Future work'), findsWidgets, reason: entry);
-      // No reference-style sign-in or unsupported device/booking actions.
       for (final banned in ['Login', 'Connect', 'Sync', 'Register']) {
         expect(find.text(banned), findsNothing, reason: '$entry: $banned');
       }
@@ -192,7 +185,6 @@ void main() {
         expect(tester.takeException(), isNull, reason: id);
         final action = find.byKey(const ValueKey('service-detail-action'));
         expect(action, findsOneWidget);
-        // The action sits fully on screen.
         final rect = tester.getRect(action);
         expect(rect.bottom, lessThanOrEqualTo(size.height), reason: id);
       }

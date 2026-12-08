@@ -1,5 +1,3 @@
-// Risk-adaptive reminder scheduling (P4-19).
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
 import 'package:myhealthcare/domain/enums.dart';
@@ -23,8 +21,6 @@ void main() {
     addTearDown(db.close);
     final scheduler = ReminderScheduler(db);
 
-    // A staff, patient and appointment far enough out that all reminders land
-    // in the future.
     for (final (id, role) in const [
       ('s', UserRole.staff),
       ('p', UserRole.patient),
@@ -61,10 +57,8 @@ void main() {
       slotStart: slot,
       band: RiskBand.high,
     );
-    // Three plan steps, each in-app and push.
     expect(first.valueOrNull, 6);
 
-    // Re-scheduling clears the unsent ones first — no duplicates.
     final second = await scheduler.scheduleFor(
       appointmentId: 'a',
       slotStart: slot,

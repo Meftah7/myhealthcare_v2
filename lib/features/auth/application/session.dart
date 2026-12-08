@@ -1,9 +1,3 @@
-/// The signed-in user and the session lifecycle (P2-04, P2-06).
-///
-/// The account shown here mirrors the principal in `AuthContext`, which is
-/// what repositories actually authorize against. Every change of account —
-/// sign-in, sign-out, idle expiry, demo switch, deactivation — discards all
-/// user-scoped state (see `app/session_scope.dart`).
 library;
 
 import 'dart:async';
@@ -35,20 +29,12 @@ class Session {
 
   final User? user;
 
-  /// The account signed in with a temporary password; the router holds it on
-  /// the change-password screen until it chooses its own.
   final bool mustChangePassword;
 
-  /// True while the persisted session is being loaded on startup.
   final bool isRestoring;
 
-  /// Set when the last session was ended by the idle timeout — the sign-in
-  /// screen shows a notice. Cleared on the next successful sign-in.
   final bool endedByInactivity;
 
-  /// After an idle timeout: the account that timed out and where it was.
-  /// Signing back in as *that* account returns there; any other account
-  /// starts at its own home.
   final String? resumeAccountId;
   final String? resumeLocation;
 
@@ -56,18 +42,13 @@ class Session {
 }
 
 class SessionController extends Notifier<Session> {
-  /// Written by older builds; removed so no account ID lingers on disk.
   static const _legacyPrefsKey = 'session.userId';
   StreamSubscription<User?>? _accountChanges;
   StreamSubscription<AccessSnapshot>? _accessChanges;
 
   @override
   Session build() {
-    // The session is intentionally *not* restored on startup: every cold start
-    // must land on the Login screen (see `_guard` in `lib/app/router.dart`).
     unawaited(ref.read(sharedPreferencesProvider).remove(_legacyPrefsKey));
-    // If a repository finds the account gone or deactivated it clears the
-    // principal; end the visible session to match.
     final context = ref.read(authContextProvider);
     void onContextChanged() {
       if (context.principal == null && state.user != null) {
@@ -107,7 +88,6 @@ class SessionController extends Notifier<Session> {
           .valueOrNull ??
       false;
 
-  /// The temporary password has been replaced — let the account in.
   void passwordChanged() {
     if (state.user != null) state = Session(user: state.user);
   }
@@ -120,8 +100,6 @@ class SessionController extends Notifier<Session> {
     return result;
   }
 
-  /// Demo builds: jump straight into another account (P2-06). Goes through
-  /// the auth repository, which refuses in production.
   Future<Result<User>> switchTo(User user) async {
     final result = await ref.read(authRepositoryProvider).demoSignIn(user.id);
     if (result case Ok(:final value)) {
@@ -133,14 +111,9 @@ class SessionController extends Notifier<Session> {
     return result;
   }
 
-  /// Prove the password again (sensitive actions, or after the idle
-  /// warning).
   Future<Result<void>> reauthenticate(String password) =>
       ref.read(authRepositoryProvider).reauthenticate(password);
 
-  /// End the session and return to sign-in. [inactivity] surfaces the "your
-  /// session ended after 24 minutes of inactivity" notice on the login screen
-  /// and remembers [location] so the same account can resume there.
   Future<void> endSession({
     bool inactivity = false,
     String? location,
@@ -152,8 +125,6 @@ class SessionController extends Notifier<Session> {
     final accessChanges = _accessChanges;
     _accountChanges = null;
     _accessChanges = null;
-    // Lock the UI before waiting on storage/stream cleanup. A slow plugin or
-    // database listener must never extend an expired session.
     state = Session(
       endedByInactivity: inactivity,
       resumeAccountId: inactivity ? accountId : null,
@@ -168,18 +139,13 @@ class SessionController extends Notifier<Session> {
               ? 'idle_timeout'
               : 'signed_out',
         );
-    // signOut clears the principal synchronously. Discard caches before its
-    // audit/storage work completes, so no clinical cache waits on I/O.
     discardUserScopedState(ref.container);
     await signOut;
     await accountChanges?.cancel();
     await accessChanges?.cancel();
     try {
       await _discardUserState(accountId);
-    } on StateError {
-      // The container was disposed while signing out (app shutdown) —
-      // nothing is left to discard.
-    }
+    } on StateError {}
   }
 
   Future<void> logout() => endSession();
@@ -193,8 +159,6 @@ class SessionController extends Notifier<Session> {
     var previousAccess = await policy.authorizationSnapshot();
     final sessionId = previousAccess.sessionId;
     final previousUser = state.user;
-    // A different account on this device must never see the last one's
-    // state — even a session that ended without a clean sign-out.
     unawaited(_discardUserState(previousUser?.id));
     final resume = resumeFrom != null && resumeFrom.resumeAccountId == user.id
         ? resumeFrom.resumeLocation
@@ -241,9 +205,6 @@ class SessionController extends Notifier<Session> {
         .read(userRepositoryProvider)
         .watchById(userId)
         .listen(
-          // The query re-emits whenever *any* user row changes; only the
-          // account disappearing, being deactivated or changing role ends
-          // the session.
           (user) {
             final stillValid =
                 user != null && user.isActive && user.role == role;
@@ -251,8 +212,6 @@ class SessionController extends Notifier<Session> {
               unawaited(endSession());
             }
           },
-          // An authorization or storage error on this watch means the
-          // account can no longer be confirmed — fail closed.
           onError: (Object _) {
             if (state.user?.id == userId) unawaited(endSession());
           },
@@ -264,15 +223,10 @@ final sessionProvider = NotifierProvider<SessionController, Session>(
   SessionController.new,
 );
 
-/// The current user, or null. Convenience for widgets that only read.
 final currentUserProvider = Provider<User?>(
   (ref) => ref.watch(sessionProvider).user,
 );
 
-/// What the signed-in principal may attempt, from the same role grants the
-/// repositories enforce. Use it to decide what to *offer* (hide a nurse's
-/// "Prescribe"); it is never the enforcement — repositories re-check every
-/// call.
 final permissionsProvider = Provider<Set<Permission>>((ref) {
   ref.watch(sessionProvider);
   return ref.read(authContextProvider).principal?.permissions ??

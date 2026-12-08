@@ -1,7 +1,3 @@
-// Admin-editable clinic schedule (P-clinic-hours): the pure clinic_hours
-// helpers respect a custom schedule, the provider persists it, and the admin
-// screen lets a day be toggled off.
-
 import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:myhealthcare/domain/enums.dart';
@@ -19,10 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_database.dart';
 
-/// The clinic schedule is shared data only an administrator may change.
 Future<void> _signInAdmin(ProviderContainer container, AppDatabase db) async {
   await Seeder(db).run();
-  // These persistence fixtures have no affected future bookings.
   await (db.update(db.appointments)..where(
         (a) => a.status.isInValues([
           AppointmentStatus.booked,
@@ -44,18 +38,15 @@ void main() {
     const weekdaysOnly = ClinicSchedule(openDays: {1, 2, 3, 4, 5});
 
     test('isClinicDay follows the schedule, not a hardcoded weekend', () {
-      final saturday = DateTime(2024, 1, 6); // weekday 6
-      final monday = DateTime(2024, 1, 8); // weekday 1
+      final saturday = DateTime(2024, 1, 6);
+      final monday = DateTime(2024, 1, 8);
       expect(isClinicDay(saturday, weekdaysOnly), isFalse);
       expect(isClinicDay(monday, weekdaysOnly), isTrue);
     });
 
     test('nextClinicDay skips closed days', () {
-      final friday = DateTime(2024, 1, 5); // weekday 5, last open day
-      expect(
-        nextClinicDay(friday, weekdaysOnly),
-        DateTime(2024, 1, 8), // next Monday
-      );
+      final friday = DateTime(2024, 1, 5);
+      expect(nextClinicDay(friday, weekdaysOnly), DateTime(2024, 1, 8));
     });
 
     test('isWithinClinicHours respects custom open/close hours', () {
@@ -157,7 +148,6 @@ void main() {
       ],
     );
     addTearDown(otherDevice.dispose);
-    // Nothing cached locally yet — still the built-in default.
     expect(otherDevice.read(clinicScheduleProvider).openHour, 8);
 
     await otherDevice
@@ -197,8 +187,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The chip labels are locale-formatted weekday names (e.g. "Sun"); find
-    // the chip for today rather than assuming a fixed label set.
     final sundayChip = find.widgetWithText(FilterChip, 'Sun');
     expect(sundayChip, findsOneWidget);
     await tester.tap(sundayChip);

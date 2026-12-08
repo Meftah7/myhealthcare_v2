@@ -1,4 +1,3 @@
-/// Admin → AI Settings (P5-16, key entry part of P3-06).
 library;
 
 import 'package:flutter/foundation.dart';

@@ -1,9 +1,3 @@
-// Staff workflows through the real app on a phone: reception books for a
-// patient (find → confirm → clinician → time → confirm), survives a taken
-// slot without losing the patient, sees the booking in Schedule and opens
-// reschedule with names (not record keys); an unread team message on Home
-// opens the same thread as Chat does, with Chat selected and Back returning
-// to the conversation list; pharmacy reviews from the queue.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -27,7 +21,6 @@ import 'package:myhealthcare/l10n/app_localizations.dart';
 
 import '../support/sessions.dart';
 
-/// Frames plus real time: the database answers on the real event loop.
 Future<void> _settle(WidgetTester tester, [int frames = 20]) async {
   for (var i = 0; i < frames; i++) {
     await tester.runAsync(
@@ -208,7 +201,6 @@ void main() {
     'Home unread team message opens the Chat thread',
     timeout: const Timeout(Duration(minutes: 2)),
     (tester) async {
-      // Data setup runs in the real async zone, where the database lives.
       final (c, id) = (await tester.runAsync(() async {
         final (c, _) = await seededContainer(
           prefs: {'ui.hasSeenOnboarding': true},
@@ -234,7 +226,6 @@ void main() {
         find.descendant(of: row, matching: find.text('1')),
         findsOneWidget,
       );
-      // Let the scroll settle before tapping (slow machines, parallel runs).
       await _settle(tester, 6);
       await tester.ensureVisible(row);
       await _settle(tester, 4);
@@ -251,13 +242,11 @@ void main() {
       expect(_selected(tester), 'Chat');
       expect(find.text('Room 3 is ready for the next patient'), findsWidgets);
 
-      // Back restores the conversation list, still under Chat.
       c.read(routerProvider).pop();
       await _settle(tester);
       expect(_path(c), AppRoutes.staffChat);
       expect(_selected(tester), 'Chat');
 
-      // The Unread filter and search are on the list.
       expect(
         find.byKey(const ValueKey('staff-chat-filter-unread')),
         findsOneWidget,
@@ -277,7 +266,6 @@ void main() {
         );
         await signInAs(c, 'reception@myhealth.demo');
         final appts = c.read(appointmentRepositoryProvider);
-        // A day with at least two open times for Dr Wadha Smith.
         var day = DateTime.now().add(const Duration(days: 7));
         List<OpenSlot> slots = const [];
         for (var i = 0; i < 21 && slots.length < 2; i++) {
@@ -298,7 +286,6 @@ void main() {
       await _settle(tester);
       expect(_selected(tester), 'Schedule');
 
-      // 1. Find the patient by CPR.
       await tester.tap(find.byKey(const ValueKey('desk-schedule-book')));
       await _settle(tester);
       expect(find.text('Step 1 of 3 · Find the patient'), findsOneWidget);
@@ -316,13 +303,11 @@ void main() {
       );
       await _settle(tester);
 
-      // 2. Confirm it is the right person.
       expect(find.text('Step 2 of 3 · Confirm the patient'), findsOneWidget);
       expect(find.textContaining(patient.user.nationalId!), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('desk-confirm-patient')));
       await _settle(tester);
 
-      // 3. Clinic → clinician → day → time.
       expect(find.text('Book for ${patient.user.fullName}'), findsOneWidget);
       await tester.tap(find.byType(DropdownButtonFormField<String>).first);
       await _settle(tester);
@@ -351,7 +336,6 @@ void main() {
       await tester.tap(chip);
       await _settle(tester);
 
-      // Someone else takes that time before confirmation.
       final taken = await tester.runAsync(
         () => appts.book(
           BookingRequest(
@@ -375,7 +359,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      // The patient stays selected; the taken time is no longer offered.
       expect(find.text('Book for ${patient.user.fullName}'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, first), findsNothing);
       final second = find.widgetWithText(
@@ -390,16 +373,13 @@ void main() {
       await _settle(tester, 24);
       expect(find.text('Booking confirmed'), findsOneWidget);
 
-      // The confirmed booking shows in Schedule on its day.
       await tester.tap(find.byKey(const ValueKey('desk-booking-view')));
       await _settle(tester, 24);
       expect(_path(c), AppRoutes.staffSchedule);
       expect(c.read(workspaceDayProvider), clinicDay(slots[1].start));
       expect(find.text(patient.user.fullName), findsWidgets);
-      // Names, never record keys, in the schedule.
       expect(find.textContaining(patient.id), findsNothing);
 
-      // Details → Edit appointment shows names too.
       final row = find.ancestor(
         of: find.text(patient.user.fullName).first,
         matching: find.byType(InkWell),

@@ -1,5 +1,3 @@
-/// Vitals — charts (P2-15) and recent readings. Manual self-entry was
-/// removed in the patient dashboard rebuild: readings now come from a visit.
 library;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -61,7 +59,6 @@ class VitalsScreen extends ConsumerWidget {
           final sorted = [...list]
             ..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
           return [
-            // Two charts abreast once there is room; stacked on a phone.
             CardColumns(
               children: [
                 _VitalsChart(
@@ -158,8 +155,6 @@ class _VitalsChart extends StatelessWidget {
         .reduce((a, b) => a > b ? a : b);
     final colors = [theme.colorScheme.primary, theme.colorScheme.tertiary];
     final values = [for (final p in all) p.value];
-    // A narrow range (e.g. glucose 4.5–5.4) needs a decimal, or every label
-    // reads the same.
     final fine =
         values.isNotEmpty &&
         (values.reduce((a, b) => a > b ? a : b) -
@@ -174,12 +169,8 @@ class _VitalsChart extends StatelessWidget {
           ReadableLabel('$title  ·  $unit', style: theme.textTheme.titleMedium),
           const SizedBox(height: Space.md),
           SizedBox(
-            // A little taller where there's room — a trend line in 160dp on a
-            // desktop is a squashed trend line.
             height: WindowSize.of(context).isCompact ? 160 : 190,
             child: LineChart(
-              // The line draws itself in on first paint; static under
-              // reduce-motion (DESIGN.md §7).
               duration: reduce ? Duration.zero : Motion.slow,
               curve: Motion.standard,
               LineChartData(
@@ -209,8 +200,6 @@ class _VitalsChart extends StatelessWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 28,
-                      // Only the first and last reading dates, kept inside
-                      // the chart — interior labels collided on phones.
                       interval: (maxX - minX).toDouble().clamp(
                         1,
                         double.infinity,
@@ -288,9 +277,6 @@ class _ReadingTile extends StatelessWidget {
   final Vitals v;
   @override
   Widget build(BuildContext context) {
-    // BP/HR/SpO₂ are kept as the international clinical abbreviations rather
-    // than translated — the same shorthand clinicians and patients already
-    // use in Arabic-language charts.
     final t = AppLocalizations.of(context)!;
     final parts = <String>[
       if (v.hasBloodPressure) 'BP ${v.systolic}/${v.diastolic}',

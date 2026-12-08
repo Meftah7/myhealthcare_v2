@@ -1,4 +1,3 @@
-/// Dashboard shortcuts from the Figma review, sized by their actual content.
 library;
 
 import 'package:flutter/material.dart';

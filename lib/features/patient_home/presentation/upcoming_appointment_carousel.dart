@@ -12,12 +12,6 @@ import '../../../core/utils/format.dart';
 import '../../../domain/entities/entities.dart';
 import '../../../l10n/app_localizations.dart';
 
-/// Natural-height cards: larger text expands the card instead of clipping it.
-///
-/// Moves to the next visit every four seconds; it holds still while the
-/// mouse is over it, and never moves with reduced motion or a screen reader.
-/// Touch users swipe; the "<" / ">" buttons show only to mouse and trackpad
-/// users ([PointerInput]), like the Services and shortcut rows.
 class UpcomingAppointmentCarousel extends StatefulWidget {
   const UpcomingAppointmentCarousel({
     required this.appointments,
@@ -106,7 +100,6 @@ class _UpcomingAppointmentCarouselState
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context);
     return MouseRegion(
-      // Reading a card with the mouse over it: it holds still.
       onEnter: (_) {
         _hovering = true;
         _timer?.cancel();
@@ -253,8 +246,6 @@ class _AppointmentCard extends StatelessWidget {
             onPressed: () => context.push(detail),
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white,
-              // The theme fills outlined buttons with the card colour; on
-              // this blue ticket the blue must show through the white label.
               backgroundColor: Colors.transparent,
               side: const BorderSide(color: Colors.white54),
             ),

@@ -1,8 +1,3 @@
-// On the doctor's "Open consultation" screen the patient can be called as
-// many times as needed — the button stays, each press pages the patient
-// again, and the screen shows how many calls and when the last one was —
-// until they arrive or are marked not shown.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,8 +24,6 @@ Future<void> _login(ProviderContainer c, String email) => c
     .read(sessionProvider.notifier)
     .login(email: email, password: Seeder.demoPassword);
 
-/// A fresh booked visit for staff_01 + patient_001 on a clear slot ahead,
-/// booked by the patient; then the doctor is signed in.
 Future<String> _bookAsPatientThenSignInDoctor(ProviderContainer c) async {
   await _login(c, 'patient1@myhealth.demo');
   final now = DateTime.now();
@@ -98,13 +91,11 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Call patient'), findsOneWidget);
     expect(status, findsNothing);
 
-    // First call.
     await tester.tap(call);
     await _settle(tester);
     expect(tester.widget<Text>(status).data, startsWith('Patient called at'));
     expect(find.widgetWithText(FilledButton, 'Call again'), findsOneWidget);
 
-    // The button stays: call twice more.
     for (var i = 0; i < 2; i++) {
       await tester.tap(call);
       await _settle(tester);
@@ -114,11 +105,9 @@ void main() {
       startsWith('Patient called 3 times · last at'),
     );
     expect(c.read(scheduleCallLogProvider)[id]?.count, 3);
-    // Still waiting for the patient: arrival / not shown remain available.
     expect(find.text('Patient arrived'), findsOneWidget);
     expect(find.text('Patient not shown'), findsOneWidget);
 
-    // Every call paged the patient.
     final pages =
         (await (db.select(
           db.notifications,
@@ -128,7 +117,6 @@ void main() {
     expect(pages, hasLength(3));
 
     await tester.pumpWidget(const SizedBox());
-    // Stops the reminder dispatcher the booking started (it arms a timer).
     c.dispose();
     await tester.pump(const Duration(seconds: 1));
   });

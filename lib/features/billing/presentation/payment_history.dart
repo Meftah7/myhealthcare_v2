@@ -1,6 +1,3 @@
-/// Payment history rows (Phase 5): each charge, top-up and refund with its
-/// method, status and provider reference, so "paid" is always traceable to
-/// the payment behind it.
 library;
 
 import 'package:flutter/material.dart';

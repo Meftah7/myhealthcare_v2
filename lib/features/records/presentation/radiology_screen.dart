@@ -1,5 +1,3 @@
-/// Radiology / imaging results (P10-03): the patient's imaging studies, each
-/// openable in full and exportable as a one-page report PDF.
 library;
 
 import 'package:flutter/material.dart';
@@ -23,8 +21,6 @@ import '../../patient/presentation/patient_top_actions.dart';
 class RadiologyScreen extends ConsumerWidget {
   const RadiologyScreen({this.embedded = false, super.key});
 
-  /// Rendered inside the Records screen (no Scaffold of its own) vs. as its
-  /// own page.
   final bool embedded;
 
   @override

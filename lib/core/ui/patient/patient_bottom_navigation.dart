@@ -1,12 +1,3 @@
-/// The app's bottom navigation bar, in the patient visual language.
-///
-/// The patient shell highlights Book Appointment as a blue centre tile; the
-/// staff shell reuses the same bar with its own five destinations and no
-/// centre tile ([centerIndex] null), so both read as one product.
-///
-/// The selected destination always gets its own indicator (a short bar above
-/// the icon and a bold label) — including the centre tile, which is blue
-/// whether or not it is selected.
 library;
 
 import 'package:flutter/material.dart';
@@ -29,14 +20,8 @@ class PatientBottomNavigation extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// Which destination renders as the blue centre tile, or null for none.
   final int? centerIndex;
 
-  /// When five full labels cannot fit (very large text on a narrow phone) the
-  /// patient bar becomes the shared destination menu. A shell whose
-  /// destinations must stay one tap away (staff) passes false: the bar stays,
-  /// and only a label that would otherwise be clipped is fitted to its slot —
-  /// icon, tooltip and spoken label stay whole.
   final bool collapseWhenCrowded;
 
   @override
@@ -49,8 +34,6 @@ class PatientBottomNavigation extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Labels are never shrunk: when five full labels cannot fit (large
-          // text, narrow phone) the bar becomes the shared destination menu.
           final scaler = MediaQuery.textScalerOf(context);
           final style = Theme.of(context).textTheme.labelSmall?.copyWith(
             fontSize: 11,
@@ -72,8 +55,6 @@ class PatientBottomNavigation extends StatelessWidget {
           for (final (i, d) in destinations.indexed) {
             final label = i == centerIndex ? d.label.split(' ') : [d.label];
             fits = fits && label.every((word) => measure(word, style) <= slot);
-            // A scope badge may wrap onto two lines inside its slot, but no
-            // single word of it may be clipped (pill padding included).
             if (d.badge != null) {
               for (final word in d.badge!.split(RegExp(r'\s+'))) {
                 fits =
@@ -170,7 +151,6 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Selection indicator — present on every tab, centre included.
             AnimatedContainer(
               duration: Motion.fast,
               width: selected ? 20 : 0,

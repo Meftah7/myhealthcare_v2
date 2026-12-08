@@ -1,13 +1,3 @@
-/// The transactional outbox (Phase 2).
-///
-/// A change and the side effects it causes are recorded together: the
-/// [Outbox] writes an event row using whatever transaction the caller is in,
-/// so the event exists if and only if the change committed. The
-/// [OutboxDispatcher] then delivers events separately, retrying with backoff;
-/// a delivery failure never undoes, blocks, or duplicates the change.
-///
-/// Today the only side effect is an in-app notification. Email/SMS/push or
-/// webhooks become new handlers without touching the code that causes them.
 library;
 
 import 'dart:async';
@@ -22,7 +12,6 @@ import '../../domain/repositories/notification_repository.dart';
 import '../db/app_database.dart';
 import '../db/tables/sync.dart';
 
-/// Event types the dispatcher knows how to deliver.
 abstract final class OutboxTypes {
   static const deliverNotification = 'notification.deliver';
 }
@@ -33,8 +22,6 @@ class Outbox {
   final AppDatabase _db;
   final DateTime Function() _now;
 
-  /// Record a notification for delivery. Call inside the transaction of the
-  /// change that causes it. Returns the event id.
   Future<String> enqueueNotification(NewNotification n) {
     return enqueue(OutboxTypes.deliverNotification, {
       'recipientId': n.recipientId,
@@ -67,8 +54,6 @@ class Outbox {
 typedef OutboxHandler =
     Future<void> Function(OutboxEventRow event, Map<String, Object?> payload);
 
-/// Delivers due outbox events. Safe to call repeatedly and concurrently:
-/// only one drain runs at a time, and delivery is idempotent per event.
 class OutboxDispatcher {
   OutboxDispatcher(
     this._db, {
@@ -88,12 +73,9 @@ class OutboxDispatcher {
   late final Map<String, OutboxHandler> _handlers;
   Future<int>? _running;
 
-  /// Retry delay after the [attempt]th failure: 2, 4, 8… seconds, capped at
-  /// one hour.
   static Duration backoff(int attempt) =>
       Duration(seconds: min(3600, pow(2, attempt).toInt()));
 
-  /// Deliver every due event. Returns how many were delivered.
   Future<int> drain() {
     final running = _running;
     if (running != null) return running;
@@ -102,8 +84,6 @@ class OutboxDispatcher {
     return run;
   }
 
-  /// Fire-and-forget [drain] for "deliver soon" — errors are recorded on the
-  /// events themselves, never thrown at the caller.
   void kick() => unawaited(drain().catchError((Object _) => 0));
 
   Future<int> _drain() async {
@@ -124,14 +104,9 @@ class OutboxDispatcher {
     return delivered;
   }
 
-  /// When true, the dispatcher wakes itself for the next retry — so a failed
-  /// delivery is retried without waiting for another user action. Off for
-  /// dispatchers built ad hoc (tests, one-off drains).
   bool autoRetry = false;
   Timer? _retry;
 
-  /// One timer, only while undelivered events remain, set for the earliest
-  /// retry time. Nothing is scheduled when the outbox is clear.
   Future<void> _armRetry() async {
     _retry?.cancel();
     _retry = null;
@@ -181,7 +156,6 @@ class OutboxDispatcher {
           status: Value(exhausted ? OutboxStatus.failed : OutboxStatus.pending),
           attempts: Value(attempts),
           nextAttemptAt: Value(_now().add(backoff(attempts))),
-          // The type only — an error message could echo payload content.
           lastError: Value(error.runtimeType.toString()),
         ),
       );
@@ -190,12 +164,8 @@ class OutboxDispatcher {
     }
   }
 
-  /// Told about each failed delivery (no payload or error text).
   void Function({required bool exhausted})? onFailure;
 
-  /// One notification row per event: the event id is stored on the row and
-  /// uniquely indexed, so a retry after a crash between "inserted" and
-  /// "marked delivered" is a no-op instead of a duplicate.
   Future<void> _deliverNotification(
     OutboxEventRow event,
     Map<String, Object?> p,

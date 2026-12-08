@@ -1,9 +1,3 @@
-// The web build ships web/demo_seed.sqlite so browsers (Safari especially)
-// never generate the demo data themselves. It is committed, so it must stay
-// in step with the schema and the seeder. If this fails, regenerate it:
-//
-//   flutter test tool/demo_db/generate_demo_db_test.dart
-
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -16,7 +10,6 @@ void main() {
     final shipped = File('web/demo_seed.sqlite');
     expect(shipped.existsSync(), isTrue, reason: 'snapshot missing');
 
-    // Inspect a copy so opening it can never modify the committed file.
     final temp = await Directory.systemTemp.createTemp('demo-snapshot-');
     addTearDown(() => temp.delete(recursive: true));
     final copy = await shipped.copy(
@@ -40,7 +33,6 @@ void main() {
       Seeder.seedVersion,
       reason: 'seed data changed — regenerate the snapshot',
     );
-    // A demo account signs in with the documented password.
     final admin = await (db.select(
       db.users,
     )..where((u) => u.email.equals('admin@myhealth.demo'))).getSingleOrNull();

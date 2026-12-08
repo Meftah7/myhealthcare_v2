@@ -1,5 +1,3 @@
-/// Bottom sheets for the staff chart write actions: clinical note (P5-08),
-/// prescription and lab-result entry (P5-09).
 library;
 
 import 'package:flutter/material.dart';
@@ -99,9 +97,6 @@ class _SheetScaffold extends StatelessWidget {
   }
 }
 
-/// Reports failures inline on the sheet (via [error]) and successes with a
-/// snackbar after the sheet has closed — a failure keeps the sheet open with
-/// the entered data intact, so it needs the message to stay in view.
 String? _errorOf(BuildContext context, Result<Object?> result) =>
     switch (result) {
       Ok() => null,
@@ -114,8 +109,6 @@ String? _errorOf(BuildContext context, Result<Object?> result) =>
 void _reportOk(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }
-
-// --- clinical note ---------------------------------------------------------
 
 class _NoteSheet extends ConsumerStatefulWidget {
   const _NoteSheet({required this.patientId});
@@ -197,8 +190,6 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
   }
 }
 
-// --- prescription --------------------------------------------------------
-
 class _PrescribeSheet extends ConsumerStatefulWidget {
   const _PrescribeSheet({required this.patientId});
   final String patientId;
@@ -275,8 +266,6 @@ class _PrescribeSheetState extends ConsumerState<_PrescribeSheet> {
     );
   }
 }
-
-// --- lab result ---------------------------------------------------------
 
 class _LabSheet extends ConsumerStatefulWidget {
   const _LabSheet({required this.patientId});
@@ -401,8 +390,6 @@ class _LabSheetState extends ConsumerState<_LabSheet> {
     );
   }
 }
-
-// --- sick leave ----------------------------------------------------------
 
 class _SickLeaveSheet extends ConsumerStatefulWidget {
   const _SickLeaveSheet({required this.patientId});

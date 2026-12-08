@@ -1,6 +1,3 @@
-/// App-level "appointment confirmed" signal. Set on a successful booking so the
-/// checkmark animation (`AppointmentConfirmationOverlay`) can play *over* the
-/// navigation from the booking screen to Home.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +7,6 @@ class AppointmentConfirmation {
 
   final String message;
 
-  /// Bumped on every [AppointmentConfirmationController.show] so booking twice
-  /// in a row re-triggers the animation even with the same message.
   final int nonce;
 }
 

@@ -1,12 +1,3 @@
-/// Admin queue for sick leave doctors requested from a visit. Approving
-/// makes it the patient's certificate (and tells them); rejecting needs a
-/// reason, which the doctor is told. Until approved, the patient sees nothing.
-///
-/// On the shared server the queue is the clinic's issued sick-leave
-/// certificates: the doctor signed and issued them and the patient already
-/// has them. The administrator previews the issued PDF and confirms it or
-/// returns it for correction; the issuer is told and corrects it through
-/// the replacement flow. The server authorizes every read and decision.
 library;
 
 import 'dart:async';
@@ -346,7 +337,6 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
   }
 }
 
-/// Asks why the sick leave isn't approved; the doctor is told this reason.
 class _RejectDialog extends StatefulWidget {
   const _RejectDialog({this.title, this.hint, this.action});
 
@@ -399,7 +389,6 @@ class _RejectDialogState extends State<_RejectDialog> {
   }
 }
 
-/// Shared server: the review queue, straight from the server.
 class _SharedSickLeaveQueue extends ConsumerWidget {
   const _SharedSickLeaveQueue({required this.history, required this.query});
 
@@ -479,8 +468,6 @@ class _SharedReviewCard extends ConsumerStatefulWidget {
 class _SharedReviewCardState extends ConsumerState<_SharedReviewCard> {
   bool _busy = false;
 
-  /// Reused while the same decision is retried, so a retry after a lost
-  /// response returns the recorded decision instead of deciding twice.
   IdempotencyKey? _key;
   String? _keyAction;
 
@@ -505,7 +492,6 @@ class _SharedReviewCardState extends ConsumerState<_SharedReviewCard> {
         );
     if (!mounted) return;
     setState(() => _busy = false);
-    // A previous outcome with a Try again action would otherwise stay up.
     messenger.hideCurrentSnackBar();
     switch (result) {
       case Ok():
@@ -543,8 +529,6 @@ class _SharedReviewCardState extends ConsumerState<_SharedReviewCard> {
                     )
                   : describeFailure(t, failure).message,
             ),
-            // Long enough to read and retry, without following the
-            // reviewer to other screens.
             persist: false,
             duration: const Duration(seconds: 10),
             action: retryable
@@ -556,7 +540,6 @@ class _SharedReviewCardState extends ConsumerState<_SharedReviewCard> {
                 : null,
           ),
         );
-        // Someone else decided it, or it changed: show the current state.
         if (failure is ConflictFailure) {
           ref.invalidate(sharedSickLeaveReviewsProvider);
         }

@@ -1,6 +1,3 @@
-/// The admin's working-status pill for the app bar — visually the staff
-/// [PresenceMenu], but the status is a device-local preference
-/// ([adminStatusProvider]), not shared DB state.
 library;
 
 import 'dart:async';
@@ -13,8 +10,6 @@ import '../../../app/theme/theme.dart';
 import '../../../core/audio/app_sounds.dart';
 import '../../../l10n/app_localizations.dart';
 
-/// Translated label for an [AdminStatus] — a device-local UI preference, not
-/// a domain enum, so its label lives here rather than in `enum_labels.dart`.
 String _statusLabel(BuildContext context, AdminStatus status) {
   final t = AppLocalizations.of(context)!;
   return switch (status) {
@@ -25,7 +20,6 @@ String _statusLabel(BuildContext context, AdminStatus status) {
   };
 }
 
-/// Dot colour + icon for an [AdminStatus].
 ({Color color, IconData icon}) _meta(BuildContext context, AdminStatus status) {
   final scheme = Theme.of(context).colorScheme;
   final ramp = Theme.of(context).clinicalStatus;
@@ -92,8 +86,6 @@ class AdminStatusMenu extends ConsumerWidget {
             ),
           ),
       ],
-      // 40dp pill (matching the circle buttons beside it) centred in a 48dp
-      // tap target — PopupMenuButton hit-tests its child (DESIGN.md §8).
       child: SizedBox(
         height: 48,
         child: Center(

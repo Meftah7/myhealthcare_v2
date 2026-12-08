@@ -48,7 +48,6 @@ class _DocumentAccessScreenState extends ConsumerState<DocumentAccessScreen> {
   String? _account;
   Permission _permission = Permission.prepareDocument;
   GrantScope _scope = GrantScope.patient;
-  // Chosen with pickers, never typed as raw IDs.
   String? _scopeId;
   final _reason = TextEditingController();
   String? _patient;

@@ -1,11 +1,3 @@
-/// Family Network — linked family members (redesign v2 patient dashboard).
-///
-/// Add: choose a relationship first — last name auto-fills from the
-/// patient's own (Child or Sibling only), phone/email auto-fill from the
-/// patient's own (any relationship); every pre-filled field stays editable.
-/// Required: relationship, first name, last name. Optional: CPR, date of
-/// birth, gender, blood type. Edit reopens the same form pre-filled. Remove
-/// asks for confirmation before unlinking.
 library;
 
 import 'package:flutter/material.dart';
@@ -38,8 +30,6 @@ class FamilyNetworkSection extends ConsumerWidget {
 
   final Patient patient;
 
-  /// When true, drop the section header + outer card (the caller supplies the
-  /// surface) and move "Add" to a button at the top of the list.
   final bool embedded;
 
   @override
@@ -318,7 +308,6 @@ class _FamilyMemberFormState extends ConsumerState<_FamilyMemberForm> {
       text: existing?.dob == null ? '' : formatTypedDob(existing!.dob!),
     );
     _bloodType = TextEditingController(text: existing?.bloodType ?? '');
-    // Any relationship auto-fills phone/email from the patient's own.
     _phone = TextEditingController(
       text: existing?.phone ?? widget.patient.user.phone ?? '',
     );
@@ -352,8 +341,6 @@ class _FamilyMemberFormState extends ConsumerState<_FamilyMemberForm> {
   void _onRelationshipChanged(FamilyRelationship? r) {
     if (r == null) return;
     setState(() {
-      // Only overwrite an auto-filled (still-blank-for-this-purpose) last
-      // name — never clobber something the user already typed.
       final wasAutoFillable =
           _relationship == FamilyRelationship.child ||
           _relationship == FamilyRelationship.sibling;

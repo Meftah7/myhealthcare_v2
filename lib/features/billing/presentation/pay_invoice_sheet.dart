@@ -1,29 +1,3 @@
-/// The card sheet for settling an invoice.
-///
-/// This is a demo payment path. Card details are validated locally, used to
-/// build a masked descriptor ("Card ····4242"), and then discarded — nothing
-/// is stored or transmitted. The sheet says so, so nobody mistakes it for a
-/// real gateway.
-///
-/// Payment-security parity with the FirstSemMyHealth `pay_invoice` handler:
-///  - the CVC never leaves this sheet — it is validated here and never passed
-///    to any store (the PHP original simply never POSTs it);
-///  - only the last four digits + a masked descriptor are persisted, never the
-///    PAN (`billing_repository_impl.pay` writes `payment.maskedDescriptor`);
-///  - the invoice is only settled if it belongs to the signed-in patient and
-///    is still open (ownership + state checked inside the same query);
-///  - the fields opt out of keyboard learning / autocorrect so the PAN and CVC
-///    are not cached by the OS, and use the platform credit-card autofill;
-///  - an expired card is refused before the network call, and the month field
-///    can only hold 01–12.
-///
-/// If the patient has saved cards they pick one and enter only its CVC;
-/// otherwise (or by choosing "a different card") they type a full card.
-///
-/// Phase 5: one idempotency key per attempt, reused if the patient retries
-/// after a lost answer, replaced only after a definite outcome. A payment
-/// whose outcome is unknown is shown as "Confirming", never as paid; the
-/// patient can check its status, which asks the provider and never charges.
 library;
 
 import 'package:flutter/material.dart';
@@ -55,7 +29,6 @@ Future<void> showPayInvoiceSheet(BuildContext context, Invoice invoice) {
   );
 }
 
-/// `null` id = "use a different card".
 class _PayInvoiceSheet extends ConsumerStatefulWidget {
   const _PayInvoiceSheet({required this.invoice});
 
@@ -72,8 +45,6 @@ class _PayInvoiceSheetState extends ConsumerState<_PayInvoiceSheet> {
   final _expiry = TextEditingController();
   final _cvc = TextEditingController();
 
-  /// Which saved card is selected, or null for "a different card". Left unset
-  /// until the wallet loads.
   String? _selectedCardId;
   bool _choseNewCard = false;
   bool _initialisedSelection = false;
@@ -82,11 +53,8 @@ class _PayInvoiceSheetState extends ConsumerState<_PayInvoiceSheet> {
   bool _submitting = false;
   String? _error;
 
-  /// The current attempt. Kept across a retry after an unknown outcome so
-  /// the retry can never become a second charge.
   IdempotencyKey _key = IdempotencyKey.generate();
 
-  /// Sent, but the provider's answer has not been confirmed.
   bool _pending = false;
   String? _pendingMessage;
 
@@ -113,9 +81,6 @@ class _PayInvoiceSheetState extends ConsumerState<_PayInvoiceSheet> {
     final walletBalance = ref.watch(walletBalanceProvider).valueOrNull ?? 0;
     final walletCovers = walletBalance >= widget.invoice.totalAmount;
 
-    // First build after the wallet resolves: default to the patient's default
-    // card if it is usable, else the first card that isn't expired, else the
-    // new-card form.
     if (!_initialisedSelection && cardsAsync.hasValue) {
       _initialisedSelection = true;
       final usable = cards.where((c) => !c.isExpired).toList();
@@ -442,8 +407,6 @@ class _PayInvoiceSheetState extends ConsumerState<_PayInvoiceSheet> {
       case Ok():
         _paid();
       case Err(failure: final PaymentPendingFailure f):
-        // Unknown outcome: keep the key, so trying again can only complete
-        // this same payment.
         setState(() {
           _submitting = false;
           _pending = true;
@@ -451,8 +414,6 @@ class _PayInvoiceSheetState extends ConsumerState<_PayInvoiceSheet> {
           _error = null;
         });
       case Err(:final failure):
-        // A definite answer (declined, invalid): the next try is a new
-        // attempt.
         setState(() {
           _submitting = false;
           _pending = false;
@@ -471,7 +432,6 @@ class _PayInvoiceSheetState extends ConsumerState<_PayInvoiceSheet> {
     Navigator.of(context).pop();
   }
 
-  /// Asks the provider what became of the attempt. Never charges.
   Future<void> _checkStatus() async {
     final t = AppLocalizations.of(context)!;
     setState(() => _submitting = true);
@@ -506,8 +466,6 @@ class _PayInvoiceSheetState extends ConsumerState<_PayInvoiceSheet> {
   }
 }
 
-/// "Confirming your payment" — shown instead of success or failure while
-/// the provider's answer is unknown.
 class _PendingBox extends StatelessWidget {
   const _PendingBox({
     required this.message,

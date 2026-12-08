@@ -1,8 +1,3 @@
-/// Notifications centre — the patient's in-app messages, grouped by recency,
-/// with mark-as-read and a detail view.
-///
-/// Adaptive: full-width rows on compact, centred and capped at the shared max
-/// content width from medium up.
 library;
 
 import 'package:flutter/material.dart';
@@ -30,14 +25,12 @@ class NotificationsScreen extends ConsumerWidget {
     super.key,
   });
 
-  /// The role's persistent top-bar group — patient, staff or admin.
   final Widget topActions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final feed = ref.watch(myNotificationsProvider);
-    // Unknown (loading/failed) hides "mark all read"; the list shows why.
     final unread = ref.watch(unreadNotificationCountProvider) ?? 0;
     final gutter = WindowSize.of(context).gutter;
 
@@ -129,7 +122,6 @@ class NotificationsScreen extends ConsumerWidget {
   }
 }
 
-/// Icon + accent for each category.
 ({IconData icon, Color Function(ColorScheme) color}) _style(
   NotificationCategory c,
 ) {
@@ -177,7 +169,6 @@ class _NotificationTile extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Space.xxs),
       child: SurfaceCard(
-        // Unread: soft blue plus a readable "New" label (not colour alone).
         color: unread ? PatientPalette.of(context).softAccent : null,
         semanticLabel: unread
             ? '${notification.title}, ${AppLocalizations.of(context)!.paNewLabel}'

@@ -8,8 +8,6 @@ import '../../../l10n/app_localizations.dart';
 import 'health_tools_directory.dart';
 import 'tool_widgets.dart';
 
-/// Verified Bahrain National Portal ambulance/emergency number, 11 Oct 2026.
-/// This is a device phone action, never an in-app clinical dispatch.
 final emergencyPhoneUri = Uri(scheme: 'tel', path: '999');
 final emergencyDialerProvider = Provider<Future<bool> Function(Uri)>(
   (ref) =>
@@ -37,9 +35,7 @@ class _EmergencyServicesScreenState
     var opened = false;
     try {
       opened = await ref.read(emergencyDialerProvider)(emergencyPhoneUri);
-    } catch (_) {
-      /* A device without a dialer keeps the number visible. */
-    }
+    } catch (_) {}
     if (mounted) {
       setState(() {
         _opening = false;

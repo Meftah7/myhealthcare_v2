@@ -1,17 +1,3 @@
-/// Object-level authorization, enforced inside the repositories.
-///
-/// Every repository method that reads or changes patient, clinical, billing
-/// or administrative data asks this policy first. It takes the acting
-/// identity from [AuthContext] (set only by a real sign-in) and re-checks the
-/// account against the database on every call, so a deactivated account,
-/// changed role, expired session or revoked proxy grant stops working
-/// immediately — whatever the UI still has cached. Caller-supplied patient
-/// and staff IDs are treated as the *target* of the action and authorized
-/// against the principal, never trusted as the actor.
-///
-/// Denials throw [AccessDeniedFailure] and leave an `access.denied` audit
-/// entry. Checks run before any transaction opens, so a rollback can never
-/// swallow the audit row.
 library;
 
 import 'dart:async';
@@ -29,15 +15,6 @@ import '../../domain/identity/principal.dart';
 import 'access_snapshot.dart';
 import 'auth_context.dart';
 
-/// A live query gated on [authorize]: nothing reaches a listener until the
-/// check passes for each emission. A denial arrives as an error and closes
-/// the stream.
-///
-/// Broadcast, like drift's own query streams: the query subscription opens
-/// in the same call as the first listen and is cancelled with the last one,
-/// and the check runs again for every new first listener. (A
-/// single-subscription wrapper can be left paused by Riverpod with the query
-/// still attached, and drift then waits on it forever when it closes.)
 Stream<T> authorizedStream<T>(
   Future<void> Function() authorize,
   Stream<T> Function() open,
@@ -97,23 +74,11 @@ Stream<T> authorizedStream<T>(
   return controller.stream;
 }
 
-/// Which kind of patient data a read touches.
-///
-/// * [clinical] — records, vitals, medications, certificates, AI summaries.
-///   Staff need a care relationship; administrators get none.
-/// * [administrative] — demographics and bookings. Clinic-wide for staff
-///   (queues, search, schedules) and administrators.
-/// * [financial] — invoices, wallet, saved cards. Administrators only, on
-///   the clinic side.
 enum PatientDataScope { clinical, administrative, financial }
 
 class AccessPolicy {
   AccessPolicy(this._db, AuthContext context) : _context = context;
 
-  /// A policy that allows everything. Only for the seeder, migrations and
-  /// repository unit tests that exercise storage rules in isolation — the
-  /// app's providers always inject an enforcing policy (see `di.dart` and
-  /// `test/services/access_policy_test.dart`).
   AccessPolicy.unenforced(this._db) : _context = null;
 
   final AppDatabase _db;
@@ -200,8 +165,6 @@ class AccessPolicy {
     );
   }
 
-  /// React to access-table changes even when no clinical row changes. Expiry
-  /// wakes at the actual deadline rather than waiting for another DB write.
   Stream<AccessSnapshot> watchAuthorization() {
     late final StreamController<AccessSnapshot> controller;
     StreamSubscription<List<QueryRow>>? changes;
@@ -256,13 +219,8 @@ class AccessPolicy {
     return controller.stream;
   }
 
-  /// The acting account, for stamping `...ByAccountId` columns. Null when
-  /// unenforced.
   String? get actingAccountId => _context?.principal?.accountId;
 
-  /// The current principal after confirming the session is live and the
-  /// account behind it is still active with the same role. Null when
-  /// unenforced.
   Future<Principal?> principal() async {
     final context = _context;
     if (context == null) return null;
@@ -279,7 +237,6 @@ class AccessPolicy {
         'Your account is no longer available. Please sign in again.',
       );
     }
-    // A profile change must narrow an already-open session too.
     StaffRole? staffRole;
     if (row.role == UserRole.staff) {
       final profile = await (_db.select(
@@ -300,7 +257,6 @@ class AccessPolicy {
     );
   }
 
-  /// Require [permission] of the signed-in principal.
   Future<Principal?> require(
     Permission permission, {
     String? entityType,
@@ -319,8 +275,6 @@ class AccessPolicy {
     return p;
   }
 
-  /// Operational grants authorize a narrow action, never general chart access.
-  /// Department scope is derived from the visit, not a caller-supplied label.
   Future<Principal?> requireScoped(
     Permission permission, {
     String? patientId,
@@ -383,9 +337,6 @@ class AccessPolicy {
     return p;
   }
 
-  /// Clinical signing is independent of account role or operational presets.
-  /// Even an administrator needs an explicit signing grant, verified medical
-  /// licence, staff profile and a current care relationship.
   Future<Principal?> requireClinicalDocumentSigner({
     required String patientId,
     required String appointmentId,
@@ -428,7 +379,6 @@ class AccessPolicy {
     return p;
   }
 
-  /// A sensitive action: the password must have been proven recently.
   Future<Principal?> requireRecentAuthentication() async {
     final p = await principal();
     if (p == null) return null;
@@ -436,8 +386,6 @@ class AccessPolicy {
     return p;
   }
 
-  /// Read access to [patientId]'s data: the patient themself or an accepted
-  /// proxy, plus clinic roles as [PatientDataScope] describes.
   Future<void> readPatient(
     String patientId, {
     PatientDataScope scope = PatientDataScope.clinical,
@@ -473,9 +421,6 @@ class AccessPolicy {
     }
   }
 
-  /// Whether the principal may read [patientId]'s [scope] data — the same
-  /// rule as [readPatient], without denying (for redacting a field rather
-  /// than refusing the whole response). Always true when unenforced.
   Future<bool> canRead(
     String patientId, {
     PatientDataScope scope = PatientDataScope.clinical,
@@ -500,9 +445,6 @@ class AccessPolicy {
     };
   }
 
-  /// Patients the signed-in clinician has a care relationship with — one
-  /// query set for redacting a whole list. Null means "no restriction"
-  /// (unenforced); empty for non-clinicians.
   Future<Set<String>?> clinicallyVisiblePatientIds() async {
     final p = await principal();
     if (p == null) return null;
@@ -556,9 +498,6 @@ class AccessPolicy {
     };
   }
 
-  /// A patient-side action on [patientId]'s record, made by the patient or a
-  /// proxy holding a *manage* grant. Returns both identities so the write can
-  /// record who acted and for whom. Unenforced: the patient acts for self.
   Future<PatientSubject> actForPatient(
     String patientId,
     Permission permission, {
@@ -598,8 +537,6 @@ class AccessPolicy {
     );
   }
 
-  /// A staff action performed as [staffId]: the principal must *be* that
-  /// clinician and hold [permission].
   Future<Principal?> actAsStaff(
     String staffId,
     Permission permission, {
@@ -621,8 +558,6 @@ class AccessPolicy {
     return p;
   }
 
-  /// A clinical write by [staffId] about [patientId]: [actAsStaff] plus a
-  /// care relationship between them.
   Future<void> clinicalWrite({
     required String staffId,
     required String patientId,
@@ -648,8 +583,6 @@ class AccessPolicy {
     }
   }
 
-  /// A clinical write about [patientId] by whichever clinician is signed in
-  /// — for operations that do not name a clinician themselves.
   Future<Principal?> clinicalWriteAsCurrentStaff(
     String patientId,
     Permission permission, {
@@ -668,8 +601,6 @@ class AccessPolicy {
     return p;
   }
 
-  /// A caller-supplied "done by" ID (e.g. `adminId`, `createdByStaffId`)
-  /// must name the signed-in principal — it is recorded, never trusted.
   Future<Principal?> assertActor(
     String claimedAccountId, {
     String? entityType,
@@ -688,8 +619,6 @@ class AccessPolicy {
     return p;
   }
 
-  /// The principal is [accountId] itself, or an administrator holding
-  /// [adminPermission].
   Future<Principal?> selfOrAdmin(
     String accountId,
     Permission adminPermission, {
@@ -710,7 +639,6 @@ class AccessPolicy {
     return p;
   }
 
-  /// Staff (any clinician) or admin — shared operational queues.
   Future<Principal?> requireStaffOrAdmin({
     String? entityType,
     String? entityId,
@@ -728,13 +656,6 @@ class AccessPolicy {
     return p;
   }
 
-  /// A clinician has a care relationship with a patient when they share an
-  /// appointment, an active care-team assignment, or a walk-in the clinician
-  /// raised or claimed. (A message thread is not one: threads may only open
-  /// on top of an existing relationship.)
-  /// Historical appointments/walk-ins currently retain access; assignments
-  /// alone stop granting access at endedAt. Changing that retention policy
-  /// requires a separately agreed clinic policy.
   Future<bool> hasCareRelationship({
     required String staffId,
     required String patientId,
@@ -776,7 +697,6 @@ class AccessPolicy {
     return walkIn != null;
   }
 
-  /// The accepted proxy grant giving [accountId] access to [patientId].
   Future<ProxyGrant?> _proxyGrant(String patientId, String accountId) async {
     final row =
         await (_db.select(_db.familyLinks)..where(
@@ -798,8 +718,6 @@ class AccessPolicy {
     );
   }
 
-  /// Record a successful security-relevant action. Stamps the acting
-  /// account; [subjectPatientId] records whose data it touched.
   Future<void> audit(
     String action, {
     required String entityType,
@@ -843,15 +761,11 @@ class AccessPolicy {
               detail: Value(reason),
             ),
           );
-    } on Object {
-      // The denial stands even if the audit write fails.
-    }
+    } on Object {}
     throw const AccessDeniedFailure();
   }
 }
 
-/// Whether a stored job title's role may sign clinical work at all; object
-/// scope and verified credentials are checked separately.
 bool _canSign(String? jobTitle) => RolePermissions.forStaff(
   StaffRole.parse(jobTitle),
 ).contains(Permission.signEncounter);

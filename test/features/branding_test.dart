@@ -1,5 +1,3 @@
-// myhealth branding: the shared logo component, its assets, the lowercase
-// name, and the PDF mark applied only to versions issued with it.
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -24,9 +22,7 @@ void main() {
       final image = (await codec.getNextFrame()).image;
       expect(image.width, image.height, reason: asset);
       final pixels = (await image.toByteData())!;
-      // Top-left corner pixel is outside the rounded square: transparent.
       expect(pixels.getUint8(3), 0, reason: asset);
-      // Centre pixel is inside the mark: opaque.
       final centre = ((image.height ~/ 2) * image.width + image.width ~/ 2) * 4;
       expect(pixels.getUint8(centre + 3), 255, reason: asset);
     }
@@ -51,8 +47,6 @@ void main() {
     }
     expect(kBrandName, 'myhealth');
     expect(find.text('myhealth'), findsOneWidget);
-    // The standalone logo is labelled; the lockup's logo is decorative, so
-    // the brand is announced by its wordmark only.
     expect(find.bySemanticsLabel('myhealth'), findsNWidgets(2));
     semantics.dispose();
   });

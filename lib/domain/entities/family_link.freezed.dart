@@ -14,9 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$FamilyLink {
 
- String get id;/// The account whose data is being shared.
- String get ownerPatientId;/// The account being granted access.
- String get viewerPatientId; FamilyLinkPermission get permission; FamilyLinkStatus get status; DateTime get createdAt; DateTime? get respondedAt;
+ String get id; String get ownerPatientId; String get viewerPatientId; FamilyLinkPermission get permission; FamilyLinkStatus get status; DateTime get createdAt; DateTime? get respondedAt;
 /// Create a copy of FamilyLink
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -218,9 +216,7 @@ class _FamilyLink extends FamilyLink {
   
 
 @override final  String id;
-/// The account whose data is being shared.
 @override final  String ownerPatientId;
-/// The account being granted access.
 @override final  String viewerPatientId;
 @override final  FamilyLinkPermission permission;
 @override final  FamilyLinkStatus status;

@@ -1,4 +1,3 @@
-/// A patient risk flag from the rule engine or the AI layer (P1-10).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';

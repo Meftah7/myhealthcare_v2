@@ -1,7 +1,3 @@
-/// Health timeline (P2-08) with type filters + search (P2-09).
-///
-/// Merges medical records and vitals measurements into one reverse-chronological
-/// feed grouped by month.
 library;
 
 import 'package:flutter/material.dart';
@@ -27,7 +23,6 @@ import '../../patient/application/family_link_providers.dart';
 import '../../patient/application/patient_data_providers.dart';
 import '../../records/application/records_providers.dart';
 
-/// Record ids the AI flagged as key events (P3-11) — empty on any failure.
 final _keyEventRecordIdsProvider = Provider<Set<String>>((ref) {
   final summary = ref.watch(patientAiSummaryProvider);
   return summary.maybeWhen(
@@ -39,7 +34,6 @@ final _keyEventRecordIdsProvider = Provider<Set<String>>((ref) {
   );
 });
 
-/// One row in the merged feed.
 sealed class _Entry {
   DateTime get at;
   String get key;
@@ -71,8 +65,6 @@ class TimelineScreen extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// When true, render the filters + feed without a Scaffold/AppBar — the
-  /// Health Records screen supplies those.
   final bool embedded;
   final Widget? header;
   final Future<void> Function()? onRefresh;
@@ -295,8 +287,6 @@ class _FiltersState extends ConsumerState<_Filters> {
             icon: const Icon(Icons.description_outlined),
             label: ReadableLabel(t.paDocuments),
           ),
-          // Vitals always shows the signed-in patient's own data, so it is
-          // not offered while a linked family member's records are shown.
           if (ref.watch(selectedRecordsPatientProvider) == null) ...[
             const SizedBox(height: Space.xs),
             OutlinedButton.icon(
@@ -399,7 +389,6 @@ class _GroupedList extends ConsumerWidget {
     final keyEventIds = ref.watch(selectedRecordsPatientProvider) == null
         ? ref.watch(_keyEventRecordIdsProvider)
         : <String>{};
-    // Build a flat list with month headers.
     final items = <Widget>[];
     String? visitOf(_Entry entry) => switch (entry) {
       _RecordEntry(:final record) => record.appointmentId,
@@ -412,7 +401,6 @@ class _GroupedList extends ConsumerWidget {
       ),
       _VitalsEntry(:final vitals) => _VitalsTile(vitals: vitals),
     };
-    // One rounded card per month; visit groups are linked sub-headers.
     final palette = PatientPalette.of(context);
     final months = <String, List<Widget>>{};
     final groups = <(bool, String), List<_Entry>>{};
@@ -606,7 +594,6 @@ class _RecordTile extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: Space.xs),
-                  // Status as readable labels, never colour alone.
                   Wrap(
                     spacing: Space.xxs,
                     runSpacing: Space.xxs,

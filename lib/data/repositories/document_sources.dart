@@ -8,8 +8,6 @@ import '../../domain/enums.dart';
 import '../../domain/repositories/export_repository.dart';
 import '../db/app_database.dart';
 
-/// Source records are checked again at approval and issuance. A release is an
-/// immutable audit decision bound to the exact record and analyte fingerprint.
 class DocumentSources {
   DocumentSources(this.db);
   final AppDatabase db;

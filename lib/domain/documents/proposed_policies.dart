@@ -3,8 +3,6 @@ import '../repositories/document_service.dart';
 import '../repositories/export_repository.dart';
 import 'document_rules.dart';
 
-/// Proposed product defaults, not clinic-approved or legally certified text.
-/// Approval is an explicit, audited administrator operation per version.
 abstract final class ProposedDocumentPolicies {
   static List<DocumentPolicyDraft> all() => [
     ...sickLeave(),

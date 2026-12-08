@@ -260,7 +260,6 @@ class EncounterSteps extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
-      // Reads the device database: no server data in shared mode.
       ref.watch(sharedModeProvider)
       ? const SizedBox.shrink()
       : ref

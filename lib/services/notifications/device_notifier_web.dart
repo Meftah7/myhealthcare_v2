@@ -1,5 +1,3 @@
-/// Web: the browser Notification API. Alerts show only while the app is open
-/// in a tab; permission is the browser's, per site.
 library;
 
 import 'dart:js_interop';

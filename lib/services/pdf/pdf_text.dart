@@ -1,6 +1,3 @@
-/// Text extraction from untrusted PDF bytes, shared by the record import
-/// sheet and the shared-server pilot (SEC-PAT-10): magic-byte check, page and
-/// text caps, run off the UI isolate with a timeout.
 library;
 
 import 'dart:math' as math;
@@ -11,10 +8,8 @@ import 'package:syncfusion_flutter_pdf/pdf.dart';
 const maxPdfPages = 200;
 const maxExtractedChars = 200000;
 
-/// With [allowPrefix], accepts a short prefix before the header as Acrobat
-/// readers do. The parser still validates the document structure.
 bool looksLikePdf(Uint8List bytes, {bool allowPrefix = false}) {
-  const signature = [0x25, 0x50, 0x44, 0x46, 0x2D]; // %PDF-
+  const signature = [0x25, 0x50, 0x44, 0x46, 0x2D];
   if (bytes.length <= signature.length) return false;
   final last = allowPrefix
       ? math.min(bytes.length, 1024) - signature.length
@@ -31,11 +26,9 @@ bool looksLikePdf(Uint8List bytes, {bool allowPrefix = false}) {
   return false;
 }
 
-/// Top-level so [compute] can run it on a background isolate.
 String extractPdfText(Uint8List bytes) =>
     extractPdfTextWithCoverage(bytes, allowPartialPages: false).text;
 
-/// Reads one page at a time and stops at the page or text budget.
 ({String text, bool complete, List<int> unreadablePages})
 extractPdfTextWithCoverage(
   Uint8List bytes, {
@@ -52,7 +45,6 @@ extractPdfTextWithCoverage(
     final output = StringBuffer();
     final unreadablePages = <int>[];
     for (var page = 0; page < math.min(pageCount, maxPdfPages); page++) {
-      // Whole lines keep labels, values, units and flags together.
       final lines = extractor.extractTextLines(
         startPageIndex: page,
         endPageIndex: page,
@@ -105,7 +97,6 @@ extractPdfTextWithCoverage(
   }
 }
 
-/// Validates and extracts [bytes] on a background isolate (20 s cap).
 Future<String> extractPdfTextSafely(Uint8List bytes) async {
   if (!looksLikePdf(bytes)) throw const FormatException('not a PDF');
   final text = await compute(

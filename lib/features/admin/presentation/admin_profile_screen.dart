@@ -1,6 +1,3 @@
-/// Admin profile — a hub of tappable rows. Each section (account, preferences,
-/// clinic management) is its own page, reached from here and returned from with
-/// a back button. Mirrors the patient and staff Profile screens.
 library;
 
 import 'dart:async';
@@ -23,8 +20,6 @@ import 'admin_workspace_shared.dart';
 class AdminProfileScreen extends ConsumerWidget {
   const AdminProfileScreen({super.key});
 
-  /// Only pages with no other way in. Work and Reports open from Home; the
-  /// rest sit inside Clinic services, Documents or System configuration.
   List<(IconData, String, String)> _sections(
     BuildContext context,
     AppLocalizations t,

@@ -14,8 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Patient {
 
- User get user; String? get bloodType; List<String> get allergies; List<String> get chronicConditions; String? get emergencyContact;/// Version of the health profile; pass back as `expectedVersion`.
- int get profileVersion;
+ User get user; String? get bloodType; List<String> get allergies; List<String> get chronicConditions; String? get emergencyContact; int get profileVersion;
 /// Create a copy of Patient
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -241,7 +240,6 @@ class _Patient extends Patient {
 }
 
 @override final  String? emergencyContact;
-/// Version of the health profile; pass back as `expectedVersion`.
 @override@JsonKey() final  int profileVersion;
 
 /// Create a copy of Patient

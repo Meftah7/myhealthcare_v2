@@ -507,8 +507,6 @@ class _ScheduleState extends ConsumerState<AdminStaffScheduleScreen> {
           slotMinutes: slot,
         ),
     ];
-    // Preview first: the change is blocked until every booking it would
-    // leave uncovered has been moved to an authorized replacement.
     final preview = await ref
         .read(appointmentRepositoryProvider)
         .previewScheduleChange(staffId: staff!, templates: templates);
@@ -604,9 +602,6 @@ Future<String?> _reason(BuildContext context, String title) async {
   );
 }
 
-/// Lists the bookings a schedule change would leave uncovered and moves
-/// them to an authorized replacement (with a reason) before the change can
-/// be saved. Pops `true` only when they were all moved.
 class _ScheduleConflictDialog extends ConsumerStatefulWidget {
   const _ScheduleConflictDialog({
     required this.staffId,

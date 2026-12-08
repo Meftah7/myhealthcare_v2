@@ -114,7 +114,6 @@ class RecordActivityRepositoryImpl implements RecordActivityRepository {
         entityType: 'record',
         entityId: recordId,
       );
-      // A lost-response retry does not submit the same pending request twice.
       final prior =
           await (_db.select(_db.recordCorrections)
                 ..where(

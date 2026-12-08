@@ -1,6 +1,3 @@
-/// Terms and Conditions / Privacy Policy. Public (readable before signing
-/// in). A draft shows a banner and the owner's open items; approved text
-/// shows its version and date.
 library;
 
 import 'package:flutter/material.dart';

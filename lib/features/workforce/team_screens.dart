@@ -222,7 +222,6 @@ class _ThreadState extends ConsumerState<TeamThreadScreen> {
       await ref
           .read(workforceRepositoryProvider)
           .markRead(widget.id, messageId: marker);
-      // Refresh even if Back was pressed while the write was in flight.
       container.refresh(workforceDataProvider('conversations'));
     } catch (_) {
       if (mounted && lastRead == marker) lastRead = null;

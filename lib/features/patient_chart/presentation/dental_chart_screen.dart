@@ -1,6 +1,3 @@
-/// Dental chart (FDI) for one patient: a tooth grid showing what has been
-/// observed, planned and completed, and an append-only entry form bound to
-/// one of the patient's visits with this dentist.
 library;
 
 import 'dart:async';
@@ -35,7 +32,6 @@ final dentalEntriesProvider = FutureProvider.autoDispose
       ),
     );
 
-/// This patient's non-cancelled visits with the signed-in clinician.
 final _myVisitsProvider = FutureProvider.autoDispose
     .family<List<Appointment>, String>((ref, patientId) async {
       final me = ref.watch(currentUserProvider)?.id;
@@ -54,7 +50,6 @@ String _kindLabel(BuildContext c, DentalEntryKind k) => switch (k) {
   DentalEntryKind.completed => workText(c, 'Completed', 'مكتمل'),
 };
 
-/// The tooth's state from its entries: completed beats planned beats seen.
 DentalEntryKind? _toothState(List<DentalEntry> entries) {
   final planned = {
     for (final e in entries)
@@ -210,7 +205,6 @@ class _ToothButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: onTap,
-          // Minimum (not fixed) size: grows with the text scale.
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 48, minHeight: 52),
             child: Padding(
@@ -223,7 +217,6 @@ class _ToothButton extends StatelessWidget {
                     '$tooth',
                     style: TextStyle(color: s == null ? null : fg),
                   ),
-                  // State is shown by icon too, not by colour alone.
                   if (s != null) Icon(_icon(s), size: 14, color: fg),
                 ],
               ),

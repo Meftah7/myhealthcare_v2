@@ -1,8 +1,3 @@
-/// Allergies — a read-only, high-visibility list (P10-06).
-///
-/// The data lives on the patient profile (edited under Profile → Health); this
-/// screen just surfaces it prominently and links back to the editor. The same
-/// list is printed on every clinical PDF.
 library;
 
 import 'package:flutter/material.dart';

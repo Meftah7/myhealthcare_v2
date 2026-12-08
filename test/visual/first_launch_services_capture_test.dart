@@ -1,10 +1,3 @@
-// Real Flutter renders of the first-launch onboarding, the slow-start splash
-// and the service detail pages, with the bundled fonts. Writes PNGs only when
-// CAPTURE_DIR is set; otherwise skipped.
-//
-//   CAPTURE_DIR=docs/rebuild_screenshots/first_launch_services \
-//     flutter test test/visual/first_launch_services_capture_test.dart
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -94,7 +87,6 @@ void main() {
         'ui.textScale': text,
       };
 
-      // Slow-start splash.
       SharedPreferences.setMockInitialValues(prefs);
       var sp = await SharedPreferences.getInstance();
       final never = Completer<void>();
@@ -109,7 +101,6 @@ void main() {
           ),
         ),
       );
-      // The intro, then the waiting indicator.
       await tester.pump(kSplashDuration);
       await tester.pump();
       await _shot(tester, '${tag}_splash_loading');
@@ -117,7 +108,6 @@ void main() {
       await _shot(tester, '${tag}_splash_slow');
       await tester.pumpWidget(const SizedBox());
 
-      // Onboarding over a seeded app, then sign-in and service details.
       final db = newTestDatabase();
       await Seeder(db).run();
       SharedPreferences.setMockInitialValues(prefs);
@@ -141,7 +131,6 @@ void main() {
         ),
       );
       await _settle(tester);
-      // Past the splash intro, with the artwork decoded.
       await _settle(tester);
       await tester.runAsync(() async {
         final context = tester.element(find.byType(PageView));

@@ -1,9 +1,3 @@
-// Visual capture of the rebuilt patient screens with the real fonts, for
-// comparing against the approved blue design. Writes PNGs only when the
-// CAPTURE_DIR environment variable is set; otherwise skipped.
-//
-//   CAPTURE_DIR=/tmp/shots flutter test test/visual/patient_screens_capture_test.dart
-
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -123,7 +117,6 @@ void main() {
   testWidgets('capture patient screens', skip: skip, (tester) async {
     await _loadFonts();
 
-    // Signed-in patient: services, booking discovery and the drawer.
     var c = await _app(tester, email: 'patient3@myhealth.demo');
     for (final (route, name) in [
       (AppRoutes.patientServices, 'services_light'),
@@ -144,7 +137,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
 
-    // Signed-in patient, light and dark, English and Arabic.
     for (final (theme, locale) in const [
       ('light', 'en'),
       ('dark', 'en'),

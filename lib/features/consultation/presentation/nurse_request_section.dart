@@ -1,5 +1,3 @@
-/// In an open visit: send the patient to a nurse, and read what the nurse
-/// recorded when they come back.
 library;
 
 import 'dart:async';
@@ -21,7 +19,6 @@ import '../../workforce/workforce_repository.dart';
 import '../../workspace/workspace_repository.dart' show WorkspaceData;
 import '../../workspace/workspace_widgets.dart' show rows;
 
-/// The nursing records of one visit.
 final visitIntakesProvider = Provider.autoDispose
     .family<List<WorkspaceData>, String>((ref, appointmentId) {
       final data = ref.watch(workforceDataProvider('intakes')).valueOrNull;
@@ -31,7 +28,6 @@ final visitIntakesProvider = Provider.autoDispose
       ];
     });
 
-/// True while a nurse hasn't answered the doctor's request.
 final patientWithNurseProvider = Provider.autoDispose.family<bool, String>(
   (ref, appointmentId) => ref
       .watch(visitIntakesProvider(appointmentId))
@@ -72,7 +68,6 @@ class _NurseRequestState extends ConsumerState<NurseRequestSection> {
 
   @override
   Widget build(BuildContext context) {
-    // The shared server has no nurse requests yet.
     if (ref.watch(sharedModeProvider)) return const SizedBox.shrink();
     String t(String en, String ar) => workText(context, en, ar);
     final theme = Theme.of(context);

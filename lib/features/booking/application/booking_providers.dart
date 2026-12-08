@@ -1,4 +1,3 @@
-/// Booking flow state + no-show-ranked slot suggestions (P4-12, P4-14, P4-17).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,16 +18,10 @@ import '../../auth/application/session.dart';
 import '../../patient/application/family_link_providers.dart';
 import '../../patient/application/patient_data_providers.dart';
 
-/// The trained no-show model, loaded once from the bundled asset.
 final noShowModelProvider = FutureProvider<NoShowModel>(
   (ref) => NoShowModel.load(),
 );
 
-/// The departments an appointment can be booked in: those with at least one
-/// active clinician who sees patients (a doctor or dentist). Departments
-/// staffed only by receptionists or pharmacists — Reception, Pharmacy — are
-/// never offered, and a new clinical department appears as soon as it has a
-/// clinician.
 final departmentsProvider = FutureProvider<List<Department>>((ref) async {
   final departments = _unwrap(
     await ref.watch(departmentRepositoryProvider).all(),
@@ -41,9 +34,6 @@ final departmentsProvider = FutureProvider<List<Department>>((ref) async {
   return departments.where((d) => bookable.contains(d.id)).toList();
 });
 
-/// The clinicians in a department (id) who can be booked — for the "choose
-/// a doctor" step. Receptionists, pharmacists and nurses share departments'
-/// staff lists but don't take appointments, so they are left out.
 final departmentStaffProvider = FutureProvider.family<List<Staff>, String>((
   ref,
   departmentId,
@@ -54,16 +44,13 @@ final departmentStaffProvider = FutureProvider.family<List<Staff>, String>((
   return staff.where((s) => s.takesAppointments).toList();
 });
 
-/// The front desk's extra "clinic" choice for booking a nurse visit.
 const nursingChoice = '_nursing';
 
-/// Active nurses, for the front desk only.
 final deskNursesProvider = FutureProvider<List<Staff>>((ref) async {
   final staff = _unwrap(await ref.watch(userRepositoryProvider).allStaff());
   return staff.where((s) => s.isNurse && s.user.isActive).toList();
 });
 
-/// A candidate slot with its predicted no-show risk and a plain-language reason.
 class RankedSlot {
   const RankedSlot({
     required this.slot,
@@ -96,9 +83,6 @@ class BookingRequestDraft {
   final VisitType visitType;
   final String? reason;
 
-  /// Null = the account holder's own visit; otherwise the household
-  /// member's name, shown on the visit. The visit itself is attached to that
-  /// member's own patient record (see [BookingSubjectSelector]).
   final String? bookedForName;
 
   static const _keep = Object();
@@ -123,44 +107,29 @@ class BookingRequestDraft {
         : bookedForName as String?,
   );
 
-  /// A new department invalidates the clinician (who belongs to one
-  /// department) and the date picked for them; who the visit is for, the
-  /// visit type and the reason stay.
   BookingRequestDraft withDepartment(String id) => id == departmentId
       ? this
       : copyWith(departmentId: id, clearStaff: true, clearDate: true);
 
-  /// A new clinician invalidates the chosen date's slots (they are per
-  /// clinician) but not the date itself, which is re-checked for them.
   BookingRequestDraft withStaff(String id, {DateTime? date}) =>
       copyWith(staffId: id, date: date);
 }
 
-/// Scoped to the signed-in account: a sign-out or account switch discards
-/// any half-finished booking intent.
 final bookingDraftProvider = StateProvider<BookingRequestDraft>((ref) {
   ref.watch(currentUserProvider.select((u) => u?.id));
   return const BookingRequestDraft();
 });
 
-/// True while a confirmation is being written — the wizard disables every
-/// time and review action so a second booking cannot start.
 final bookingInFlightProvider = StateProvider<bool>((ref) {
   ref.watch(currentUserProvider.select((u) => u?.id));
   return false;
 });
 
-/// null = booking for the signed-in patient themself. Otherwise, a linked
-/// family account's id — set when the wizard is opened from "Book for
-/// [name]" on a "manage" linked account. Re-checked at [BookingController.
-/// confirm] time, never trusted from the UI alone.
 final bookingTargetPatientIdProvider = StateProvider<String?>((ref) {
   ref.watch(currentUserProvider.select((u) => u?.id));
   return null;
 });
 
-/// Whoever the current draft books a visit for — the signed-in patient, or
-/// the linked account being booked for.
 final _bookingSubjectProvider = FutureProvider<Patient>((ref) async {
   final targetId = ref.watch(bookingTargetPatientIdProvider);
   if (targetId == null) return ref.watch(patientProfileProvider.future);
@@ -191,15 +160,11 @@ final _bookingSubjectHistoryProvider = FutureProvider<List<Appointment>>((
   return ref.watch(linkedAppointmentsProvider(targetId).future);
 });
 
-/// Ranked open slots for the current draft (staff + date), best first.
 final rankedSlotsProvider = FutureProvider<List<RankedSlot>>((ref) async {
-  // Fresh availability for whoever is signed in (after login/restore).
   ref.watch(currentUserProvider.select((u) => u?.id));
   final draft = ref.watch(bookingDraftProvider);
   if (draft.staffId == null || draft.date == null) return const [];
 
-  // Authorize the booking subject before anything else, whether or not
-  // risk ranking is enabled.
   final patient = await ref.watch(_bookingSubjectProvider.future);
 
   final appts = ref.watch(appointmentRepositoryProvider);
@@ -261,7 +226,6 @@ final rankedSlotsProvider = FutureProvider<List<RankedSlot>>((ref) async {
     );
   }
 
-  // Best = lowest predicted no-show risk, earliest as the tie-breaker.
   ranked.sort((a, b) {
     final r = a.probability.compareTo(b.probability);
     return r != 0 ? r : a.slot.start.compareTo(b.slot.start);
@@ -269,9 +233,6 @@ final rankedSlotsProvider = FutureProvider<List<RankedSlot>>((ref) async {
   return ranked;
 });
 
-/// Up to three suggested times for the current draft, from aggregate clinic
-/// history (attendance and waiting time per weekday × hour) and the
-/// patient's own visits. Suggestions only — every open slot stays bookable.
 final slotRecommendationsProvider = FutureProvider<List<SlotRecommendation>>((
   ref,
 ) async {
@@ -290,8 +251,6 @@ final slotRecommendationsProvider = FutureProvider<List<SlotRecommendation>>((
   }
   final draft = ref.watch(bookingDraftProvider);
   final appts = ref.watch(appointmentRepositoryProvider);
-  // History only improves the order; if it can't be read, fall back to the
-  // earliest times rather than failing the booking step.
   final staffStats =
       (await appts.slotDemandStats(staffId: draft.staffId)).valueOrNull ??
       const <SlotDemandStat>[];
@@ -331,13 +290,8 @@ class BookingController {
   BookingController(this._ref);
   final Ref _ref;
 
-  /// One idempotency key per (patient, clinician, slot) booking attempt,
-  /// kept until it succeeds: tapping Confirm again after a failure or a lost
-  /// response retries the *same* booking and can never book it twice.
   final Map<String, IdempotencyKey> _attempts = {};
 
-  /// One confirmation at a time: a second tap (or a second slot's review)
-  /// while one is being written is refused, so no two visits are created.
   bool _inFlight = false;
 
   Future<Result<Appointment>> confirm(RankedSlot slot) async {
@@ -355,7 +309,6 @@ class BookingController {
       if (result case Err(
         :final failure,
       ) when failure is ConflictFailure || failure is ValidationFailure) {
-        // The slot was taken or has gone stale: reload real availability.
         _ref.invalidate(rankedSlotsProvider);
       }
       return result;
@@ -420,7 +373,6 @@ class BookingController {
     if (result case Ok(:final value)) {
       _attempts.remove(attempt);
       _ref.invalidate(rankedSlotsProvider);
-      // A household member's visit also shows in the account holder's list.
       _ref.invalidate(patientAppointmentsProvider);
       if (patientId != actingPatientId) {
         _ref.invalidate(linkedAppointmentsProvider(patientId));
@@ -438,10 +390,6 @@ class BookingController {
   }
 }
 
-/// Who the visit is for. A household member is booked under their own
-/// patient record (created on first use and reached through the account
-/// holder's proxy grant), so the visit, its notes and its invoice land on
-/// the right chart — the account holder and the patient stay distinct.
 class BookingSubjectSelector {
   BookingSubjectSelector(this._ref);
   final Ref _ref;

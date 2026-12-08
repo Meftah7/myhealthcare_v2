@@ -1,5 +1,3 @@
-/// Admin providers: user directory, departments, audit log, system stats
-/// (P5-14, P5-15, P5-17).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,8 +35,6 @@ final departmentsProvider = FutureProvider<List<Department>>((ref) async {
   return _unwrap(await ref.watch(departmentRepositoryProvider).all());
 });
 
-/// Active staff in a department — the "choose a doctor" list for the admin's
-/// book-for-patient sheet. Nurses are excluded (they don't take appointments).
 final adminDepartmentDoctorsProvider =
     FutureProvider.family<List<Staff>, String>((ref, departmentId) async {
       final staff = _unwrap(
@@ -49,7 +45,6 @@ final adminDepartmentDoctorsProvider =
           .toList();
     });
 
-/// A staff member's weekly working blocks — the admin schedule editor.
 final staffScheduleTemplatesProvider =
     FutureProvider.family<List<ScheduleTemplate>, String>((ref, staffId) async {
       return _unwrap(
@@ -81,8 +76,6 @@ final scheduleTemplateActionsProvider = Provider<ScheduleTemplateActions>(
   ScheduleTemplateActions.new,
 );
 
-/// Pending doctor→admin referral requests — the admin queue + a dashboard
-/// count.
 final pendingReferralRequestsProvider = FutureProvider<List<ReferralRequest>>((
   ref,
 ) async {
@@ -104,7 +97,6 @@ final pendingReferralRequestCountProvider = Provider<int>((ref) {
   return ref.watch(pendingReferralRequestsProvider).valueOrNull?.length ?? 0;
 });
 
-/// Sick leave doctors have requested, waiting for an administrator.
 final pendingSickLeaveRequestsProvider =
     FutureProvider<List<SickLeaveCertificate>>((ref) async {
       return _unwrap(await ref.watch(sickLeaveRepositoryProvider).requests());
@@ -123,11 +115,6 @@ final reviewedSickLeaveRequestsProvider =
       ]..sort((a, b) => b.reviewedAt!.compareTo(a.reviewedAt!));
     });
 
-/// The administrator's decision on a requested sick leave. Approving makes
-/// it the patient's certificate; rejecting returns it to the doctor. Either
-/// way the person affected is told at once: the decision queues their
-/// notification and this delivers it, rather than leaving it until the app
-/// next starts.
 class AdminSickLeaveActions {
   AdminSickLeaveActions(this._ref);
 
@@ -160,14 +147,10 @@ final adminSickLeaveActionsProvider = Provider<AdminSickLeaveActions>(
   AdminSickLeaveActions.new,
 );
 
-/// Shared server: the administrator review queues, server-authorized.
 final sharedAdminReviewsProvider = Provider<SharedAdminReviewRepository>(
   (ref) => SharedAdminReviewRepository(ref.watch(sharedClientProvider)),
 );
 
-/// Issued sick-leave certificates awaiting review (`false`) or already
-/// reviewed (`true`). The Home count and the Requests list both read the
-/// pending one, so they always agree.
 final sharedSickLeaveReviewsProvider =
     FutureProvider.family<List<SharedSickLeaveReview>, bool>((
       ref,
@@ -180,11 +163,8 @@ final sharedSickLeaveReviewsProvider =
       );
     });
 
-/// The unfiltered To check queue that backs the Home count.
 const pendingOnlinePayments = (history: false, query: '');
 
-/// Online payment submissions: unresolved (`history: false`) or decided,
-/// searched on the server by patient, invoice or payment reference.
 final sharedOnlinePaymentsProvider =
     FutureProvider.family<
       SharedOnlinePaymentQueue,
@@ -201,7 +181,6 @@ final pendingSickLeaveRequestCountProvider = Provider<int>((ref) {
   return ref.watch(pendingSickLeaveRequestsProvider).valueOrNull?.length ?? 0;
 });
 
-/// requesting staff id → display name, for the referral-request queue rows.
 final referralRequesterNamesProvider = FutureProvider<Map<String, String>>((
   ref,
 ) async {
@@ -211,8 +190,6 @@ final referralRequesterNamesProvider = FutureProvider<Map<String, String>>((
   return {for (final s in staff) s.id: clinicianName(s.fullName)};
 });
 
-/// Hospitals the admin can refer a patient out to. A short fixed list for the
-/// demo — the same facilities the seeded external records use.
 const kReferralHospitals = [
   'Salmaniya Medical Complex',
   'King Hamad University Hospital',
@@ -222,11 +199,8 @@ const kReferralHospitals = [
   'Ibn Al-Nafees Hospital',
 ];
 
-/// How many pages of the audit log are shown ("Load more" adds one).
 final auditLogPagesProvider = StateProvider<int>((ref) => 1);
 
-/// The audit log, paged — it says when older entries exist rather than
-/// silently stopping at a cap.
 final auditLogPageProvider = FutureProvider<Page<AuditEntry>>((ref) async {
   final pages = ref.watch(auditLogPagesProvider);
   final repo = ref.watch(auditRepositoryProvider);
@@ -246,7 +220,6 @@ final auditLogProvider = FutureProvider<List<AuditEntry>>(
   (ref) async => (await ref.watch(auditLogPageProvider.future)).items,
 );
 
-/// User feedback / issue reports, optionally filtered by status.
 final feedbackProvider =
     FutureProvider.family<List<UserFeedback>, FeedbackStatus?>((
       ref,
@@ -257,18 +230,15 @@ final feedbackProvider =
       );
     });
 
-/// Count of open feedback reports — a dashboard stat.
 final openFeedbackCountProvider = FutureProvider<int>((ref) async {
   final list = await ref.watch(feedbackProvider(FeedbackStatus.open).future);
   return list.length;
 });
 
-/// The AI usage log, optionally filtered to one feature.
 final aiUsageProvider = FutureProvider.family<List<AiUsageEntry>, AiFeature?>((
   ref,
   feature,
 ) async {
-  // The newest page; the screen states the limit (PageLimits.maxSize).
   final page = _unwrap(
     await ref
         .watch(aiUsageRepositoryProvider)
@@ -296,7 +266,6 @@ class SystemStats {
   final int openFlags;
 }
 
-/// Every invoice, optionally filtered by status — the admin billing overview.
 final allInvoicesProvider =
     FutureProvider.family<List<Invoice>, InvoiceStatus?>((ref, status) async {
       return _unwrap(
@@ -304,7 +273,6 @@ final allInvoicesProvider =
       );
     });
 
-/// Payment history for one invoice — charges, desk payments and refunds.
 final invoicePaymentsProvider =
     FutureProvider.family<List<PaymentTransaction>, String>((
       ref,
@@ -329,8 +297,6 @@ final adminInvoiceTransactionsProvider =
       ];
     });
 
-/// User IDs with an unresolved password-reset request — backs the "reset
-/// requested" badge on their row in User management.
 final pendingPasswordResetUserIdsProvider = FutureProvider<Set<String>>((
   ref,
 ) async {
@@ -341,13 +307,11 @@ final pendingPasswordResetUserIdsProvider = FutureProvider<Set<String>>((
   );
 });
 
-/// Count of unpaid (pending) invoices — a dashboard stat.
 final unpaidInvoiceCountProvider = FutureProvider<int>((ref) async {
   final list = await ref.watch(allInvoicesProvider(null).future);
   return list.where((i) => i.status == InvoiceStatus.pending).length;
 });
 
-/// Every appointment in a ±1 year window — the admin all-appointments view.
 final allAppointmentsProvider = FutureProvider<List<Appointment>>((ref) async {
   ref.watch(workspaceChangesProvider);
   final now = DateTime.now();
@@ -390,7 +354,6 @@ final adminAppointmentByIdProvider =
       return [_unwrap(await ref.watch(appointmentRepositoryProvider).byId(id))];
     });
 
-/// Patient id → full name, for the cross-patient admin lists.
 final adminPatientNamesProvider = FutureProvider<Map<String, String>>((
   ref,
 ) async {
@@ -400,7 +363,6 @@ final adminPatientNamesProvider = FutureProvider<Map<String, String>>((
   return {for (final p in patients) p.id: p.fullName};
 });
 
-/// Staff id → full name, for the admin appointment list.
 final adminStaffNamesProvider = FutureProvider<Map<String, String>>((
   ref,
 ) async {
@@ -410,7 +372,6 @@ final adminStaffNamesProvider = FutureProvider<Map<String, String>>((
   };
 });
 
-/// Directory counts. Deactivated accounts are not counted.
 final systemStatsProvider = FutureProvider.autoDispose<SystemStats>((
   ref,
 ) async {
@@ -438,8 +399,6 @@ class AdminActions {
   AdminActions(this._ref);
   final Ref _ref;
 
-  /// Idempotency keys for in-flight consequential actions, kept until they
-  /// succeed so a retry is the same action, not a second one.
   final Map<String, IdempotencyKey> _attempts = {};
 
   Result<T>? _denyUnlessAdmin<T>() {
@@ -540,14 +499,11 @@ class AdminActions {
           adminId: adminId,
         );
     if (r.isOk) {
-      // Clears the "reset requested" badge — this is the resolution.
       _ref.invalidate(pendingPasswordResetUserIdsProvider);
     }
     return r;
   }
 
-  /// Book a visit on a patient's behalf. Goes straight in as `booked`; the
-  /// clinician accepts it from their queue like any other.
   Future<Result<Appointment>> bookForPatient({
     required String patientId,
     required String staffId,
@@ -575,7 +531,6 @@ class AdminActions {
             reasonText: reason,
             idempotencyKey: key,
             enabledReminderChannels: const {ReminderChannel.push},
-            // Recorded with the booking, delivered through the outbox.
             notify: [
               NewNotification(
                 recipientId: patientId,
@@ -607,15 +562,6 @@ class AdminActions {
     return r;
   }
 
-  /// Refer a patient — to another department inside the clinic, or out to
-  /// another hospital. Both land as a `referral` record on the patient's
-  /// history and notify the patient. A **department** referral also opens a
-  /// walk-in queue ticket in that department; an **external** referral's record
-  /// is downloadable by the patient as a referral letter (`sourceFacility` set,
-  /// `body` = the reason).
-  ///
-  /// [departmentId] must be set for a department referral (its walk-in ticket).
-  /// [sourceAppointmentId] links back to the visit a doctor requested it from.
   Future<Result<MedicalRecord>> referPatient({
     required String patientId,
     required String destination,
@@ -629,9 +575,6 @@ class AdminActions {
     if (denied != null) return denied;
     final adminId = _ref.read(currentUserProvider)?.id;
     final trimmedReason = reason.trim();
-    // The referral letter, the walk-in ticket (department referrals) and the
-    // patient's notice commit together; the notice is then delivered from
-    // the outbox. A retry of the same referral returns the same letter.
     final attempt = '$patientId|$destination|$external|$trimmedReason';
     final key = _attempts.putIfAbsent(attempt, IdempotencyKey.generate);
     final r = await Result.guardAsync(
@@ -674,7 +617,6 @@ class AdminActions {
               'To $destination. Reason: $trimmedReason. A referral letter is '
               'in your Records.';
         } else {
-          // Department referral → a walk-in queue ticket.
           final ticket = departmentId == null
               ? null
               : (await _ref
@@ -720,7 +662,6 @@ class AdminActions {
     return r;
   }
 
-  /// The admin queue calls this: run the referral, then close the request.
   Future<Result<MedicalRecord>> actionReferralRequest({
     required ReferralRequest request,
     required String destination,
@@ -749,7 +690,6 @@ class AdminActions {
           reason: request.reason,
           departmentId: departmentId,
           sourceAppointmentId: request.appointmentId,
-          // The requesting doctor's priority carries onto the letter.
           urgency: request.priority == WorkPriority.urgent
               ? ReferralUrgency.urgent
               : ReferralUrgency.routine,
@@ -813,7 +753,6 @@ class AdminActions {
     return r;
   }
 
-  /// Send a message to every patient / every staff member / everyone.
   Future<Result<int>> broadcast({
     required NotificationAudience audience,
     required NotificationCategory category,
@@ -842,7 +781,6 @@ class AdminActions {
     return r;
   }
 
-  /// Raise a bill for a patient — 10% tax, due in 30 days.
   Future<Result<Invoice>> issueInvoice({
     required String patientId,
     required double subtotal,
@@ -882,7 +820,6 @@ class AdminActions {
     if (invoiceId != null) _ref.invalidate(invoicePaymentsProvider(invoiceId));
   }
 
-  /// Record money taken at the desk against an open invoice.
   Future<Result<Invoice>> recordDeskPayment({
     required String invoiceId,
     required String receipt,
@@ -903,7 +840,6 @@ class AdminActions {
     return r;
   }
 
-  /// Refund part or all of a settled payment.
   Future<Result<PaymentTransaction>> refundPayment({
     required PaymentTransaction payment,
     required double amount,
@@ -924,7 +860,6 @@ class AdminActions {
     return r;
   }
 
-  /// Ask the provider about one payment or all unresolved payments.
   Future<Result<int>> reconcilePayments({
     String? transactionId,
     String? invoiceId,
@@ -938,7 +873,6 @@ class AdminActions {
     return r;
   }
 
-  /// Admin cancels an open invoice.
   Future<Result<Invoice>> setInvoiceStatus({
     required String id,
     required InvoiceStatus status,
@@ -963,7 +897,6 @@ class AdminActions {
     return r;
   }
 
-  /// Mark a feedback report resolved / re-open it.
   Future<Result<void>> setFeedbackStatus({
     required String id,
     required FeedbackStatus status,

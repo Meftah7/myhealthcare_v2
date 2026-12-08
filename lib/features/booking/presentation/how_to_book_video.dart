@@ -1,7 +1,3 @@
-/// The "How to book an appointment" walkthrough video, shown at the top of
-/// the Specialty guide (where "Need help choosing a clinic?" → "Yes, Please"
-/// leads). The video is bundled with the app and only loaded when the patient
-/// taps play; they can pause, stop, scrub and open it full screen.
 library;
 
 import 'dart:async';
@@ -174,7 +170,6 @@ class _HowToBookVideoCardState extends State<HowToBookVideoCard> {
   }
 }
 
-/// Before the video is loaded: a large play button.
 class _Poster extends StatelessWidget {
   const _Poster({required this.loading, required this.onPlay});
 
@@ -204,7 +199,6 @@ class _Poster extends StatelessWidget {
   }
 }
 
-/// The video itself; tapping it plays or pauses.
 class _TapToToggle extends StatelessWidget {
   const _TapToToggle({required this.controller});
 
@@ -220,7 +214,6 @@ class _TapToToggle extends StatelessWidget {
   }
 }
 
-/// Play/pause, stop, the scrubbable progress bar, the time and full screen.
 class _VideoControls extends StatelessWidget {
   const _VideoControls({
     required this.controller,

@@ -1,9 +1,3 @@
-/// Payments — one screen for the patient's wallet balance, invoices and
-/// saved cards. Open invoices come first; wallet funds and saved cards load
-/// independently so an invoice failure does not hide payment controls.
-///
-/// Adaptive per DESIGN.md §6: a single column on compact, a two-column grid of
-/// receipt cards from medium up, capped at the shared max content width.
 library;
 
 import 'package:flutter/material.dart';
@@ -32,8 +26,6 @@ String money(double amount) => fmtBhd(amount);
 class PaymentsScreen extends ConsumerWidget {
   const PaymentsScreen({this.embedded = false, super.key});
 
-  /// When true, render the list without a Scaffold/AppBar — the Health
-  /// Records screen supplies those.
   final bool embedded;
 
   @override
@@ -148,7 +140,6 @@ class PaymentsScreen extends ConsumerWidget {
   }
 }
 
-/// Wallet funds remain separate from invoices and load independently.
 class _BalanceCard extends ConsumerWidget {
   const _BalanceCard();
 
@@ -192,7 +183,6 @@ class _BalanceCard extends ConsumerWidget {
   }
 }
 
-/// One column on compact, two from medium up.
 class _InvoiceGrid extends StatelessWidget {
   const _InvoiceGrid({required this.invoices, required this.compact});
 
@@ -230,8 +220,6 @@ class _InvoiceCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final t = AppLocalizations.of(context)!;
-    // A card payment for this bill was sent but not yet confirmed: it is
-    // neither paid nor payable again until the provider answers.
     final confirming =
         invoice.isPayable &&
         ref.watch(invoicesAwaitingConfirmationProvider).contains(invoice.id);
@@ -342,8 +330,6 @@ class _InvoiceCard extends ConsumerWidget {
   }
 }
 
-/// Every payment, top-up and refund, newest first (the latest ten). A failed
-/// read says so rather than showing an empty history.
 class _PaymentHistory extends ConsumerWidget {
   const _PaymentHistory();
 

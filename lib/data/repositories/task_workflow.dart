@@ -1,4 +1,3 @@
-/// Human-owned work, canonical source links and explicit handover acceptance.
 library;
 
 import 'dart:convert';
@@ -152,9 +151,7 @@ class TaskWorkflow {
           patientId: row.patientId,
         );
         result.add(row.toEntity());
-      } on AccessDeniedFailure {
-        /* A clinical relationship alone grants no team assignment. */
-      }
+      } on AccessDeniedFailure {}
     }
     return result;
   }
@@ -216,8 +213,6 @@ class TaskWorkflow {
         );
   }
 
-  /// Clinical responsibility stays with the current owner until all work in
-  /// this bundle is accepted. No patient details are sent in an offer notice.
   Future<void> offer({
     required String actor,
     required Map<String, int> tasks,
@@ -296,7 +291,6 @@ class TaskWorkflow {
     });
   }
 
-  /// Only sender/count/expiry are returned before acceptance: no patient data.
   Future<List<({String bundle, String sender, int count, DateTime expires})>>
   pending(String actor) async {
     await access.actAsStaff(actor, Permission.manageTasks);
@@ -385,8 +379,6 @@ class TaskWorkflow {
               (data['version'] as int) + (data['urgent'] == true ? 1 : 0)) {
             throw const ConflictFailure('Work changed; request a fresh offer.');
           }
-          // Revalidate the sender's existing relationship and current ownership;
-          // never resurrect revoked access through an old invitation.
           if (row.staffId != data['owner'] ||
               (row.staffId != sender &&
                   row.coverageStaffId != sender &&
@@ -530,8 +522,6 @@ class TaskWorkflow {
     });
   }
 
-  /// Owner-independent source IDs make regeneration safe after reassignment.
-  /// Existing work is never reopened or automatically completed.
   Future<int> generate(String actor) async {
     await access.actAsStaff(actor, Permission.manageTasks);
     var added = 0;
@@ -749,7 +739,6 @@ class TaskWorkflow {
       )) {
         continue;
       }
-      // One task per unanswered message episode, independent of current cover.
       await add(
         'reply',
         m.id,

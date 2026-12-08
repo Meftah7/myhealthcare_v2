@@ -79,7 +79,6 @@ class _OverviewState extends ConsumerState<AdminWorkspaceOverview> {
             'تظهر الأعداد بعد قراءة جميع القوائم.',
           ),
         ),
-        // A failed read is never shown as "nothing to do".
         error: (e, _) => NavyFeatureCard(
           icon: Icons.error_outline,
           title: adminText(

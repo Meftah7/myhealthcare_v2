@@ -215,7 +215,6 @@ class RemoteDocumentService implements DocumentService {
     );
   });
 
-  /// The shared server offers no list; the desk checks by reference.
   @override
   Future<Result<List<IssuedDocument>>> pendingDeskCopies() async =>
       Err(ValidationFailure('Check the copy by its reference.'));

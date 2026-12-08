@@ -1,9 +1,3 @@
-// End to end against the real Node shared server (synthetic data only): the
-// administrator review queues the admin Home and Requests/Payments screens
-// read. A doctor issues a sick-leave certificate; the admin previews,
-// confirms or returns it. A patient submits an online payment; the admin
-// confirms it against the (test-only) simulated provider, and retries never
-// add a second ledger payment.
 @TestOn('vm')
 library;
 
@@ -65,7 +59,6 @@ void main() {
       (await c.request(path, method: 'POST', body: body))
           as Map<String, dynamic>;
 
-  /// The doctor's existing issuance flow: prepare, submit, approve, issue.
   Future<String> issueSickLeave(SharedClient admin, String start) async {
     final doctor = await signIn('doctor@shared.demo');
     await post(admin, '/api/reauthenticate', {'password': _password});
@@ -122,7 +115,6 @@ void main() {
     )).valueOrNull!;
     expect(confirmed.status, SharedReviewStatus.confirmed);
     expect(confirmed.reviewerName, 'Synthetic Admin');
-    // Retrying with the same key returns the recorded decision.
     expect(
       (await reviews.decideSickLeave(
         item,
@@ -131,7 +123,6 @@ void main() {
       )).valueOrNull!.reviewedAt,
       confirmed.reviewedAt,
     );
-    // A second decision on the same document is refused.
     expect(
       (await reviews.decideSickLeave(
         item,

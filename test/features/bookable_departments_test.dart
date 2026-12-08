@@ -1,7 +1,3 @@
-// Booking offers only departments and staff that see patients: Reception and
-// Pharmacy (receptionists, pharmacists) are never offered, and the booking
-// service refuses them even if asked directly.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';

@@ -1,7 +1,3 @@
-// End-to-end integration (P6-05): seed → patient logs in and books an
-// AI-ranked slot → the assigned staff member logs in and sees that appointment
-// on their week and the patient in their panel.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -13,8 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_database.dart';
 
-/// Seeded staff ids are `staff_01`…`staff_12`; the matching demo email is
-/// `staff<n>@myhealth.demo` with no leading zero.
 String _staffEmail(String staffId) {
   final n = int.parse(staffId.substring('staff_'.length));
   return 'staff$n@myhealth.demo';
@@ -38,7 +32,6 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    // --- patient books -------------------------------------------------
     final login = await container
         .read(sessionProvider.notifier)
         .login(email: 'patient3@myhealth.demo', password: Seeder.demoPassword);
@@ -51,7 +44,6 @@ void main() {
     );
     final chosenStaff = deptStaff.first;
 
-    // Land on a clinic day (Sun–Thu; templates skip Fri/Sat).
     var date = DateTime.now().add(const Duration(days: 2));
     while (date.weekday == DateTime.friday ||
         date.weekday == DateTime.saturday) {
@@ -71,7 +63,6 @@ void main() {
     expect(booked.isOk, isTrue);
     final apptId = booked.valueOrNull!.id;
 
-    // --- assigned staff signs in and sees it ------------------------
     final staffLogin = await container
         .read(sessionProvider.notifier)
         .login(

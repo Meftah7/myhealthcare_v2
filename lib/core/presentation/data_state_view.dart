@@ -1,18 +1,3 @@
-/// One widget for every state a read can be in (Phase 6).
-///
-/// Built on the Phase 2 [DataState] contract, so a screen cannot confuse "we
-/// don't know" with "there is nothing":
-///
-/// * **loading** — a placeholder that keeps the layout stable;
-/// * **refreshing** — the data, with a thin progress line;
-/// * **stale / offline** — the data, with when it was last current;
-/// * **failed with previous data** — the data, with a banner saying the
-///   refresh failed and a retry;
-/// * **failed with nothing** — an error with a retry, never an empty state;
-/// * **conflict** — the data, with a reload;
-/// * **access lost** — the boundary, with sign-in when the session ended;
-/// * **ready** — the content, or the empty state *only* after a successful
-///   read that returned nothing.
 library;
 
 import 'package:flutter/material.dart';
@@ -47,22 +32,16 @@ class AsyncDataView<T> extends StatelessWidget {
   final AsyncValue<T> value;
   final Widget Function(BuildContext context, T data) builder;
 
-  /// Whether [T] counts as "nothing to show"; [empty] is shown then — but
-  /// only for a successful, current read.
   final bool Function(T data)? isEmpty;
   final Widget? empty;
   final Widget? loading;
 
-  /// Re-read (also used for conflict reloads).
   final VoidCallback? onRetry;
   final VoidCallback? onSignIn;
 
-  /// When the data was last read successfully, if tracked.
   final DateTime? fetchedAt;
   final Duration staleAfter;
 
-  /// True when [builder] returns a scrollable that should take the remaining
-  /// height (a full-screen list); false for an inline section.
   final bool fill;
 
   @override
@@ -235,8 +214,6 @@ class _Banner extends StatelessWidget {
   }
 }
 
-/// Protected content is gone: say why, and offer sign-in when the session
-/// ended (never a retry that cannot succeed).
 class AccessBoundaryView extends StatelessWidget {
   const AccessBoundaryView({
     this.sessionEnded = false,

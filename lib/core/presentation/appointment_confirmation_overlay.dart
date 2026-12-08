@@ -1,7 +1,3 @@
-/// A full-screen checkmark that confirms a booked appointment. Unlike a dialog,
-/// this lives *above* the router (mounted from `MaterialApp.router`'s `builder`),
-/// so it stays on screen while the app navigates from the booking flow to Home
-/// underneath it, then fades itself out.
 library;
 
 import 'dart:async';
@@ -69,11 +65,6 @@ class _AppointmentConfirmationOverlayState
       }
     });
 
-    // Read on this widget's own context, not inside `AnimatedBuilder`'s
-    // `builder` below (whose `context` parameter shadows this one) — a
-    // rebuild triggered purely by the ambient Theme changing (an in-session
-    // light/dark toggle) doesn't reliably reach a nested builder callback
-    // otherwise, leaving this overlay on the previous theme's colors.
     final theme = Theme.of(context);
     final reduce = Motion.reduced(context);
 

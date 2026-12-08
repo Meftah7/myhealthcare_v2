@@ -1,14 +1,3 @@
-/// `Result<T>` — an explicit success-or-[Failure] return type (task P0-08).
-///
-/// Every repository and service method returns this instead of throwing, so
-/// callers must deal with the failure path. Pattern-match it:
-///
-/// ```dart
-/// switch (await repo.load()) {
-///   case Ok(:final value): show(value);
-///   case Err(:final failure): showError(failure.message);
-/// }
-/// ```
 library;
 
 import 'package:flutter/foundation.dart';
@@ -19,7 +8,6 @@ import 'failures.dart';
 sealed class Result<T> {
   const Result();
 
-  /// Run [body], converting any thrown object into an [UnexpectedFailure].
   static Result<T> guard<T>(T Function() body) {
     try {
       return Ok(body());
@@ -30,7 +18,6 @@ sealed class Result<T> {
     }
   }
 
-  /// Async form of [guard].
   static Future<Result<T>> guardAsync<T>(Future<T> Function() body) async {
     try {
       return Ok(await body());
@@ -54,20 +41,17 @@ sealed class Result<T> {
     Err(:final failure) => failure,
   };
 
-  /// Collapse both branches to one value.
   R fold<R>(R Function(T value) onOk, R Function(Failure failure) onErr) =>
       switch (this) {
         Ok(:final value) => onOk(value),
         Err(:final failure) => onErr(failure),
       };
 
-  /// Transform the success value, leaving a failure untouched.
   Result<R> map<R>(R Function(T value) transform) => switch (this) {
     Ok(:final value) => Ok(transform(value)),
     Err(:final failure) => Err(failure),
   };
 
-  /// Chain another fallible step.
   Result<R> flatMap<R>(Result<R> Function(T value) transform) => switch (this) {
     Ok(:final value) => transform(value),
     Err(:final failure) => Err(failure),

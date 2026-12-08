@@ -1,11 +1,3 @@
-/// Staff Home dispatch for roles without clinical chart access, and the
-/// sheets those roles act through: the front-desk booking sheet and issued-
-/// copy check, the pharmacy outcome and stock sheets, and the unassigned-role
-/// notice. The reception and pharmacy tabs live in `front_desk.dart` and
-/// `pharmacy_work.dart` (re-exported here).
-///
-/// Every action here is re-authorized by its repository; these screens only
-/// decide what to offer.
 library;
 
 export 'front_desk.dart'
@@ -58,8 +50,6 @@ import '../../tasks/presentation/task_detail_screen.dart' show workText;
 import '../../../app/shared_mode.dart';
 import 'staff_top_actions.dart';
 
-/// The Today workspace for a non-clinical staff role, or `null` to keep the
-/// clinical dashboard.
 Widget? roleWorkspaceFor(Set<Permission> permissions) {
   if (permissions.contains(Permission.readPatientChart)) return null;
   if (permissions.contains(Permission.dispenseMedication)) {
@@ -80,12 +70,6 @@ String staffFailureText(Object e) => e is Exception || e is Error
     ? e.toString()
     : (e as dynamic).message as String? ?? '$e';
 
-// ---------------------------------------------------------------------------
-// Front desk
-// ---------------------------------------------------------------------------
-
-/// Books one visit for [patient] at the front desk: department → clinician
-/// → day → an actually open slot → visit type → review → submit.
 class DeskBookingSheet extends ConsumerStatefulWidget {
   const DeskBookingSheet({
     required this.patient,
@@ -98,8 +82,6 @@ class DeskBookingSheet extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// From a nurse: the suggested clinic, their message (kept as the visit's
-  /// reason) and the nurse visit this booking answers.
   final String? initialDepartmentId;
   final String? reason;
   final String? fromNurseVisitId;
@@ -108,8 +90,6 @@ class DeskBookingSheet extends ConsumerStatefulWidget {
   final ReferralRequest? referral;
   final Staff? initialClinician;
 
-  /// Set when the book-for-a-patient flow already had staff confirm the
-  /// patient against their CPR / ID.
   final bool identityConfirmed;
 
   @override
@@ -117,7 +97,6 @@ class DeskBookingSheet extends ConsumerStatefulWidget {
 }
 
 class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
-  // One key per sheet: a retry after a lost response books once.
   final _key = IdempotencyKey.generate();
   late bool _identityChecked = widget.identityConfirmed;
   late String? _departmentId =
@@ -191,8 +170,6 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
             ..invalidate(adminUpcomingAppointmentsProvider)
             ..invalidate(workforceDataProvider('home'));
         case Err(:final failure):
-          // The patient and choices stay; a taken slot is refreshed so one
-          // of the remaining times can be chosen.
           _error = failure is ConflictFailure
               ? workText(
                   context,
@@ -209,7 +186,6 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
   Widget build(BuildContext context) {
     final booked = _booked;
     final departments = ref.watch(departmentsProvider);
-    // The front desk may also book a nurse visit.
     final offersNursing =
         widget.referral == null &&
         widget.fromNurseVisitId == null &&
@@ -497,11 +473,9 @@ class _DeskBookingState extends ConsumerState<DeskBookingSheet> {
   }
 }
 
-/// Front-desk administrative confirmation of an issued copy.
 class ConfirmCopySheet extends ConsumerStatefulWidget {
   const ConfirmCopySheet({this.reference, super.key});
 
-  /// Looked up as soon as the sheet opens.
   final String? reference;
 
   @override
@@ -560,8 +534,6 @@ class _ConfirmCopyState extends ConsumerState<ConfirmCopySheet> {
     });
   }
 
-  /// Plain status for the found copy; only a valid, ready copy can be
-  /// confirmed.
   (String, PatientAccent, bool) _status(IssuedDocument d) {
     if (d.validity != DocumentValidity.valid) {
       return (
@@ -758,10 +730,6 @@ class _ConfirmCopyState extends ConsumerState<ConfirmCopySheet> {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Pharmacy
-// ---------------------------------------------------------------------------
 
 final pharmacyStockProvider = FutureProvider.autoDispose<List<StockBatch>>(
   (ref) async => _unwrap(await ref.watch(pharmacyRepositoryProvider).stock()),
@@ -1053,10 +1021,6 @@ class _DispenseState extends ConsumerState<DispenseSheet> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Unknown role
-// ---------------------------------------------------------------------------
-
 class UnassignedRoleWorkspace extends ConsumerWidget {
   const UnassignedRoleWorkspace({super.key});
 
@@ -1087,7 +1051,6 @@ class UnassignedRoleWorkspace extends ConsumerWidget {
   }
 }
 
-/// Records a received batch (item, batch number, expiry, quantity).
 class ReceiveStockSheet extends ConsumerStatefulWidget {
   const ReceiveStockSheet({super.key});
 

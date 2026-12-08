@@ -1,10 +1,3 @@
-// Same-size renders of the real app after sign-in — patient, reception and
-// pharmacy — so the bottom bars can be compared directly, plus each staff
-// tab, Arabic, the largest text setting and the laptop sidebar. Writes PNGs
-// only when CAPTURE_DIR is set; otherwise skipped.
-//
-//   CAPTURE_DIR=docs/rebuild_screenshots/staff_navigation \
-//     flutter test test/visual/staff_navigation_capture_test.dart
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -55,7 +48,6 @@ Future<void> _loadFonts() async {
 void main() {
   const phone = Size(390, 844);
   final shots = <(String, String, String, Size, String, String)>[
-    // name, account, route, size, locale, text size
     ('1_patient_home', 'patient1', AppRoutes.patientHome, phone, 'en', 'small'),
     (
       'admin_phone_home',

@@ -14,10 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$StaffTask {
 
- String get id; String get staffId; String get title; TaskKind get kind; TaskStatus get status; double get ruleScore; DateTime get createdAt; String? get patientId; DateTime? get dueAt; double? get aiPriorityScore; String? get aiRationale; WorkPriority get priority;/// A clinician covering the task (escalation, or off-duty cover). The
-/// owner ([staffId]) stays accountable.
- String? get coverageStaffId; DateTime? get escalatedAt;/// When waiting/blocked work is next reviewed (distinct from [dueAt]).
- DateTime? get nextReviewAt; int get version;
+ String get id; String get staffId; String get title; TaskKind get kind; TaskStatus get status; double get ruleScore; DateTime get createdAt; String? get patientId; DateTime? get dueAt; double? get aiPriorityScore; String? get aiRationale; WorkPriority get priority; String? get coverageStaffId; DateTime? get escalatedAt; DateTime? get nextReviewAt; int get version;
 /// Create a copy of StaffTask
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -239,11 +236,8 @@ class _StaffTask extends StaffTask {
 @override final  double? aiPriorityScore;
 @override final  String? aiRationale;
 @override@JsonKey() final  WorkPriority priority;
-/// A clinician covering the task (escalation, or off-duty cover). The
-/// owner ([staffId]) stays accountable.
 @override final  String? coverageStaffId;
 @override final  DateTime? escalatedAt;
-/// When waiting/blocked work is next reviewed (distinct from [dueAt]).
 @override final  DateTime? nextReviewAt;
 @override@JsonKey() final  int version;
 

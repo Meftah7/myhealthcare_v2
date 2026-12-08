@@ -1,6 +1,3 @@
-// People & Access: a staff profile is split into identity, role, credentials,
-// scoped permissions and temporary cover; access forms use pickers, never
-// raw ID fields.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

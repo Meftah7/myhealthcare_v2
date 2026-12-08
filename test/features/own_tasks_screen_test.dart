@@ -1,5 +1,3 @@
-// The Tasks screen on a phone: add, open, edit and remove an own to-do.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +7,6 @@ import 'package:myhealthcare/core/di.dart';
 
 import '../support/sessions.dart';
 
-/// Frames plus real time: the database answers on the real event loop.
 Future<void> _settle(WidgetTester tester, [int frames = 20]) async {
   for (var i = 0; i < frames; i++) {
     await tester.runAsync(
@@ -96,7 +93,6 @@ void main() {
       expect(find.text('Note: Start with the morning'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // The details screen shows the note.
       await show(find.text('Details, source and history').first);
       await _tap(tester, find.text('Details, source and history').first);
       expect(find.text('Note: Start with the morning'), findsWidgets);

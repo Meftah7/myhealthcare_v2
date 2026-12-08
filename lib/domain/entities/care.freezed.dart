@@ -14,8 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SickLeaveCertificate {
 
- String get id; String get patientId; String get issuedByStaffId; String get diagnosis; DateTime get fromDate; DateTime get toDate; DateTime get issuedAt; String? get appointmentId; String? get notes; SickLeaveStatus get status; DateTime? get reviewedAt; String? get reviewedByAdminId;/// Why an administrator rejected it.
- String? get decisionNote;
+ String get id; String get patientId; String get issuedByStaffId; String get diagnosis; DateTime get fromDate; DateTime get toDate; DateTime get issuedAt; String? get appointmentId; String? get notes; SickLeaveStatus get status; DateTime? get reviewedAt; String? get reviewedByAdminId; String? get decisionNote;
 /// Create a copy of SickLeaveCertificate
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -234,7 +233,6 @@ class _SickLeaveCertificate extends SickLeaveCertificate {
 @override@JsonKey() final  SickLeaveStatus status;
 @override final  DateTime? reviewedAt;
 @override final  String? reviewedByAdminId;
-/// Why an administrator rejected it.
 @override final  String? decisionNote;
 
 /// Create a copy of SickLeaveCertificate
@@ -309,11 +307,7 @@ as String?,
 /// @nodoc
 mixin _$CareMessage {
 
- String get id; String get patientId; String get staffId; bool get fromStaff; String get body; DateTime get sentAt; DateTime? get readAt;/// Who must answer a patient's message (the thread's clinician), and who
-/// covers it while they are off duty. Null on staff replies.
- String? get queueOwnerStaffId; String? get coverageStaffId;/// When a reply is due ([CareMessageQueue.responseWindow] after it was
-/// sent). Null on staff replies.
- DateTime? get responseDueAt;
+ String get id; String get patientId; String get staffId; bool get fromStaff; String get body; DateTime get sentAt; DateTime? get readAt; String? get queueOwnerStaffId; String? get coverageStaffId; DateTime? get responseDueAt;
 /// Create a copy of CareMessage
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -524,12 +518,8 @@ class _CareMessage extends CareMessage {
 @override final  String body;
 @override final  DateTime sentAt;
 @override final  DateTime? readAt;
-/// Who must answer a patient's message (the thread's clinician), and who
-/// covers it while they are off duty. Null on staff replies.
 @override final  String? queueOwnerStaffId;
 @override final  String? coverageStaffId;
-/// When a reply is due ([CareMessageQueue.responseWindow] after it was
-/// sent). Null on staff replies.
 @override final  DateTime? responseDueAt;
 
 /// Create a copy of CareMessage

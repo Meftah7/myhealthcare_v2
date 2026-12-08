@@ -1,8 +1,3 @@
-/// Booking wizard: department → doctor → reason → date → AI-ranked slots →
-/// review & confirm (P4-13, P4-14, redesign v3).
-///
-/// The draft is reset on every fresh entry, so a half-finished pick from a
-/// previous visit never carries over.
 library;
 
 import 'package:flutter/material.dart';
@@ -35,8 +30,6 @@ import '../../patient/presentation/patient_top_actions.dart';
 import '../application/appointment_confirmation.dart';
 import '../application/booking_providers.dart';
 
-/// Whether the wizard skips date selection and jumps straight to the soonest
-/// available day — the Appointments entry point's "Book Now" vs "Schedule".
 enum BookingMode { now, schedule }
 
 class BookingScreen extends ConsumerStatefulWidget {
@@ -50,13 +43,9 @@ class BookingScreen extends ConsumerStatefulWidget {
 
   final BookingMode mode;
 
-  /// Prefilled department / doctor — set when the patient arrives from "Book
-  /// again" on a doctor they have already seen (P10-04).
   final String? initialDepartmentId;
   final String? initialStaffId;
 
-  /// Set when arriving from "Book for [name]" on a "manage" linked account —
-  /// this books on that account, not the signed-in patient's own.
   final String? targetPatientId;
 
   @override
@@ -68,10 +57,6 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   @override
   void initState() {
     super.initState();
-    // Start from a clean slate every time the page opens — a half-finished
-    // pick from a previous visit never carries over, unless the caller
-    // prefilled a doctor. Deferred a frame so the provider isn't mutated
-    // mid-build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(bookingDraftProvider.notifier).state = BookingRequestDraft(
@@ -116,8 +101,6 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
           onRetry: () => ref.invalidate(departmentsProvider),
         ),
         data: (depts) {
-          // A resumed or linked intent may name a department that no longer
-          // exists; keep only valid intent.
           if (draft.departmentId != null &&
               !depts.any((d) => d.id == draft.departmentId)) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -232,13 +215,6 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Who is this for?
-// ---------------------------------------------------------------------------
-
-/// Shown instead of [_BookingForSelector] when this wizard was opened from
-/// "Book for [name]" on a "manage" linked account — the visit is created
-/// under *their* account, not a cosmetic label on the signed-in patient's own.
 class _BookingForLinkedAccountBanner extends ConsumerWidget {
   const _BookingForLinkedAccountBanner({required this.ownerPatientId});
 
@@ -259,9 +235,6 @@ class _BookingForLinkedAccountBanner extends ConsumerWidget {
   }
 }
 
-/// A "Booking for" chooser shown above the wizard when the account holder has
-/// linked family members. "Myself" clears the draft's `bookedForName`; picking
-/// a member sets it, and the booking is stamped with that name.
 class _BookingForSelector extends ConsumerWidget {
   const _BookingForSelector();
 
@@ -349,14 +322,10 @@ class _BookingForSelector extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Progress
-// ---------------------------------------------------------------------------
-
 class _StepBar extends StatelessWidget {
   const _StepBar({required this.current});
 
-  final int current; // clinician, time, review
+  final int current;
 
   @override
   Widget build(BuildContext context) {
@@ -450,10 +419,6 @@ class _StepCard extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Pickers
-// ---------------------------------------------------------------------------
-
 class _ChoiceWrap extends StatelessWidget {
   const _ChoiceWrap({
     required this.options,
@@ -506,7 +471,6 @@ class _DoctorPicker extends ConsumerWidget {
             ),
           );
         }
-        // A prefilled/resumed clinician must belong to this department.
         if (draft.staffId != null && !list.any((s) => s.id == draft.staffId)) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             final current = ref.read(bookingDraftProvider);
@@ -755,16 +719,9 @@ class _DateStrip extends StatelessWidget {
     );
   }
 
-  // Locale-aware short forms (was a hardcoded English lookup table) — `intl`
-  // picks these up from `Intl.defaultLocale`, which `LocaleController` keeps
-  // in sync with the app's language.
   static String _weekday(DateTime d) => DateFormat.E().format(d);
   static String _month(DateTime d) => DateFormat.MMM().format(d);
 }
-
-// ---------------------------------------------------------------------------
-// Slots
-// ---------------------------------------------------------------------------
 
 enum _ReviewAction { confirm, changeTime, editDetails }
 
@@ -840,7 +797,6 @@ class _SlotList extends ConsumerWidget {
     WidgetRef ref,
     RankedSlot slot,
   ) async {
-    // Never open a second review while a booking is being written.
     if (ref.read(bookingInFlightProvider)) return;
     final t = AppLocalizations.of(context)!;
     final draft = ref.read(bookingDraftProvider);
@@ -856,8 +812,6 @@ class _SlotList extends ConsumerWidget {
         .firstOrNull;
     final facility =
         (await ref.read(departmentRepositoryProvider).facility()).valueOrNull;
-    // Who the visit is for: a household member, a managed linked account,
-    // or the signed-in patient.
     final targetId = ref.read(bookingTargetPatientIdProvider);
     String? patientName = draft.bookedForName;
     if (patientName == null && targetId != null) {
@@ -908,8 +862,6 @@ class _SlotList extends ConsumerWidget {
             .read(appointmentConfirmationProvider.notifier)
             .show(AppLocalizations.of(context)!.appointmentBooked);
         if (!context.mounted) return;
-        // Success only after the repository confirmed the insert: open the
-        // real appointment, with a banner linking back to Home.
         context.go('${AppRoutes.patientAppointmentDetail(value.id)}?booked=1');
       case Err(:final failure):
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1008,7 +960,7 @@ class _ReviewSheet extends StatelessWidget {
             ),
             _Row(
               label: t.appointmentTimeZone(slot.slot.start.timeZoneName),
-              value: slot.slot.start.timeZoneOffset.toString(),
+              value: _utcOffsetLabel(slot.slot.start.timeZoneOffset),
             ),
             _Row(label: t.stepReasonShort, value: visitTypeLabel(visitType)),
             _Row(label: t.paReviewVisitMode, value: t.paInClinicVisits),
@@ -1074,8 +1026,6 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// Up to three suggested times with the reasons behind them. Suggestions
-/// only: the full list of open times always follows, and any can be booked.
 class _SuggestedTimes extends ConsumerWidget {
   const _SuggestedTimes({required this.ranked, required this.onPick});
 
@@ -1086,8 +1036,6 @@ class _SuggestedTimes extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    // While loading or on failure, show nothing — the open times below are
-    // always enough to book.
     final recs = ref.watch(slotRecommendationsProvider).valueOrNull;
     if (recs == null || recs.isEmpty) return const SizedBox.shrink();
 
@@ -1164,4 +1112,11 @@ class _SuggestedTimes extends ConsumerWidget {
       ],
     );
   }
+}
+
+String _utcOffsetLabel(Duration offset) {
+  final minutes = offset.inMinutes.abs();
+  final rest = minutes % 60;
+  return 'UTC${offset.isNegative ? '-' : '+'}${minutes ~/ 60}'
+      "${rest == 0 ? '' : ':${rest.toString().padLeft(2, '0')}'}";
 }

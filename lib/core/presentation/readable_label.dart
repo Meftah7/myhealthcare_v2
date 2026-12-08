@@ -2,9 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Wraps at word boundaries. A word wider than the available space stays
-/// intact in a horizontal scroll view rather than being split or shrunk.
-/// Use in content-driven layouts, not inside intrinsic-size table columns.
 class ReadableLabel extends StatelessWidget {
   const ReadableLabel(
     this.data, {

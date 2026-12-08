@@ -348,7 +348,6 @@ void main() {
         (await migratedTasks.forStaff(owner)).valueOrNull!.toSet(),
         before.toSet(),
       );
-      // Re-running a partially-applied migration is safe too.
       await db.backfillRiskSourceAliases();
       await VitalsRepositoryImpl(db).add(
         Vitals(

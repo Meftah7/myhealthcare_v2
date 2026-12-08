@@ -1,7 +1,3 @@
-/// The patient shell's native navigation drawer: account header → Account &
-/// preferences → Supplementary account tools → Sign out. Holds the infrequent
-/// account actions that left the bottom navigation and Home; every row opens
-/// the existing screen or sheet. The policies are listed under Services.
 library;
 
 import 'dart:async';
@@ -23,7 +19,6 @@ import 'patient_account_action.dart';
 class PatientDrawer extends ConsumerWidget {
   const PatientDrawer({this.inSidebar = false, super.key});
 
-  /// Present the same account actions inline on expanded patient windows.
   final bool inSidebar;
 
   @override
@@ -31,13 +26,9 @@ class PatientDrawer extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final palette = PatientPalette.of(context);
-    // Captured up front: the drawer subtree unmounts once it finishes
-    // closing, so later steps must not reach back through its context/ref.
     final router = GoRouter.of(context);
     final session = ref.read(sessionProvider.notifier);
 
-    /// Close the drawer first, then act — so back behaviour and focus land
-    /// on the destination, not on a closing drawer.
     void close(VoidCallback then) {
       if (!inSidebar) Navigator.of(context).pop();
       then();
@@ -70,7 +61,6 @@ class PatientDrawer extends ConsumerWidget {
         minTileHeight: 52,
         leading: Icon(icon, color: palette.link),
         title: ReadableLabel(label, style: theme.textTheme.bodyLarge),
-        // The scope label is visible text, not just a tooltip.
         subtitle: futureWork
             ? Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -141,7 +131,6 @@ class PatientDrawer extends ConsumerWidget {
   }
 }
 
-/// The signed-in identity, with fallbacks for an empty name.
 class _DrawerHeader extends ConsumerWidget {
   const _DrawerHeader();
 

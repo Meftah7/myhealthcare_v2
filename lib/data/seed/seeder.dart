@@ -1,10 +1,3 @@
-/// Synthetic dataset generator (P1-20, P1-21).
-///
-/// Seeded RNG → byte-identical data on every run. The data is **correlated,
-/// not random**: chronic patients attend more often, some patients genuinely
-/// no-show a lot, and lab values drift toward each condition's abnormal side
-/// over time. That correlation is what the no-show model (P4) learns and what
-/// the rule engine (P5) reacts to.
 library;
 
 import 'dart:math';
@@ -40,8 +33,6 @@ class Seeder {
   Seeder(this._db, {int seed = 20260101, this.seedingEnabled = kDebugMode})
     : _rng = Random(seed),
       _patternRng = Random(seed + 1),
-      // Cheap work factor for the ~72 demo accounts — the hash string records
-      // the count, so login (which reads it back) still verifies fine.
       _hasher = const PasswordHasher(iterations: 1000);
 
   final AppDatabase _db;
@@ -50,36 +41,15 @@ class Seeder {
   final Random _patternRng;
   final PasswordHasher _hasher;
 
-  /// Facility-wide ticket count per (day, hour) bucket — resets at midnight,
-  /// matching `AppointmentRepositoryImpl._issueTicketTag`.
   final _ticketsPerBucket = <String, int>{};
 
-  /// Bump when the generation logic changes so existing DBs re-seed.
-  /// v4: clinic day extended to 08:00–20:00.
-  /// v5: completed visits are billed, so Billing has invoices to show.
-  /// v6: each patient gets a starter notification feed.
-  /// v7: every appointment carries a ticket tag + room number.
-  /// v8: each patient starts with one saved card in their wallet.
-  /// v9: staff members get a starting presence status.
-  /// v10: a starter feedback inbox for the admin dashboard.
-  /// v15: consultation flow — a couple of pending referral requests and
-  /// department walk-in tickets for the new admin / staff queues.
-  /// v16: one demo account per remaining staff role (nurse, receptionist,
-  /// pharmacist, dentist).
-  /// v17: a Dental department and weekday schedule for the dentist.
   static const seedVersion = 17;
 
-  /// Password for every seeded account (documented in the README).
   static const demoPassword = 'password';
 
   static final _epoch = DateTime(2026, 8, 31);
   static final _historyStart = DateTime(2024, 8, 31);
 
-  /// Demo bookings dated after [_epoch] were still to come when the data was
-  /// generated. As real time passes them, nobody is there to run them and every
-  /// one reads as a no-show, so they are given ordinary outcomes. Only the
-  /// seeder's own bookings are touched, and none a person has acted on (called
-  /// in, arrived, cancelled or marked absent).
   Future<void> settlePastDemoBookings({DateTime? now}) async {
     if (!seedingEnabled) {
       throw StateError('Demo seeding is disabled in production mode.');
@@ -107,14 +77,12 @@ class Seeder {
             ))
             .get();
     if (overdue.isEmpty) return;
-    // One batch, so starting the app stays quick.
     await _db.batch((batch) {
       for (final row in overdue) {
         if (row.status == AppointmentStatus.noShow &&
             !automatic.contains(row.id)) {
           continue;
         }
-        // Fixed by the booking's id, so every run reaches the same outcome.
         final bucket = row.id.codeUnits.fold(
           0,
           (sum, unit) => (sum * 31 + unit) % 1000003,
@@ -140,9 +108,6 @@ class Seeder {
     });
   }
 
-  /// Keeps the demo's figures alive: past bookings get outcomes, and the
-  /// nurse, pharmacist and dentist have recent work. Called on every start,
-  /// including the first.
   Future<void> addDemoActivity({DateTime? now}) async {
     await settlePastDemoBookings(now: now);
     await DemoWorkforce(
@@ -151,7 +116,6 @@ class Seeder {
     ).recentActivity(now: now);
   }
 
-  /// Runs the seeder unless the DB is already at [seedVersion] (or [force]).
   Future<SeedResult?> run({bool force = false}) async {
     if (!seedingEnabled) {
       throw StateError('Demo seeding is disabled in production mode.');
@@ -174,7 +138,6 @@ class Seeder {
     });
   }
 
-  /// P1-21: wipe all demo data and regenerate from scratch.
   Future<SeedResult> reset() async {
     if (!seedingEnabled) {
       throw StateError('Demo reset is disabled in production mode.');
@@ -187,8 +150,6 @@ class Seeder {
       return result;
     });
   }
-
-  // --- generation --------------------------------------------------------
 
   Future<SeedResult> _generate() async {
     _ticketsPerBucket.clear();
@@ -207,12 +168,9 @@ class Seeder {
 
     await _seedFeedback(patients, staff);
     await _seedCareServices(patients, staff);
-    // Recent abnormal results are open, owned review work (Phase 4).
     await _db.backfillResultReviews(
       recentSince: _epoch.subtract(const Duration(days: 14)),
     );
-    // One account per remaining staff role, seeded last so the deterministic
-    // patient/doctor data above is unchanged.
     await DemoWorkforce(_db, demoEnabled: seedingEnabled).repair();
 
     return SeedResult(
@@ -259,7 +217,6 @@ class Seeder {
     var n = 0;
     for (var d = 0; d < departments.length; d++) {
       final dept = departments[d];
-      // ~2–3 staff per department → 12 total.
       final perDept = d < 2 ? 3 : 2;
       for (var i = 0; i < perDept; i++) {
         n++;
@@ -269,7 +226,7 @@ class Seeder {
         await _insertUser(
           id: id,
           role: UserRole.staff,
-          fullName: name, // honorific added at display time (clinicianName)
+          fullName: name,
           email: 'staff$n@myhealth.demo',
           male: male,
           dob: _epoch.subtract(Duration(days: 365 * (32 + _rng.nextInt(25)))),
@@ -283,8 +240,6 @@ class Seeder {
                 departmentId: Value(deptIds[d]),
                 licenseNo: Value('BH-${10000 + n}'),
                 jobTitle: const Value('Consultant'),
-                // Most on duty; a couple mid-consultation or on a break so the
-                // dashboard + directory show a realistic mix.
                 presence: Value(switch (n % 5) {
                   0 => PresenceStatus.inConsultation,
                   3 => PresenceStatus.onBreak,
@@ -292,7 +247,6 @@ class Seeder {
                 }),
               ),
             );
-        // A weekday schedule: Sun–Thu, 08:00–20:00, 20-minute slots.
         for (final weekday in const [7, 1, 2, 3, 4]) {
           await _db
               .into(_db.scheduleTemplates)
@@ -324,7 +278,6 @@ class Seeder {
         Duration(days: 365 * age + _rng.nextInt(365)),
       );
 
-      // Older adults accumulate more chronic conditions.
       final conditionCount = age < 30
           ? _weighted([0.85, 0.13, 0.02])
           : age < 55
@@ -332,9 +285,6 @@ class Seeder {
           : _weighted([0.15, 0.30, 0.30, 0.20, 0.05]);
       final conditions = _sample(chronicConditions, conditionCount);
 
-      // Hidden no-show tendency: most low, a stubborn ~quarter high.
-      // Mirrors tools/ml/generate_dataset.py so the model trained offline
-      // works on this app's data.
       final noShowTendency = _rng.nextDouble() < 0.24
           ? 0.45 + _rng.nextDouble() * 0.40
           : 0.02 + _rng.nextDouble() * 0.09;
@@ -374,10 +324,8 @@ class Seeder {
     return patients;
   }
 
-  /// Returns (appointmentCount, recordCount).
   Future<(int, int)> _seedPatientHistory(_Patient p, List<_Staff> staff) async {
     final chronic = p.conditions.isNotEmpty;
-    // Chronic patients come in every 3–8 weeks; others a few times a year.
     final intervalDays = chronic
         ? 24 + _rng.nextInt(34)
         : 75 + _rng.nextInt(120);
@@ -386,7 +334,6 @@ class Seeder {
     var records = 0;
     var when = _historyStart.add(Duration(days: _rng.nextInt(intervalDays)));
 
-    // Start each chronic condition on a medication near the first visit.
     for (final c in p.conditions) {
       final meds = medicationsByCondition[c.name];
       if (meds == null) continue;
@@ -423,12 +370,10 @@ class Seeder {
         when.year,
         when.month,
         when.day,
-        hour, // 08:00–19:xx, within the 08:00–20:00 day
+        hour,
         _pick(const [0, 20, 40]),
       );
       final apptId = 'appt_${p.id}_${appts.toString().padLeft(2, '0')}';
-      // Every appointment — past, present and future — gets a ticket tag and
-      // a room, assigned the same way the live booking flow does.
       final bucket =
           '${slotStart.year}-${slotStart.month}-${slotStart.day}-${slotStart.hour}';
       final ticketNo = _ticketsPerBucket.update(
@@ -458,8 +403,6 @@ class Seeder {
               riskBand: Value(_band(risk)),
               remindersSent: Value(isFuture ? 0 : 1 + _rng.nextInt(2)),
               ticketTag: Value('${hourLetterFor(slotStart)}-$ticketNo'),
-              // When a past visit was called in — the waiting time the
-              // booking suggestions learn from.
               calledInAt: Value(
                 !isFuture && status == AppointmentStatus.completed
                     ? slotStart.add(Duration(minutes: _demoWait(hour)))
@@ -470,7 +413,6 @@ class Seeder {
           );
       appts++;
 
-      // A completed visit leaves a note; chronic reviews add labs + vitals.
       if (status == AppointmentStatus.completed) {
         records += await _seedVisitRecords(p, doc, slotStart, apptId);
         await _seedInvoice(p, apptId, slotStart);
@@ -479,7 +421,6 @@ class Seeder {
       when = when.add(Duration(days: intervalDays + _rng.nextInt(21) - 10));
     }
 
-    // A couple of recent risk flags for patients trending abnormal.
     if (chronic && _rng.nextDouble() < 0.4) {
       final c = _pick(p.conditions);
       await _db
@@ -505,11 +446,7 @@ class Seeder {
     return (appts, records);
   }
 
-  /// One saved card per patient, matching the ····4242 shown in their paid
-  /// invoice history.
   Future<void> _seedWallet(_Patient p) async {
-    // Derived from the patient id (not the shared RNG) so adding this step
-    // doesn't shift every later random draw.
     final h = p.id.hashCode.toUnsigned(16);
     await _db
         .into(_db.paymentMethods)
@@ -527,8 +464,6 @@ class Seeder {
         );
   }
 
-  /// A starter feedback inbox so the admin "Feedback" view isn't empty —
-  /// a handful of reports from real seeded patients and staff.
   Future<void> _seedFeedback(
     List<_Patient> patients,
     List<_Staff> staff,
@@ -596,14 +531,10 @@ class Seeder {
     }
   }
 
-  /// Batch B care services: a few doctor-issued sick notes, a couple of
-  /// patient <-> doctor threads with a reply, and a small home-visit queue
-  /// (P10-05, P10-07, P10-08).
   Future<void> _seedCareServices(
     List<_Patient> patients,
     List<_Staff> staff,
   ) async {
-    // Sick leave — one for roughly every other patient, dated in the past.
     for (var i = 0; i < patients.length; i += 2) {
       final p = patients[i];
       final doc = _pick(staff);
@@ -623,7 +554,6 @@ class Seeder {
           );
     }
 
-    // Messaging — a short thread for a handful of patients.
     for (var i = 0; i < patients.length && i < 5; i++) {
       final p = patients[i * 2 % patients.length];
       final doc = _pick(staff);
@@ -651,12 +581,10 @@ class Seeder {
               fromStaff: true,
               body: _pick(_doctorReplies),
               sentAt: Value(base.add(const Duration(hours: 3))),
-              // Left unread for the patient so the badge shows on first open.
             ),
           );
     }
 
-    // Home visits — one waiting for triage, one already scheduled, one done.
     final hv = [
       (patients[1], HomeVisitStatus.requested, null),
       (
@@ -697,7 +625,6 @@ class Seeder {
       k++;
     }
 
-    // A couple of pending doctor→admin referral requests for the admin queue.
     for (var i = 0; i < 2; i++) {
       final p = patients[3 + i * 5];
       await _db
@@ -717,7 +644,6 @@ class Seeder {
           );
     }
 
-    // Department walk-in tickets — one waiting, one already claimed & done.
     final cardiology = staff.firstWhere(
       (s) => s.roomNumber.startsWith('C'),
       orElse: () => staff.first,
@@ -783,10 +709,6 @@ class Seeder {
     'Severe vertigo makes leaving the house unsafe right now.',
   ];
 
-  /// A small starter feed for the Notifications centre, tied to the patient's
-  /// real seeded data: a reminder for their next appointment, a nudge for any
-  /// unpaid bill, a heads-up about their most recent lab record, and a system
-  /// welcome. The most recent one or two stay unread.
   Future<void> _seedNotifications(_Patient p) async {
     final out = <NotificationsCompanion>[];
     var seq = 0;
@@ -895,7 +817,6 @@ class Seeder {
       );
     }
 
-    // Newest first; the two most recent stay unread, the rest are already read.
     out.sort((a, b) => b.createdAt.value.compareTo(a.createdAt.value));
     for (final (i, n) in out.indexed) {
       await _db
@@ -910,12 +831,9 @@ class Seeder {
     }
   }
 
-  /// Bills a completed visit. Most are already settled; the two most recent
-  /// stay open (the older of them past its due date) so Billing always has
-  /// something to pay and an overdue state to show.
   Future<void> _seedInvoice(_Patient p, String apptId, DateTime visitAt) async {
     const taxRate = 10.0;
-    final subtotal = (15 + _rng.nextInt(46)) * 2.5; // BD 37.50 – BD 150.00
+    final subtotal = (15 + _rng.nextInt(46)) * 2.5;
     final taxAmount = subtotal * (taxRate / 100);
     final issuedAt = visitAt.add(const Duration(hours: 2));
     final dueDate = issuedAt.add(const Duration(days: 14));
@@ -945,7 +863,6 @@ class Seeder {
           ),
         );
     if (!settled) return;
-    // A paid invoice always has the settled payment behind it (Phase 5).
     final paidAt = issuedAt.add(const Duration(days: 3));
     final invoiceId = 'inv_${p.id}_${visitAt.millisecondsSinceEpoch}';
     await _db
@@ -968,7 +885,6 @@ class Seeder {
             settledAt: Value(paidAt),
           ),
         );
-    // …and the simulated provider's record of it, so it can be refunded.
     await _db
         .into(_db.simulatedGatewayCharges)
         .insert(
@@ -1020,7 +936,6 @@ class Seeder {
         );
     records++;
 
-    // Roughly a third of visits order imaging (P10-03).
     if (_rng.nextDouble() < 0.32) {
       final study = _pick(imagingStudies);
       await _db
@@ -1041,7 +956,6 @@ class Seeder {
       records++;
     }
 
-    // Vitals at every visit.
     final progress = _monthsSinceStart(at) / 24.0;
     await _db
         .into(_db.vitals)
@@ -1084,7 +998,6 @@ class Seeder {
           ),
         );
 
-    // Chronic reviews order a lab panel.
     if (p.conditions.isNotEmpty && _rng.nextDouble() < 0.7) {
       final recId = 'rec_${p.id}_${at.millisecondsSinceEpoch}_lab';
       await _db
@@ -1134,11 +1047,7 @@ class Seeder {
     return records;
   }
 
-  // --- correlation helpers ---------------------------------------------
-
   double _noShowProbability(_Patient p, {required int leadDays}) {
-    // Base tendency + longer lead time + a small age effect. Monotonic and
-    // learnable — mirrors tools/ml/generate_dataset.py::hidden_probability.
     var x = p.noShowTendency;
     x += (leadDays.clamp(0, 45) / 45) * 0.35;
     if (p.age < 25) x += 0.06;
@@ -1163,15 +1072,27 @@ class Seeder {
     return AppointmentStatus.completed;
   }
 
-  /// Demo demand pattern: mornings book up first, with a smaller late-
-  /// afternoon peak after work. Picked uniformly, so repeats weight an hour.
   static const _demoHours = [
-    8, 9, 9, 10, 10, 10, 11, 11, 12, 13, 14, 15, 16, 16, 17, 17, 18, 19, //
+    8,
+    9,
+    9,
+    10,
+    10,
+    10,
+    11,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    16,
+    17,
+    17,
+    18,
+    19,
   ];
 
-  /// Minutes from the booked time to being called in: the busy late
-  /// morning runs behind, early and mid-afternoon run close to time. Uses
-  /// its own generator so the rest of the demo data is unchanged.
   int _demoWait(int hour) {
     final (base, spread) = switch (hour) {
       10 || 11 => (20, 20),
@@ -1226,8 +1147,6 @@ class Seeder {
 
   int _monthsSinceStart(DateTime d) =>
       (d.year - _historyStart.year) * 12 + d.month - _historyStart.month;
-
-  // --- primitives ------------------------------------------------------
 
   Future<void> _insertUser({
     required String id,
@@ -1286,8 +1205,6 @@ class Seeder {
 
   String _digits(int n) => List.generate(n, (_) => _rng.nextInt(10)).join();
 
-  // --- teardown ------------------------------------------------------
-
   Future<int> _currentSeedVersion() async {
     final row = await (_db.select(
       _db.appSettings,
@@ -1308,20 +1225,15 @@ class Seeder {
   }
 
   Future<void> _wipe() async {
-    // A full demo-dataset reset is the one place the append-only audit log
-    // may be cleared: lift its delete guard, wipe, and reinstall it below.
     await _db.customStatement(
       'DROP TRIGGER IF EXISTS ${AppDatabase.auditNoDeleteTrigger}',
     );
-    // The payment ledger is permanent for the same reason.
     await _db.customStatement(
       'DROP TRIGGER IF EXISTS ${AppDatabase.paymentNoDeleteTrigger}',
     );
-    // So are signed notes and their amendments.
     for (final trigger in AppDatabase.signedNoteDeleteTriggers) {
       await _db.customStatement('DROP TRIGGER IF EXISTS $trigger');
     }
-    // Children first; app_settings kept (holds seedVersion).
     final tables = <TableInfo<Table, Object?>>[
       _db.staffMessages,
       _db.documentCopyConfirmations,
@@ -1401,9 +1313,6 @@ class _Staff {
   final String id;
   final String departmentId;
 
-  /// `[department letter]-[sequence within the department]`, matching
-  /// `AppointmentRepositoryImpl._assignRoomNumber`. A doctor always works the
-  /// same room, so every appointment with them inherits it.
   final String roomNumber;
 }
 

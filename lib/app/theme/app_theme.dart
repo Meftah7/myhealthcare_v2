@@ -1,10 +1,3 @@
-/// Assembles [ThemeData] for MyHealth Care from the design tokens
-/// (clinical bento redesign v5).
-///
-/// Spec: DESIGN.md §9. `MaterialApp` consumes [AppTheme.light] / [AppTheme.dark]
-/// with the device theme-mode preference. The look: modular blue-slate bento
-/// surfaces, low vertical depth, one smart-blue accent, and saturated colour
-/// reserved for clinical risk.
 library;
 
 import 'package:flutter/material.dart';
@@ -32,9 +25,6 @@ abstract final class AppTheme {
     patient: PatientPalette.dark,
   );
 
-  /// High-contrast variants (Preferences → Accessibility): the same palette
-  /// with full-strength text and borders, for low-vision users for whom the
-  /// default hairline + tinted-surface separation is too subtle.
   static ThemeData get lightHighContrast => _build(
     _highContrast(AppColors.light, Brightness.light),
     ClinicalStatusColors.light,
@@ -49,7 +39,6 @@ abstract final class AppTheme {
     patient: PatientPalette.dark,
   );
 
-  /// Patient geometry with the same shared colours as staff/admin.
   static ThemeData get patientLight => _build(
     AppColors.light,
     ClinicalStatusColors.light,
@@ -109,31 +98,20 @@ abstract final class AppTheme {
     );
     final isLight = brightness == Brightness.light;
 
-    // Borders are quiet seams between clay planes, never the primary source of
-    // depth. Paired highlights and shadows carry that job.
     final hairline = scheme.outlineVariant;
 
-    // Cards sit one step above the page in both themes. AppCard adds the low
-    // bento shadow; Material Card stays flat so arbitrary M3 cards do not float
-    // above the intentional dashboard modules.
     final cardColor = isLight
         ? scheme.surfaceContainerLowest
         : scheme.surfaceContainerHigh;
 
-    // Inset fields: a filled well with its own hairline, so a text field is
-    // legible whether it sits on a white card or on the tinted page.
     final fieldFill = isLight
         ? scheme.surfaceContainerLowest
         : scheme.surfaceContainerHigh;
 
-    // Bars, rails and sheets share the card's plane.
     final navSurface = isLight
         ? scheme.surfaceContainerLowest
         : scheme.surfaceContainerLow;
 
-    // Patient screens use the larger rounded shapes of the approved preview
-    // (cards 22, buttons 14) and keep filled actions on #246BFD in both
-    // modes. Staff/admin share these colours and keep the denser radii.
     final cardRadius = !patientGeometry
         ? Radii.card
         : const BorderRadius.all(Radius.circular(22));
@@ -151,22 +129,12 @@ abstract final class AppTheme {
 
     return ThemeData(
       colorScheme: scheme,
-      // Also covers primaryTextTheme and styles built outside [text].
       fontFamilyFallback: AppFonts.fallback,
       textTheme: text,
-      // Every role shares the patient colour extension, retuned to the clay
-      // palette so newer screens built on it follow the same identity.
       extensions: [status, ?patient],
-      // Opaque by default so a screen remains accessible when hosted outside
-      // MyHealthCareApp (tests, previews, embedded flows). The app frame opts
-      // its routed subtree into transparency over the ambient clay gradient.
       scaffoldBackgroundColor: scheme.surface,
-      // InkRipple is deterministic across Skia/Impeller and reads more like a
-      // soft compression on clay than the glittery shader-based sparkle.
       splashFactory: InkRipple.splashFactory,
 
-      // Accessibility defaults (DESIGN.md §8): 48dp tap targets, standard
-      // density everywhere so targets stay predictable.
       materialTapTargetSize: MaterialTapTargetSize.padded,
       visualDensity: VisualDensity.standard,
 
@@ -226,8 +194,6 @@ abstract final class AppTheme {
           horizontal: Space.md,
           vertical: Space.md,
         ),
-        // Fields are shallow clay wells. The seam stays quiet until focus,
-        // where the saturated two-pixel ring remains unmistakable.
         border: fieldBorder(hairline),
         enabledBorder: fieldBorder(hairline),
         focusedBorder: fieldBorder(scheme.primary, 2),
@@ -235,7 +201,6 @@ abstract final class AppTheme {
         errorBorder: fieldBorder(scheme.error),
         focusedErrorBorder: fieldBorder(scheme.error, 2),
         hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        // Persistent, visible label — never placeholder-only (§8).
         floatingLabelBehavior: FloatingLabelBehavior.always,
         floatingLabelStyle: text.labelLarge?.copyWith(color: scheme.primary),
         errorMaxLines: 4,
@@ -327,8 +292,6 @@ abstract final class AppTheme {
           foregroundColor: scheme.onSurfaceVariant,
           selectedBackgroundColor: action,
           selectedForegroundColor: onAction,
-          // Hairline, not full outline — a segmented control is a single
-          // object, not three bordered buttons.
           side: BorderSide(color: hairline),
           shape: const RoundedRectangleBorder(borderRadius: Radii.button),
         ),
@@ -388,7 +351,6 @@ abstract final class AppTheme {
         insetPadding: const EdgeInsets.all(Space.md),
       ),
 
-      // The shell rounds and shadows these into floating clay docks.
       navigationBarTheme: NavigationBarThemeData(
         elevation: 0,
         height: 68,

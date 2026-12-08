@@ -1,8 +1,3 @@
-/// AES-256-GCM encryption for health documents stored on the device
-/// (SEC-PAT-08). Each file gets a fresh random 96-bit nonce; the GCM tag
-/// rejects tampered or truncated files on decrypt.
-///
-/// File layout: `MHC1` magic (4 bytes) | nonce (12) | ciphertext | tag (16).
 library;
 
 import 'dart:typed_data';
@@ -17,7 +12,7 @@ class DocumentCipher {
 
   final DeviceKeyStore _keys;
 
-  static const _magic = [0x4D, 0x48, 0x43, 0x31]; // "MHC1"
+  static const _magic = [0x4D, 0x48, 0x43, 0x31];
 
   static bool isEncrypted(Uint8List bytes) =>
       bytes.length > _magic.length &&

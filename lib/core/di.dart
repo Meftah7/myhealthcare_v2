@@ -1,7 +1,3 @@
-/// Dependency-injection registry (P0-07, P1-18).
-///
-/// Cross-cutting singletons: platform services, the database, and every
-/// repository. Feature-specific providers live with their feature.
 library;
 
 import 'dart:async';
@@ -56,25 +52,18 @@ import '../services/pdf/issued_sick_leave_pdf.dart';
 import 'app_environment.dart';
 import 'observability/operational_metrics.dart';
 
-/// Build-time runtime boundary. Override in tests where both modes need to be
-/// exercised in the same process.
 final appModeProvider = Provider<AppMode>((ref) => configuredAppMode);
 
 final operationalMetricsProvider = Provider<OperationalMetrics>((ref) {
   return InMemoryOperationalMetrics();
 });
 
-/// Key–value store for lightweight local state (session, settings).
-///
-/// Overridden in `main()` once [SharedPreferences.getInstance] has completed —
-/// reading it before then is a programming error.
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw StateError(
     'sharedPreferencesProvider must be overridden in ProviderScope',
   );
 });
 
-/// The single app-wide Drift database. Closed when the scope is disposed.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
   ref.onDispose(db.close);
@@ -85,16 +74,12 @@ final passwordHasherProvider = Provider<PasswordHasher>(
   (ref) => const PasswordHasher(),
 );
 
-/// The authenticated principal for this app instance. Set only by a
-/// successful sign-in; read by [accessPolicyProvider] on every repository
-/// call.
 final authContextProvider = Provider<AuthContext>((ref) {
   final context = AuthContext();
   ref.onDispose(context.dispose);
   return context;
 });
 
-/// Object-level authorization every repository enforces.
 final accessPolicyProvider = Provider<AccessPolicy>(
   (ref) => AccessPolicy(
     ref.watch(appDatabaseProvider),
@@ -140,9 +125,6 @@ final documentServiceProvider = Provider<DocumentService>(
   (ref) => ref.watch(_localDocumentServiceProvider),
 );
 
-/// Where recovery codes go. Demo builds get a labelled simulated inbox;
-/// production has no channel until a provider is configured, so recovery
-/// falls back to an administrator-verified request.
 final recoveryDeliveryProvider = Provider<RecoveryDelivery>((ref) {
   if (!ref.watch(appModeProvider).isDemo) {
     return const UnavailableRecoveryDelivery();
@@ -152,12 +134,7 @@ final recoveryDeliveryProvider = Provider<RecoveryDelivery>((ref) {
   return outbox;
 });
 
-/// Delivers side effects recorded in the outbox. Drained after each
-/// mutation that raises one, at start-up, and at sign-in — so anything a
-/// previous run failed to deliver is retried without redoing the change.
 final outboxDispatcherProvider = Provider<OutboxDispatcher>((ref) {
-  // Retries wake themselves up (one timer, only while something is
-  // undelivered), so a failure is retried without another user action.
   final metrics = ref.watch(operationalMetricsProvider);
   final dispatcher = OutboxDispatcher(ref.watch(appDatabaseProvider))
     ..autoRetry = true
@@ -171,14 +148,10 @@ final outboxDispatcherProvider = Provider<OutboxDispatcher>((ref) {
   return dispatcher;
 });
 
-/// Deliver pending side effects now. Never fails the caller: an undelivered
-/// event stays queued with its retry time.
 Future<void> deliverPendingSideEffects(Ref ref) async {
   try {
     await ref.read(outboxDispatcherProvider).drain();
-  } on Object {
-    // Recorded on the event; retried on the next drain.
-  }
+  } on Object {}
 }
 
 final aiKeyStoreProvider = Provider<AiKeyStore>((ref) => AiKeyStore());
@@ -187,13 +160,10 @@ final reminderSchedulerProvider = Provider<ReminderScheduler>(
   (ref) => ReminderScheduler(ref.watch(appDatabaseProvider)),
 );
 
-/// Browser alerts on web; none elsewhere (outside the release scope).
 final deviceNotifierProvider = Provider<DeviceNotifier>(
   (ref) => platformDeviceNotifier(),
 );
 
-/// Delivers due reminders: at start-up (catching up whatever fell due while
-/// the app was closed) and on its own timer while the app is open.
 final reminderDispatcherProvider = Provider<ReminderDispatcher>((ref) {
   final dispatcher =
       ReminderDispatcher(
@@ -206,8 +176,6 @@ final reminderDispatcherProvider = Provider<ReminderDispatcher>((ref) {
   return dispatcher;
 });
 
-/// Deliver due reminders now, then their in-app notices. Never fails the
-/// caller: each reminder records its own outcome.
 Future<void> deliverDueReminders(Ref ref) async {
   try {
     final run = await ref.read(reminderDispatcherProvider).deliverDue();
@@ -220,13 +188,9 @@ Future<void> deliverDueReminders(Ref ref) async {
         count: failed,
       );
     }
-  } on Object {
-    // Left queued; the dispatcher's timer or the next start retries.
-  }
+  } on Object {}
   await deliverPendingSideEffects(ref);
 }
-
-// --- Repositories (P1-18) -------------------------------------------------
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepositoryImpl(
@@ -267,8 +231,6 @@ final appointmentRepositoryProvider = Provider<AppointmentRepository>(
   ),
 );
 
-/// The card-payment provider. The prototype ships only the simulated one
-/// (release scope: no real payments); the UI labels it as such.
 final paymentGatewayProvider = Provider<PaymentGateway>(
   (ref) => SimulatedPaymentGateway(ref.watch(appDatabaseProvider)),
 );
@@ -281,9 +243,6 @@ final billingRepositoryProvider = Provider<BillingRepository>(
   ),
 );
 
-/// Resolve payments a previous run left unconfirmed (app closed or network
-/// lost mid-payment) against the provider. A system task at start-up: it
-/// never charges, and a failure just leaves them for next time.
 Future<void> reconcilePendingPayments(Ref ref) async {
   try {
     final resolved = await BillingRepositoryImpl(
@@ -298,9 +257,7 @@ Future<void> reconcilePendingPayments(Ref ref) async {
         count: resolved,
       );
     }
-  } on Object {
-    // Still in flight; the payments screen and the next start retry.
-  }
+  } on Object {}
 }
 
 final familyLinkRepositoryProvider = Provider<FamilyLinkRepository>(
@@ -496,43 +453,26 @@ final seederProvider = Provider<Seeder>(
   ),
 );
 
-/// One-time app bootstrap. Demo mode populates its synthetic dataset;
-/// production mode only opens/migrates storage and hydrates shared settings.
-/// The router holds on the splash while this is still running.
 final appBootstrapProvider = FutureProvider<void>((ref) async {
   if (ref.read(appModeProvider).isDemo) {
     final seeder = ref.read(seederProvider);
     await seeder.run();
     try {
       await seeder.addDemoActivity();
-    } on Object {
-      // Sample figures only: they never stop the app from starting.
-    }
+    } on Object {}
   }
-  // The clinic schedule is shared data in the database; SharedPreferences
-  // only caches it so the first frame has something to show.
   await ref.read(clinicScheduleProvider.notifier).hydrateFromDatabase();
-  // Reminders that fell due while the app was closed, then side effects a
-  // previous run recorded but never delivered.
   await deliverDueReminders(ref);
-  // Payments a previous run sent but never heard back about.
   await reconcilePendingPayments(ref);
-  // Visits nobody turned up for. `main()` repeats this every minute.
   await sweepNoShows(ref);
 });
 
-/// Marks visits as no-shows 30 minutes after their start when the patient
-/// never arrived and nobody marked them. Never fails the caller.
 Future<void> sweepNoShows(Ref ref) async {
   try {
     await ref.read(appointmentRepositoryProvider).markOverdueNoShows();
-  } on Object {
-    // Best effort: the next sweep tries again.
-  }
+  } on Object {}
 }
 
-/// Repeats [sweepNoShows] every minute while the app runs. Started from
-/// `main()` only, so widget tests never inherit a live periodic timer.
 final noShowSweepProvider = Provider<void>((ref) {
   final timer = Timer.periodic(
     const Duration(minutes: 1),

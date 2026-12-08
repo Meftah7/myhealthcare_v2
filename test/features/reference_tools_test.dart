@@ -240,14 +240,12 @@ void main() {
       await tester.tap(find.text(t.htOvulation));
       await settle(tester);
       expect(c.read(routerProvider).state.uri.path, AppRoutes.patientOvulation);
-      // No period date entered: no estimate, an explanation instead.
       await tester.ensureVisible(find.text(t.paCalculate));
       await tester.tap(find.text(t.paCalculate));
       await tester.pump();
       expect(find.text(t.htInvalidInput), findsOneWidget);
       expect(find.text(t.htOvulationResult), findsNothing);
 
-      // Body fat: a real estimate, cleared when an input changes.
       c.read(routerProvider).go(AppRoutes.patientBodyFat);
       await settle(tester);
       await tester.tap(find.text(t.htMale));
@@ -412,7 +410,6 @@ void main() {
     for (final item in [PatientCatalog.converters, PatientCatalog.emergency]) {
       expect(item.isFutureWork, isTrue);
     }
-    // Owner-approved (2026-10-13): the calculators are current scope.
     expect(PatientCatalog.calculators.isFutureWork, isFalse);
     expect(PatientCatalog.weather.isAvailable, isFalse);
     expect(PatientCatalog.news.isAvailable, isFalse);

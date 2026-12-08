@@ -1,8 +1,3 @@
-/// Test helpers: a seeded app container, and acting as a seeded account in
-/// it.
-///
-/// Repositories authorize every call against the signed-in principal, so a
-/// test reads or writes data *as someone* — the same way the app does.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,8 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_database.dart';
 
-/// A container over a freshly seeded in-memory database, torn down with the
-/// test.
 Future<(ProviderContainer, AppDatabase)> seededContainer({
   List<Override> overrides = const [],
   Map<String, Object> prefs = const {},
@@ -37,8 +30,6 @@ Future<(ProviderContainer, AppDatabase)> seededContainer({
   return (container, db);
 }
 
-/// Sign out whoever is signed in, then sign in as [email] with the demo
-/// password.
 Future<void> signInAs(ProviderContainer container, String email) async {
   final session = container.read(sessionProvider.notifier);
   if (container.read(sessionProvider).isAuthenticated) await session.logout();

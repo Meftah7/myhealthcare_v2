@@ -1,4 +1,3 @@
-/// Medications list — active vs past (P2-16).
 library;
 
 import 'package:flutter/material.dart';
@@ -25,8 +24,6 @@ import '../application/records_providers.dart';
 class MedicationsScreen extends ConsumerWidget {
   const MedicationsScreen({this.embedded = false, super.key});
 
-  /// When true, render the list without a Scaffold/AppBar — the caller (the
-  /// Health Records screen) supplies those.
   final bool embedded;
 
   @override
@@ -145,8 +142,6 @@ class _MedTile extends StatelessWidget {
   }
 }
 
-/// One medicine: how and how often to take it, for how long, who prescribed
-/// it — and a way to ask that doctor for more.
 class _MedicationDetails extends ConsumerStatefulWidget {
   const _MedicationDetails(this.m);
   final Medication m;
@@ -158,8 +153,6 @@ class _MedicationDetails extends ConsumerStatefulWidget {
 class _MedicationDetailsState extends ConsumerState<_MedicationDetails> {
   bool _sending = false;
 
-  /// The prescriber when the patient can message them (a doctor they have
-  /// visited), or else the doctor they saw most recently.
   Future<({String id, String name})?> _doctor() async {
     final visited = await ref.read(visitedDoctorsProvider.future);
     if (visited.isEmpty) return null;

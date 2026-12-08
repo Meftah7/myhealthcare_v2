@@ -1,6 +1,5 @@
 import '../../domain/identity/permissions.dart';
 
-/// Only authorization metadata; never clinical content.
 class AccessSnapshot {
   const AccessSnapshot({
     required this.sessionId,

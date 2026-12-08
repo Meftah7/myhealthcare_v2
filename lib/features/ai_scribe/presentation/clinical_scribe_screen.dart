@@ -1,5 +1,3 @@
-/// AI Clinical Scribe screen (Tier B): dictate free text → a structured,
-/// editable visit note → save it to the patient's record.
 library;
 
 import 'package:flutter/material.dart';
@@ -151,7 +149,6 @@ class _ClinicalScribeScreenState extends ConsumerState<ClinicalScribeScreen> {
                     ),
                     const SizedBox(height: Space.md),
 
-                    // --- dictation ---
                     AppCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,

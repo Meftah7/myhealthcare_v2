@@ -1,6 +1,3 @@
-/// "Send feedback / report a problem" — a small composer any signed-in user
-/// can open (ported from the FirstSemMyHealth `feedback_reports` flow). The
-/// report lands in the admin dashboard's Feedback inbox.
 library;
 
 import 'package:flutter/material.dart';

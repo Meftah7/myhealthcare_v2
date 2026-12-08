@@ -1,5 +1,3 @@
-// The staff patient picker applies clinical scope before its limit and
-// includes care-assignment relationships, not only appointment history.
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -12,7 +10,6 @@ import '../support/sessions.dart';
 void main() {
   test('assignment-only patients are found; reception sees none', () async {
     final (c, db) = await seededContainer();
-    // A patient staff_01 has never had an appointment with.
     final seen =
         await (db.selectOnly(db.appointments, distinct: true)
               ..addColumns([db.appointments.patientId])

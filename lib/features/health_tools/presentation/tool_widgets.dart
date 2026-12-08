@@ -4,7 +4,6 @@ import '../../../app/theme/theme.dart';
 import '../../../core/ui/patient/patient_components.dart';
 import '../../../l10n/app_localizations.dart';
 
-/// A content-sized row: the scope badge never competes with a fixed title box.
 class ToolEntryRow extends StatelessWidget {
   const ToolEntryRow({
     required this.title,

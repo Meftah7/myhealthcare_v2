@@ -1,5 +1,3 @@
-// Admin overview, Profile hub, and persistent theme control.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,7 +73,6 @@ void main() {
     expect(find.text('Upcoming appointments'), findsOneWidget);
     expect(find.text('SYSTEM HEALTH'), findsNothing);
 
-    // The five nav tabs.
     for (final tab in const [
       'Home',
       'Requests',
@@ -114,7 +111,6 @@ void main() {
       expect(find.widgetWithText(ListTile, row), findsOneWidget);
     }
 
-    // A page opens with a back button and returns here.
     await tester.tap(find.text('AI activity'));
     await _settle(tester);
     expect(find.widgetWithText(AppBar, 'AI activity'), findsOneWidget);

@@ -441,8 +441,6 @@ class _DocumentWorkspaceScreenState
                               content: _fields(w),
                             ),
                           );
-                          // Keep form values and retry key after errors. Clear only after a
-                          // successful preparation, so the same action cannot duplicate it.
                           if (result.isOk && mounted) {
                             _start.clear();
                             _end.clear();

@@ -1,6 +1,3 @@
-/// Copy and actions for the service detail pages opened from the Services
-/// catalogue. A detail only offers a real action when the feature behind it
-/// works in this build; planned services explain Future work instead.
 library;
 
 import '../../../app/router.dart';
@@ -20,7 +17,6 @@ class ServiceDetail {
   final String Function(AppLocalizations t) heading;
   final String Function(AppLocalizations t) body;
 
-  /// A working destination, or null for a Future work explanation.
   final String Function(AppLocalizations t)? actionLabel;
   final String? actionRoute;
 
@@ -44,8 +40,6 @@ abstract final class ServiceDetails {
       heading: (t) => t.svcBloodDonationTitle,
       body: (t) => t.svcBloodDonationBody,
     ),
-    // Outside the proposal (keeps its Future work badge) but backed by the
-    // working Vitals & Trends screen.
     ServiceDetail(
       item: PatientCatalog.healthTrackers,
       heading: (t) => t.svcTrackersTitle,

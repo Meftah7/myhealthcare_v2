@@ -1,4 +1,3 @@
-/// Drift-backed [AuthRepository] + [UserRepository] (P1-12).
 library;
 
 import 'dart:convert';
@@ -23,8 +22,6 @@ import '../db/app_database.dart';
 import 'booking_safety.dart';
 import 'mappers.dart';
 
-/// Builds the principal for a proven account: role grants, narrowed for
-/// nurses.
 Future<Principal> principalFor(AppDatabase db, UserRow row) async {
   StaffRole? staffRole;
   if (row.role == UserRole.staff) {
@@ -42,8 +39,6 @@ Future<Principal> principalFor(AppDatabase db, UserRow row) async {
   );
 }
 
-/// Masks an email or national ID for display (`p***@myhealth.demo`,
-/// `*****1234`).
 String maskIdentifier(String identifier) {
   final value = identifier.trim();
   final at = value.indexOf('@');
@@ -73,46 +68,26 @@ class AuthRepositoryImpl implements AuthRepository {
   final RecoveryDelivery _recovery;
   final DateTime Function() _now;
 
-  /// Demo builds only — the account switcher signs in without a password.
   final bool allowDemoSignIn;
 
-  /// One message for "no such account" and "wrong password" alike, so a
-  /// login attempt can never be used to test whether an email or national ID
-  /// has an account (OWASP account-enumeration guidance).
   static const _badCredentials = AuthFailure('Incorrect email or password.');
 
-  /// Consecutive failures allowed before a temporary lockout.
   static const _maxFailedAttempts = 5;
 
-  /// How long an account stays locked after crossing [_maxFailedAttempts].
   static const _lockoutDuration = Duration(minutes: 5);
 
-  /// A hash/salt pair verify() always fails against — run when no account
-  /// matches, so a login attempt takes about as long whether or not the
-  /// identifier exists (a real difference here is a timing side-channel for
-  /// account enumeration).
   static const _dummyHash = '120000:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
   static const _dummySalt = 'AAAAAAAAAAAAAAAAAAAAAA==';
 
-  // --- Recovery policy -----------------------------------------------------
-
-  /// How long an emailed code stays valid.
   static const recoveryCodeLifetime = Duration(minutes: 10);
 
-  /// Wrong guesses allowed against one code before it is burnt.
   static const maxRecoveryCodeAttempts = 5;
 
-  /// Codes one account can be sent per hour.
   static const maxRecoveryCodesPerHour = 3;
 
-  /// Recovery requests this device can make per window, whatever the
-  /// identifier (stops cycling through identifiers to dodge the per-account
-  /// limit).
   static const maxRecoveryStartsPerWindow = 5;
   static const recoveryStartWindow = Duration(minutes: 15);
 
-  /// Codes are short-lived and attempt-limited; a lighter work factor than
-  /// passwords keeps the flow responsive.
   static const _codeHasher = PasswordHasher(iterations: 20000);
   static const _invalidCode = AuthFailure(
     'That code is invalid or has expired. Request a new one.',
@@ -120,8 +95,6 @@ class AuthRepositoryImpl implements AuthRepository {
   static final _random = Random.secure();
   final List<DateTime> _recoveryStarts = [];
 
-  /// Marks an account whose password was issued at the front desk. Either
-  /// of the account holder's own password actions clears it.
   static const _temporaryPasswordAction = 'account.temporary_password';
   static const _ownPasswordActions = [
     'auth.password_changed',
@@ -153,8 +126,6 @@ class AuthRepositoryImpl implements AuthRepository {
         return _hasTemporaryPassword(userId);
       });
 
-  /// Reception records who the patient is and how to reach them — nothing
-  /// clinical.
   static void _requireDeskDetails(PatientRegistration reg) {
     final email = reg.email.trim();
     final phone = reg.phone?.trim() ?? '';
@@ -173,7 +144,6 @@ class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
-  /// The account behind an "email or national ID" identifier.
   Future<UserRow?> _rowForIdentifier(String identifier) {
     final id = identifier.trim();
     return (_db.select(_db.users)..where(
@@ -201,9 +171,7 @@ class AuthRepositoryImpl implements AuthRepository {
               detail: Value(detail),
             ),
           );
-    } on Object {
-      // Auditing must never turn a sign-in outcome into a different one.
-    }
+    } on Object {}
   }
 
   Future<void> _establish(UserRow row) async {
@@ -221,11 +189,7 @@ class AuthRepositoryImpl implements AuthRepository {
       if (!_passwordFits(password)) throw _badCredentials;
       final row = await _rowForIdentifier(email);
 
-      // A dependent's record has no login, whatever its password column
-      // holds.
       if (row == null || !row.hasLogin) {
-        // Still do the expensive hash work, so the response time doesn't
-        // give away that this identifier has no account.
         _hasher.verify(password, hash: _dummyHash, salt: _dummySalt);
         throw _badCredentials;
       }
@@ -249,9 +213,6 @@ class AuthRepositoryImpl implements AuthRepository {
         throw _badCredentials;
       }
 
-      // Only reveal deactivation once the password has actually been proven
-      // correct — otherwise anyone who merely knows the identifier could
-      // learn an account's status without ever guessing the password.
       if (!row.isActive) {
         throw const AuthFailure('This account has been deactivated.');
       }
@@ -397,9 +358,6 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Result<Patient>> registerPatient(PatientRegistration reg) {
     return Result.guardAsync(() async {
-      // Signed out: self-registration, which signs the new account in.
-      // Signed in: an administrator or the front desk creating an account for
-      // someone else — their own session must stay theirs.
       final creator = _context?.principal;
       var atDesk = false;
       if (creator != null) {
@@ -454,7 +412,6 @@ class AuthRepositoryImpl implements AuthRepository {
                 createdAt: Value(now),
               ),
             );
-        // Written with the account, so one never exists without the other.
         if (atDesk) {
           await _db
               .into(_db.auditLog)
@@ -508,8 +465,6 @@ class AuthRepositoryImpl implements AuthRepository {
     required String newPassword,
   }) {
     return Result.guardAsync(() async {
-      // Only for the signed-in account itself — the current password below
-      // is the re-authentication.
       final principal = _context?.requireActive();
       if (principal != null && principal.accountId != userId) {
         throw const AccessDeniedFailure();
@@ -552,8 +507,6 @@ class AuthRepositoryImpl implements AuthRepository {
     });
   }
 
-  // --- Verified self-service recovery -------------------------------------
-
   void _throttleDevice() {
     final now = _now();
     _recoveryStarts.removeWhere((t) => now.difference(t) > recoveryStartWindow);
@@ -595,8 +548,6 @@ class AuthRepositoryImpl implements AuthRepository {
 
       final row = await _rowForIdentifier(identifier);
       if (row == null || !row.isActive || !row.hasLogin) {
-        // Same work and the same answer as a real account: nothing here may
-        // reveal whether the identifier is registered.
         _codeHasher.hashNew(_newCode());
         await _audit(
           'recovery.unmatched_identifier',
@@ -624,7 +575,6 @@ class AuthRepositoryImpl implements AuthRepository {
       final hashed = _codeHasher.hashNew(code);
       final sentTo = maskIdentifier(row.email);
       await _db.transaction(() async {
-        // Only the newest code works.
         await invalidateRecoveryCodes(_db, row.id, now);
         await _db
             .into(_db.accountRecoveryTokens)
@@ -724,7 +674,6 @@ class AuthRepositoryImpl implements AuthRepository {
 
       final pw = _hasher.hashNew(newPassword);
       await _db.transaction(() async {
-        // Single use, even against a concurrent redemption.
         final claimed =
             await (_db.update(_db.accountRecoveryTokens)..where(
                   (t) =>
@@ -769,10 +718,6 @@ class AuthRepositoryImpl implements AuthRepository {
 
   Future<void> _queueAdminRequest(String identifier) async {
     final row = await _rowForIdentifier(identifier);
-    // Deliberately no NotFoundFailure/deactivated distinction here: this
-    // always reports success to the caller so it can never be used to test
-    // whether an identifier has an account. Nothing is queued for a
-    // deactivated account, but that's invisible to the caller too.
     if (row == null || !row.isActive || !row.hasLogin) return;
     final existing =
         await (_db.select(
@@ -793,8 +738,6 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 }
 
-/// Burn every outstanding recovery code for [userId] — on a new code, a
-/// password change by any route, or deactivation.
 Future<void> invalidateRecoveryCodes(
   AppDatabase db,
   String userId,
@@ -818,8 +761,6 @@ class UserRepositoryImpl implements UserRepository {
   final PasswordHasher _hasher;
   final AccessPolicy _access;
 
-  /// Account administration: the permission, plus a recently proven
-  /// password for anything that changes who can sign in.
   Future<void> _admin({bool sensitive = false, String? entityId}) async {
     await _access.require(
       Permission.manageUsers,
@@ -829,8 +770,6 @@ class UserRepositoryImpl implements UserRepository {
     if (sensitive) await _access.requireRecentAuthentication();
   }
 
-  /// A patient may look up clinicians and themselves, and other patients
-  /// only through a proxy grant.
   Future<void> _canSeeAccount(UserRow row) async {
     final actor = await _access.principal();
     if (actor == null || !actor.isPatient) return;
@@ -1102,7 +1041,6 @@ class UserRepositoryImpl implements UserRepository {
   @override
   Future<Result<void>> setAvatarPath({required String id, String? avatarPath}) {
     return Result.guardAsync(() async {
-      // Your own photo, or an administrator managing accounts.
       await _access.selfOrAdmin(
         id,
         Permission.manageUsers,

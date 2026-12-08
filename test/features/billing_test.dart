@@ -1,6 +1,3 @@
-// Billing: a patient sees their invoices, settles an open one, and cannot
-// touch anyone else's.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -15,7 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_database.dart';
 
-/// A Luhn-valid test card that expires comfortably in the future.
 CardPayment validCard() => CardPayment(
   cardNumber: '4242424242424242',
   cardHolder: 'Ali Mohamed',
@@ -31,7 +27,7 @@ void main() {
     test('accepts a valid number and rejects a typo', () {
       expect(passesLuhn('4242424242424242'), isTrue);
       expect(passesLuhn('4242424242424243'), isFalse);
-      expect(passesLuhn('123'), isFalse); // too short
+      expect(passesLuhn('123'), isFalse);
     });
   });
 
@@ -58,7 +54,6 @@ void main() {
     final invoices = await container.read(patientInvoicesProvider.future);
     expect(invoices, isNotEmpty, reason: 'completed visits should be billed');
 
-    // Newest first.
     for (var i = 1; i < invoices.length; i++) {
       expect(
         invoices[i - 1].issuedAt.isBefore(invoices[i].issuedAt),
@@ -67,7 +62,6 @@ void main() {
       );
     }
 
-    // Totals add up.
     final any = invoices.first;
     expect(any.totalAmount, closeTo(any.subtotal + any.taxAmount, 0.001));
 
@@ -85,12 +79,9 @@ void main() {
     expect(paid.valueOrNull!.status, InvoiceStatus.paid);
     expect(paid.valueOrNull!.paidAt, isNotNull);
 
-    // Only the masked descriptor is kept — never the card number.
     expect(paid.valueOrNull!.paymentMethod, 'Card ····4242');
     expect(paid.valueOrNull!.paymentMethod, isNot(contains('4242424242')));
 
-    // Outstanding balance drops by exactly that invoice. Paying invalidates
-    // the list, so wait for it to re-resolve before reading the summary.
     await container.read(patientInvoicesProvider.future);
     final summaryAfter = container.read(billingSummaryProvider).value!;
     expect(
@@ -98,7 +89,6 @@ void main() {
       closeTo(summaryBefore.outstanding - target.totalAmount, 0.001),
     );
 
-    // Paying it again is rejected.
     final again = await container
         .read(billingControllerProvider)
         .pay(target.id, validCard());
@@ -113,13 +103,11 @@ void main() {
 
     final repo = BillingRepositoryImpl(db);
 
-    // Find an invoice belonging to someone, then try to pay it as somebody
-    // else. It must fail the same way a missing invoice does.
     final users = await db.select(db.users).get();
     final patients = users.where((u) => u.role == UserRole.patient).toList();
     expect(patients.length, greaterThan(1));
 
-    final ownerInvoices = <String, String>{}; // invoiceId -> ownerId
+    final ownerInvoices = <String, String>{};
     for (final p in patients) {
       final list = (await repo.forPatient(p.id)).valueOrNull ?? const [];
       if (list.isNotEmpty) {
@@ -141,7 +129,6 @@ void main() {
     expect(result.isErr, isTrue);
     expect(result.failureOrNull!.message, contains('not found'));
 
-    // And the invoice is untouched.
     final still = (await repo.byId(victimInvoiceId)).valueOrNull!;
     expect(still.status, isNot(InvoiceStatus.paid));
   });
@@ -156,7 +143,6 @@ void main() {
     )).valueOrNull!;
     expect(pending.length, greaterThanOrEqualTo(2));
 
-    // Paid only through a recorded payment, never a status edit (Phase 5).
     expect(
       (await repo.setStatus(
         id: pending[0].id,
@@ -265,7 +251,6 @@ void main() {
     });
 
     test('pays with a saved card, and refuses an expired saved card', () async {
-      // The seed gives every patient one default card.
       final saved = (await harness.repo.cardsFor(
         harness.patientId,
       )).valueOrNull!.first;
@@ -278,7 +263,6 @@ void main() {
       expect(ok.isOk, isTrue);
       expect(ok.valueOrNull!.paymentMethod, contains(saved.last4));
 
-      // Add an expired card and try to pay another invoice with it.
       final expired = await harness.repo.addCard(
         patientId: harness.patientId,
         card: CardPayment(
@@ -289,7 +273,6 @@ void main() {
           cvc: '123',
         ),
       );
-      // addCard itself rejects an expired card, so there is nothing to select.
       expect(expired.isErr, isTrue);
       expect(expired.failureOrNull!.message.toLowerCase(), contains('expired'));
     });
@@ -417,7 +400,6 @@ void main() {
   });
 }
 
-/// A seeded DB plus one known-open invoice, for the validation cases.
 class AppDatabaseHarness {
   AppDatabaseHarness({
     required this.db,

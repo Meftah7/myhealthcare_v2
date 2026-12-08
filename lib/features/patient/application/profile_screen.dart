@@ -1,6 +1,3 @@
-/// Patient profile + settings (P2-17, redesign v2).
-///
-/// Identity and photo editing, followed by account and settings destinations.
 library;
 
 import 'dart:async';

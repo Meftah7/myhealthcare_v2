@@ -1,11 +1,3 @@
-/// Patient document builders (P10-02, P10-03, Phase 5). Each returns finished
-/// PDF bytes through [ClinicPdf], so callers only deal with `Uint8List` +
-/// `present`.
-///
-/// Every document carries its provenance (issuer, source, date, status,
-/// reference). Trend data is exported as a source table *and* a plain-text
-/// summary, so nothing depends on reading a chart. Pass `arabic: true` for an
-/// Arabic, right-to-left document.
 library;
 
 import 'dart:typed_data';
@@ -32,7 +24,6 @@ const _tableCellAlert = pw.TextStyle(
 );
 const _extractLimit = 6000;
 
-/// Typical resting adult ranges — a guide for the reader, not a diagnosis.
 typedef _Range = ({double low, double high});
 const _sysRange = (low: 90.0, high: 129.0);
 const _diaRange = (low: 60.0, high: 84.0);
@@ -51,8 +42,6 @@ bool _bpOut(Vitals v) =>
     v.hasBloodPressure &&
     (_out(v.systolic, _sysRange) || _out(v.diastolic, _diaRange));
 
-/// A latest-reading row: value, its flag and the typical range; highlighted
-/// when outside it.
 pw.Widget _vitalRow(
   PdfStrings s,
   String label,
@@ -69,7 +58,6 @@ pw.Widget _vitalRow(
   );
 }
 
-/// The latest value of an analyte from an earlier record, for comparison.
 typedef PreviousLab = ({double value, String? unit, DateTime at});
 
 String _labFlag(AbnormalFlag f, PdfStrings s) => switch (f) {
@@ -85,9 +73,6 @@ bool _labAbnormal(AbnormalFlag f) =>
     f == AbnormalFlag.high ||
     f == AbnormalFlag.critical;
 
-/// Lab values as a table — out-of-range rows highlighted, flags in the
-/// document's language, an optional "previous" column — followed by a plain
-/// explanation of what the flags mean.
 pw.Widget _labResults(
   List<LabValue> values,
   PdfStrings s, {
@@ -153,8 +138,6 @@ pw.Widget _labResults(
   );
 }
 
-/// Vital signs report — a text summary per measurement, the latest snapshot,
-/// and the full reading history as a table.
 Future<Uint8List> vitalsReportPdf({
   required PdfIdentity patient,
   required List<Vitals> readings,
@@ -281,7 +264,6 @@ Future<Uint8List> vitalsReportPdf({
   );
 }
 
-/// One sentence per measurement: how many readings, the range, the latest.
 List<pw.Widget> _vitalsSummary(List<Vitals> newestFirst, PdfStrings s) {
   pw.Widget? line<T extends num>(
     String label,
@@ -333,7 +315,6 @@ List<pw.Widget> _vitalsSummary(List<Vitals> newestFirst, PdfStrings s) {
 
 pw.Widget _vitalsTable(List<Vitals> rows, PdfStrings s) {
   String cell(Object? v) => v == null ? '—' : '$v';
-  // Highlight a cell whose reading sits outside the typical range.
   pw.TextStyle? style(int col, dynamic _, int rowNum) {
     if (rowNum < 1) return null;
     final v = rows[rowNum - 1];
@@ -366,7 +347,6 @@ pw.Widget _vitalsTable(List<Vitals> rows, PdfStrings s) {
     data: [
       for (final v in rows)
         [
-          // * marks a reading the patient entered themselves.
           pdfShortDate(v.recordedAt, arabic: s.isArabic) +
               (v.recordedByStaffId == null ? ' *' : ''),
           v.hasBloodPressure ? '${v.systolic}/${v.diastolic}' : '—',
@@ -380,7 +360,6 @@ pw.Widget _vitalsTable(List<Vitals> rows, PdfStrings s) {
   );
 }
 
-/// Doctor-issued sick-leave certificate (P10-05).
 Future<Uint8List> sickLeavePdf({
   required PdfIdentity patient,
   required SickLeaveCertificate certificate,
@@ -437,13 +416,6 @@ Future<Uint8List> sickLeavePdf({
   );
 }
 
-/// The issued (official) visit report, laid out exactly like the sick-leave
-/// certificate: letterhead, patient strip, provenance, the visit's frozen
-/// sections, the clinician's signature block and the verification code.
-///
-/// [sourceText] is the report content frozen at completion — sections
-/// separated by a blank line; a section is either "Label: value" lines or a
-/// title line followed by its text.
 Future<Uint8List> issuedVisitReportPdf({
   required String title,
   required String patientName,
@@ -459,7 +431,6 @@ Future<Uint8List> issuedVisitReportPdf({
 }) {
   final s = PdfStrings.of(arabic: arabic);
   String day(DateTime d) => pdfShortDate(d, arabic: arabic);
-  // Frozen timestamps are ISO strings; print them like every other date.
   String dates(String text) => text.replaceAllMapped(
     RegExp(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?'),
     (m) => switch (DateTime.tryParse(m[0]!)) {
@@ -478,7 +449,6 @@ Future<Uint8List> issuedVisitReportPdf({
     if (lines.isEmpty) continue;
     final colon = lines.first.indexOf(': ');
     if (lines.length == 1 && colon > 0) {
-      // "Department: Cardiology" — one detail of the visit.
       details.add(
         pdfKeyValue(
           lines.first.substring(0, colon),
@@ -508,8 +478,6 @@ Future<Uint8List> issuedVisitReportPdf({
 
   return ClinicPdf.build(
     title: title,
-    // As on the sick-leave certificate: "Issued <date>" under the title;
-    // the visit's own date is in the Visit section.
     subtitle: s.issuedOn(day(issuedAt)),
     patient: PdfIdentity(name: patientName, patientId: patientId),
     arabic: arabic,
@@ -544,8 +512,6 @@ Future<Uint8List> issuedVisitReportPdf({
   );
 }
 
-/// Clinic-issued referral letter — a patient carries this to the receiving
-/// hospital.
 Future<Uint8List> referralLetterPdf({
   required PdfIdentity patient,
   required String destination,
@@ -613,8 +579,6 @@ String referralUrgencyLabel(ReferralUrgency u, PdfStrings s) => switch (u) {
   ReferralUrgency.emergency => s.urgencyEmergency,
 };
 
-/// The document's verification code, as text and as a QR code ([qrData]
-/// when the document has its own verification link).
 pw.Widget _verificationBlock(PdfStrings s, String code, {String? qrData}) {
   return pdfSection(
     s.verificationHeading,
@@ -682,8 +646,6 @@ pw.Widget _signatureBlock(
   );
 }
 
-/// The provenance of a stored record: clinic-authored, or a patient import
-/// with its review state and original file.
 DocumentProvenance recordProvenance(
   MedicalRecord record,
   PdfStrings s, {
@@ -718,7 +680,6 @@ DocumentProvenance recordProvenance(
   );
 }
 
-/// Diagnostic imaging / radiology result.
 Future<Uint8List> radiologyReportPdf({
   required PdfIdentity patient,
   required MedicalRecord record,
@@ -766,9 +727,6 @@ Future<Uint8List> radiologyReportPdf({
   );
 }
 
-/// Any stored record — clinic note, lab result or a patient import — with
-/// its provenance, values and (for an import) the text read from the
-/// original file.
 Future<Uint8List> recordSummaryPdf({
   required PdfIdentity patient,
   required MedicalRecord record,
@@ -834,8 +792,6 @@ Future<Uint8List> recordSummaryPdf({
   );
 }
 
-/// One visit on one page: who, when, the vitals taken, notes and results,
-/// medications started, and what happens next.
 Future<Uint8List> visitSummaryPdf({
   required PdfIdentity patient,
   required Appointment appointment,

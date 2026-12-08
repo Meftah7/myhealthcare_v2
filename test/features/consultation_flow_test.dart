@@ -1,8 +1,3 @@
-// The staff consultation flow end to end: call → arrive → note + medication →
-// complete, with the outputs landing in the patient's record; plus the
-// doctor→admin referral request being actioned into a walk-in ticket / a
-// downloadable referral letter, and a doctor starting a walk-in.
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,9 +37,6 @@ Future<void> _login(ProviderContainer c, String email) => c
     .read(sessionProvider.notifier)
     .login(email: email, password: Seeder.demoPassword);
 
-/// A fresh booked appointment for staff_01 + patient_001, a clear slot ahead.
-/// Booked by the patient (clinicians don't book on a patient's behalf), then
-/// whoever was signed in before is signed back in.
 Future<String> _bookAppointment(ProviderContainer c) async {
   final previous = c.read(currentUserProvider)?.email;
   await _login(c, 'patient1@myhealth.demo');
@@ -72,7 +64,6 @@ Future<String> _bookAppointment(ProviderContainer c) async {
       );
   if (previous != null) await _login(c, previous);
   final id = r.valueOrNull!.id;
-  // The booked day arrives: a visit cannot start before it.
   final db = c.read(appDatabaseProvider);
   final today = DateTime.now();
   await (db.update(db.appointments)..where((a) => a.id.equals(id))).write(
@@ -172,7 +163,6 @@ void main() {
       expect(req.isOk, isTrue);
       expect(await c.read(consultationReferralProvider(id).future), isNotNull);
 
-      // Admin actions it → Cardiology department.
       await c.read(sessionProvider.notifier).logout();
       await _login(c, 'admin@myhealth.demo');
 
@@ -191,7 +181,6 @@ void main() {
           );
       expect(r.isOk, isTrue, reason: r.toString());
 
-      // The request is closed, and a walk-in ticket now exists in Cardiology.
       expect(
         (await c.read(
           pendingReferralRequestsProvider.future,
@@ -272,14 +261,11 @@ void main() {
         );
     expect(r.isOk, isTrue, reason: r.toString());
 
-    // sourceFacility + body carry what buildReferralLetter needs (the PDF
-    // builder itself is covered in test/services/clinic_pdf_test.dart).
     final record = r.valueOrNull!;
     expect(record.recordType, RecordType.referral);
     expect(record.sourceFacility, 'Salmaniya Medical Complex');
     expect(record.body, contains('interventional cardiology'));
 
-    // No walk-in ticket for an external referral.
     final walkIns = await c
         .read(walkInTicketRepositoryProvider)
         .forPatient(patientId);
@@ -288,7 +274,7 @@ void main() {
 
   test('a doctor starts a seeded department walk-in', () async {
     final c = await _container();
-    await _login(c, 'staff7@myhealth.demo'); // Cardiology
+    await _login(c, 'staff7@myhealth.demo');
 
     final walkIns = await c.read(departmentWalkInsProvider.future);
     expect(walkIns, isNotEmpty, reason: 'seeded a waiting Cardiology walk-in');
@@ -302,7 +288,6 @@ void main() {
     expect(visit.valueOrNull!.status, AppointmentStatus.inProgress);
     expect(visit.valueOrNull!.visitType, VisitType.urgentCare);
 
-    // The ticket is no longer in the open queue.
     final still = await c
         .read(walkInTicketRepositoryProvider)
         .forDepartment(walkIns.first.departmentId, openOnly: true);

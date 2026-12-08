@@ -1,4 +1,3 @@
-/// Patient record history and the medications view.
 library;
 
 import 'package:flutter/material.dart';

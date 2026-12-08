@@ -1,5 +1,3 @@
-/// Shared thread-list row + list for "Ask your doctor" (patient) and the
-/// staff inbox (P10-07).
 library;
 
 import 'package:flutter/material.dart';
@@ -139,9 +137,6 @@ class ConversationTile extends StatelessWidget {
   }
 
   static String _initials(String name) {
-    // Strips either honorific `clinicianName()` can produce (format.dart) —
-    // "Dr " in English, "د. " in Arabic — so the avatar still initials the
-    // actual name underneath rather than the honorific.
     final parts = name
         .replaceFirst(RegExp('^(Dr |د\\. )'), '')
         .split(RegExp(r'\s+'))

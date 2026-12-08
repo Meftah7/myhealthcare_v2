@@ -1,6 +1,3 @@
-/// Mifflin–St Jeor BMR/TDEE and macronutrient targets.
-///
-/// Ported from the standalone Nutrition project's `MacroCalculator`.
 library;
 
 import 'dart:math';
@@ -28,11 +25,9 @@ class MacroInputs {
   final double weightKg;
   final double heightCm;
 
-  /// 1.2 (sedentary) … 1.9 (extra active).
   final double activityFactor;
   final FitnessGoal goal;
 
-  /// 0.25 / 0.5 / 1.0 kg per week.
   final double weeklyRateKg;
   final MacroPreset preset;
 

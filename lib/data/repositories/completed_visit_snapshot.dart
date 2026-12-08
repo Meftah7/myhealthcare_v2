@@ -6,8 +6,6 @@ import '../../domain/repositories/export_repository.dart';
 import '../db/app_database.dart';
 import 'document_sources.dart';
 
-/// Called inside the completion transaction, so subsequent edits and
-/// releases cannot change the issued report.
 Future<Map<String, Object?>> completedVisitSnapshot(
   AppDatabase db,
   AppointmentRow visit, {

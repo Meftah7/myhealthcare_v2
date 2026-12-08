@@ -1,7 +1,3 @@
-/// My statistics (P5-13, redesign v2): the signed-in staff member's own work
-/// over the last 7, 30 or 90 days. Doctors and dentists see patients, visits,
-/// sick leaves, prescriptions and attendance; nurses see intakes, vitals and
-/// tasks; pharmacists see dispensing and stock.
 library;
 
 import 'package:flutter/material.dart';
@@ -83,12 +79,10 @@ class PanelAnalyticsScreen extends ConsumerWidget {
     );
   }
 
-  /// A doctor's or dentist's figures.
   List<Widget> _clinician(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
     final stats = ref.watch(panelStatsProvider);
     String w(String en, String ar) => workText(context, en, ar);
-    // A figure that could not be read is shown as unknown, never as zero.
     String count(int? n) => n == null ? '—' : '$n';
     return stats.when(
       skipLoadingOnReload: true,
@@ -165,7 +159,6 @@ class PanelAnalyticsScreen extends ConsumerWidget {
     );
   }
 
-  /// A nurse's or pharmacist's figures.
   List<Widget> _support(BuildContext context, WidgetRef ref, StaffRole role) {
     final t = AppLocalizations.of(context)!;
     final days = ref.watch(panelWindowProvider);
@@ -173,7 +166,6 @@ class PanelAnalyticsScreen extends ConsumerWidget {
     String w(String en, String ar) => workText(context, en, ar);
     final now = w('now', 'الآن');
     final mine = w('by you', 'بواسطتك');
-    // (figure, English, Arabic, caption)
     final figures = role == StaffRole.pharmacist
         ? [
             ('dispensed', 'Medicines dispensed', 'الأدوية المصروفة', mine),

@@ -1,6 +1,3 @@
-// The auth pages: sign in by national ID, forgot -> reset password, and the
-// MFA verify step (behind kRequireMfaAtSignIn).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,8 +23,6 @@ Future<void> _settle(WidgetTester tester) async {
 Future<ProviderContainer> _pumpApp(WidgetTester tester) async {
   final db = newTestDatabase();
   await Seeder(db).run();
-  // Pre-seed onboarding as already seen so it doesn't sit on top of the
-  // login/reset screens and swallow taps meant for them.
   SharedPreferences.setMockInitialValues({'ui.hasSeenOnboarding': true});
   final prefs = await SharedPreferences.getInstance();
   final container = ProviderContainer(
@@ -58,7 +53,6 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    // Listing patients is a clinic-side action.
     await container
         .read(authRepositoryProvider)
         .login(email: 'admin@myhealth.demo', password: Seeder.demoPassword);
@@ -84,7 +78,6 @@ void main() {
     addTearDown(container.dispose);
     final auth = container.read(authRepositoryProvider);
 
-    // A real identifier and a made-up one report the identical outcome.
     expect(
       await auth.requestPasswordReset('patient1@myhealth.demo'),
       isA<Ok<dynamic>>(),
@@ -108,7 +101,6 @@ void main() {
       final auth = container.read(authRepositoryProvider);
       final users = container.read(userRepositoryProvider);
 
-      // The request is made signed out; the admin handles it.
       await auth.requestPasswordReset('patient1@myhealth.demo');
       await auth.login(
         email: 'admin@myhealth.demo',
@@ -138,7 +130,6 @@ void main() {
           .userIdsWithPendingPasswordResetRequests();
       expect(pendingAfter.valueOrNull, isNot(contains(patient.id)));
 
-      // Old password no longer works, new one does.
       expect(
         await auth.login(email: 'patient1@myhealth.demo', password: 'password'),
         isA<Err<dynamic>>(),
@@ -188,7 +179,6 @@ void main() {
       expect(r, isA<Err<dynamic>>());
     }
 
-    // Locked out now, even with the correct password.
     final locked = await auth.login(
       email: 'patient1@myhealth.demo',
       password: 'password',
@@ -242,14 +232,12 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
       await _settle(tester);
 
-      // Same wording whether or not the identifier matched.
       expect(find.text('Check your email'), findsOneWidget);
       expect(find.textContaining('Demo inbox'), findsOneWidget);
       final outbox =
           container.read(recoveryDeliveryProvider) as DemoRecoveryOutbox;
       final code = outbox.messages.single.code;
 
-      // A wrong code keeps the form and says so generically.
       await tester.enterText(
         find.byKey(const ValueKey('recovery-code')),
         code == '000000' ? '111111' : '000000',
@@ -337,7 +325,6 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
       await _settle(tester);
 
-      // No code, no password field — only the generic confirmation.
       expect(find.byType(TextField), findsNothing);
       expect(find.text('Request sent'), findsOneWidget);
       expect(await db.select(db.passwordResetRequests).get(), hasLength(1));

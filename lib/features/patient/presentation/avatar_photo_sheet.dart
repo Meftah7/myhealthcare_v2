@@ -1,7 +1,3 @@
-/// Upload, take, or remove the account's profile photo, from the badge on
-/// the avatar. Native platforms store a local file; the web has no file
-/// system, so the image is kept as a base64 data URI instead — both are
-/// local to the device either way, nothing is uploaded anywhere.
 library;
 
 import 'dart:convert';
@@ -22,15 +18,10 @@ import '../../../core/result.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/patient_data_providers.dart';
 
-/// `defaultTargetPlatform` reflects the underlying OS even when running as
-/// web (a mobile browser reports android/iOS). Only those actually trigger a
-/// live camera capture — desktop web/native just falls back to the same file
-/// dialog as "choose photo", which is confusing to show as a second option.
 bool get _cameraAvailable =>
     defaultTargetPlatform == TargetPlatform.android ||
     defaultTargetPlatform == TargetPlatform.iOS;
 
-/// Largest source photo accepted, before it becomes a base64 blob on web.
 const _maxAvatarBytes = 5 * 1024 * 1024;
 
 Future<void> showAvatarPhotoSheet(

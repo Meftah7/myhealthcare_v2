@@ -1,6 +1,3 @@
-// Wallet: saved cards (add / remove / default), scoped to the patient, and
-// only a masked descriptor is stored.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -62,38 +59,32 @@ void main() {
 
     final ctrl = container.read(billingControllerProvider);
 
-    // Add a Mastercard.
     final added = await ctrl.addCard(card('5555555555554444'));
     expect(added.isOk, isTrue);
     expect(added.valueOrNull!.brand, 'Mastercard');
     expect(added.valueOrNull!.last4, '4444');
-    // Never the full number.
     expect(added.valueOrNull!.toString(), isNot(contains('5555555555')));
 
     await container.read(walletCardsProvider.future);
     var cards = container.read(walletCardsProvider).value!;
-    expect(cards, hasLength(2)); // seeded Visa + new Mastercard
+    expect(cards, hasLength(2));
 
-    // Same card twice is rejected.
     final dup = await ctrl.addCard(card('5555555555554444'));
     expect(dup.isErr, isTrue);
     expect(dup.failureOrNull!.message, contains('already saved'));
 
-    // Make the Mastercard default.
     await ctrl.setDefaultCard(added.valueOrNull!.id);
     await container.read(walletCardsProvider.future);
     cards = container.read(walletCardsProvider).value!;
     expect(cards.where((c) => c.isDefault), hasLength(1));
     expect(cards.firstWhere((c) => c.isDefault).id, added.valueOrNull!.id);
 
-    // Remove it; the other card is promoted to default.
     await ctrl.removeCard(added.valueOrNull!.id);
     await container.read(walletCardsProvider.future);
     cards = container.read(walletCardsProvider).value!;
     expect(cards, hasLength(1));
     expect(cards.first.isDefault, isTrue);
 
-    // Another patient's card can't be removed via this patient.
     final repo = BillingRepositoryImpl(db);
     final other = (await db.select(db.users).get()).firstWhere(
       (u) => u.role == UserRole.patient && u.id != me,

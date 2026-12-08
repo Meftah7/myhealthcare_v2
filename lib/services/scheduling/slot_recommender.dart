@@ -1,31 +1,18 @@
-/// Suggests open slots that suit a patient, from how past visits went
-/// (Phase 3).
-///
-/// Uses aggregate clinic history only — attendance and waiting time per
-/// weekday × hour, never anyone else's individual visits — plus the
-/// patient's own habits. It only ranks: every open slot stays bookable, and
-/// the patient always chooses.
 library;
 
 import '../../domain/entities/entities.dart';
 import '../../domain/enums.dart';
 import '../../domain/repositories/appointment_repository.dart';
 
-/// Why a slot was suggested. The UI words these in the user's language.
 enum SlotReason {
-  /// Visits at this hour are usually attended.
   reliableHour,
 
-  /// Patients at this hour are usually called in quickly.
   shortWait,
 
-  /// The patient often books (and attends) around this time.
   yourUsualTime,
 
-  /// A commonly booked time at the clinic.
   popularTime,
 
-  /// The soonest open time — the fallback when there is little history.
   earliest,
 }
 
@@ -39,18 +26,13 @@ class SlotRecommendation {
 
   final OpenSlot slot;
 
-  /// 0–1; higher suits the patient better. Only meaningful for ordering.
   final double score;
 
-  /// Strongest first; never empty.
   final List<SlotReason> reasons;
 
-  /// Typical wait at this hour, when history knows it.
   final int? avgWaitMinutes;
 }
 
-/// Ranks [slots] and returns the best [limit]. Falls back to the earliest
-/// slots when there is too little history to say anything.
 List<SlotRecommendation> recommendSlots({
   required List<OpenSlot> slots,
   required List<SlotDemandStat> staffStats,
@@ -72,7 +54,6 @@ List<SlotRecommendation> recommendSlots({
     ...clinicStats,
   ].fold<int>(0, (m, s) => s.booked > m ? s.booked : m);
 
-  // Hours this patient has actually turned up at.
   final attendedHours = [
     for (final a in patientHistory)
       if (a.status == AppointmentStatus.completed) a.slotStart.hour,
@@ -84,7 +65,6 @@ List<SlotRecommendation> recommendSlots({
         staff[(slot.start.weekday, slot.start.hour)] ??
         clinic[(slot.start.weekday, slot.start.hour)];
 
-    // Each signal is 0–1 with a weight; missing signals drop out.
     final parts = <(SlotReason, double, double)>[];
     final attendance = cell?.attendanceRate;
     if (attendance != null) {
@@ -109,7 +89,6 @@ List<SlotRecommendation> recommendSlots({
     final weight = parts.fold<double>(0, (t, p) => t + p.$3);
     final score = parts.fold<double>(0, (t, p) => t + p.$2 * p.$3) / weight;
 
-    // Name only the signals that are genuinely good for this slot.
     final good =
         parts
             .where(
@@ -129,7 +108,6 @@ List<SlotRecommendation> recommendSlots({
     );
   }
 
-  // Nothing learned from history: plain earliest-first.
   final informed = scored.any((r) => r.reasons.first != SlotReason.earliest);
   if (!informed) return scored.take(limit).toList();
 
@@ -140,10 +118,9 @@ List<SlotRecommendation> recommendSlots({
   return scored.take(limit).toList();
 }
 
-/// The level at which a signal is worth telling the patient about.
 const _goodEnough = <SlotReason, double>{
   SlotReason.reliableHour: 0.85,
-  SlotReason.shortWait: 0.75, // ≤ 15 min
+  SlotReason.shortWait: 0.75,
   SlotReason.yourUsualTime: 0.5,
   SlotReason.popularTime: 0.7,
 };

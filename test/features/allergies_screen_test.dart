@@ -1,6 +1,3 @@
-// The Allergies screen shows the list prominently, or a calm empty state
-// (P10-06).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

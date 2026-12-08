@@ -1,6 +1,3 @@
-// Tier B: the AI Clinical Scribe (offline structuring + save) and the staff
-// patient summary provider.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,7 +42,6 @@ Future<ProviderContainer> _container({AppMode mode = AppMode.demo}) async {
   return container;
 }
 
-/// Quick actions sit at the end of the lazily built staff Home list.
 Future<void> _scrollToQuickAction(WidgetTester tester, String label) async {
   await tester.scrollUntilVisible(
     find.text(label),
@@ -59,8 +55,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    // flutter_secure_storage has no test implementation; make it a no-op so
-    // the AI key store resolves to "no key" instantly under fake-async.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
@@ -114,8 +108,6 @@ void main() {
     final container = await _container();
     addTearDown(container.dispose);
 
-    // Use a patient assigned to the signed-in clinician; chart access is
-    // intentionally denied for arbitrary patient ids.
     final staffId = container.read(currentUserProvider)!.id;
     final appointments = await container
         .read(appointmentRepositoryProvider)
@@ -179,7 +171,6 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'a');
     await _settle(tester);
     await tester.tap(
-      // Scoped to the sheet: the dashboard behind it has ListTiles of its own.
       find
           .descendant(
             of: find.byType(BottomSheet),
@@ -190,7 +181,6 @@ void main() {
     );
     await _settle(tester);
 
-    // Scribe screen.
     expect(find.widgetWithText(AppBar, 'AI Clinical Scribe'), findsOneWidget);
     await tester.enterText(
       find.byType(TextField).first,

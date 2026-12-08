@@ -1,5 +1,3 @@
-// Admin dashboard Tier B: feedback inbox, AI usage log, capacity forecast.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,7 +98,6 @@ void main() {
           reporterId: me,
         );
 
-    // The inbox is for administrators only.
     await signInAs(container, 'admin@myhealth.demo');
     final open = await container.read(
       feedbackProvider(FeedbackStatus.open).future,
@@ -154,14 +151,13 @@ void main() {
         .read(careNavigatorProvider.notifier)
         .send('how do I book an appointment?');
 
-    // The usage log is an operational report — administrators read it.
     await signInAs(container, 'admin@myhealth.demo');
     final log = await container.read(
       aiUsageProvider(AiFeature.careNavigator).future,
     );
     expect(log, isNotEmpty);
     expect(log.first.feature, AiFeature.careNavigator);
-    expect(log.first.usedLiveModel, isFalse); // no key in tests
+    expect(log.first.usedLiveModel, isFalse);
   });
 
   testWidgets('feedback inbox opens from the dashboard Quick actions', (
@@ -175,8 +171,6 @@ void main() {
     final container = await _signInAdmin(tester);
     addTearDown(container.dispose);
 
-    // "Feedback" is a Quick-action row tile (the label may carry a count).
-    // No `.first` on the scroll target: it throws while nothing matches yet.
     await tester.scrollUntilVisible(
       find.textContaining('Feedback'),
       500,
@@ -188,8 +182,6 @@ void main() {
           .first,
       maxScrolls: 40,
     );
-    // The open-feedback count loads in after the first scroll and can shift
-    // the tile; settle, then bring it fully on screen before tapping.
     await _settle(tester);
     await tester.ensureVisible(find.textContaining('Feedback').first);
     await _settle(tester);

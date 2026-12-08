@@ -1,5 +1,3 @@
-/// Admin → system analytics (P5-17, redesign v2): headline counts plus the
-/// panel-wide no-show / utilisation figures.
 library;
 
 import 'package:flutter/material.dart';
@@ -125,8 +123,6 @@ class SystemAnalyticsScreen extends ConsumerWidget {
   }
 }
 
-/// Threshold breaches and crash-free rate from this session's privacy-safe
-/// operational signals (Phase 9), with a JSON export for pilot evidence.
 class _OperationalHealthCard extends ConsumerWidget {
   const _OperationalHealthCard();
 
@@ -193,7 +189,6 @@ class _Row extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // A long label wraps instead of pushing the number off screen.
         Expanded(
           child: Text(
             label,

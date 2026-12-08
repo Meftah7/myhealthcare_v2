@@ -1,8 +1,3 @@
-/// Per-device UI preferences: theme mode and language (P8-07).
-///
-/// These are *device* preferences, not clinical data — they live in
-/// [SharedPreferences], never in the Drift `app_settings` row (which is shared
-/// demo data and wiped on re-seed).
 library;
 
 import 'dart:ui';
@@ -15,22 +10,10 @@ import '../../core/di.dart';
 import '../../domain/enums.dart';
 import '../../features/auth/application/session.dart';
 
-/// Locales the app is built to support. English is the source language;
-/// Arabic is wired end to end (RTL + Material localisation) — full UI string
-/// translation is tracked as future work (P8-07).
 const supportedLocales = <Locale>[Locale('en'), Locale('ar')];
 
-// --- save / rollback ------------------------------------------------------
-
-/// Bumped every time a preference fails to save — the Preferences screen
-/// listens and says so, instead of the failure being silent.
 final settingsSaveFailureProvider = StateProvider<int>((ref) => 0);
 
-/// Every setter below applies its new value optimistically (so the control
-/// responds instantly), then writes it. If the write throws or
-/// SharedPreferences reports failure, the previous value is restored and the
-/// failure is reported — the screen never keeps showing a value that wasn't
-/// actually saved.
 Future<bool> _saveOrRollback<T>(
   Ref ref, {
   required T previous,
@@ -50,14 +33,8 @@ Future<bool> _saveOrRollback<T>(
   return ok;
 }
 
-// --- motion ------------------------------------------------------------
-
 const _motionPrefKey = 'ui.motionPreference';
 
-/// An explicit in-app override for animation, alongside following the OS
-/// setting. [system] (the default) defers to [MediaQuery.disableAnimations];
-/// [reduced] and [full] force the choice regardless of the OS setting, for
-/// someone whose device default doesn't match what they actually want here.
 enum MotionPreference { system, reduced, full }
 
 class MotionPreferenceController extends Notifier<MotionPreference> {
@@ -92,8 +69,6 @@ final motionPreferenceProvider =
       MotionPreferenceController.new,
     );
 
-// --- theme mode ------------------------------------------------------------
-
 const _themeModeKey = 'ui.themeMode';
 
 class ThemeModeController extends Notifier<ThemeMode> {
@@ -127,11 +102,8 @@ final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(
   ThemeModeController.new,
 );
 
-// --- locale --------------------------------------------------------------
-
 const _localeKey = 'ui.locale';
 
-/// The selected [Locale], or `null` to follow the device setting.
 class LocaleController extends Notifier<Locale?> {
   @override
   Locale? build() {
@@ -159,10 +131,6 @@ class LocaleController extends Notifier<Locale?> {
     );
   }
 
-  /// Keeps `Intl.defaultLocale` — which plain (non-widget) helpers like
-  /// `core/utils/format.dart` read via `Intl.getCurrentLocale()` — matched to
-  /// the app's language preference, including the "system" case (`null`),
-  /// since those helpers have no `BuildContext` to resolve it from.
   void _syncIntlDefaultLocale(Locale? locale) {
     final languageCode =
         locale?.languageCode ??
@@ -175,12 +143,8 @@ final localeProvider = NotifierProvider<LocaleController, Locale?>(
   LocaleController.new,
 );
 
-// --- text size ----------------------------------------------------------
-
 const _textScaleKey = 'ui.textScale';
 
-/// Three selectable sizes, multiplied by the OS scaler without clamping it.
-/// Keep wire names and legacy larger factors so saved sizes do not change.
 enum TextScaleLevel {
   xSmall(0.85, 'Small'),
   small(0.92, 'Default'),
@@ -192,15 +156,11 @@ enum TextScaleLevel {
 
   static const options = [xSmall, small, medium];
 
-  /// Multiplier applied on top of the device's own text-scale setting.
   final double factor;
 
-  /// Short human label for the picker.
   final String label;
 }
 
-/// A per-device text-size preference, like [themeModeProvider]. Stored in
-/// [SharedPreferences] by [TextScaleLevel.name].
 class TextScaleController extends Notifier<TextScaleLevel> {
   @override
   TextScaleLevel build() {
@@ -231,13 +191,8 @@ final textScaleProvider = NotifierProvider<TextScaleController, TextScaleLevel>(
   TextScaleController.new,
 );
 
-// --- sound cues ---------------------------------------------------------
-
 const _soundsKey = 'ui.sounds';
 
-/// Whether the app plays its short cue sounds (a message arriving, a staff
-/// member changing their working status). A device preference like the theme,
-/// so it lives in [SharedPreferences].
 class SoundsEnabledController extends Notifier<bool> {
   @override
   bool build() =>
@@ -262,12 +217,8 @@ final soundsEnabledProvider = NotifierProvider<SoundsEnabledController, bool>(
   SoundsEnabledController.new,
 );
 
-// --- high contrast ---------------------------------------------------------
-
 const _highContrastKey = 'ui.highContrast';
 
-/// Stronger text and borders (AppTheme.*HighContrast) — a device preference
-/// like theme mode.
 class HighContrastController extends Notifier<bool> {
   @override
   bool build() =>
@@ -293,13 +244,8 @@ final highContrastProvider = NotifierProvider<HighContrastController, bool>(
   HighContrastController.new,
 );
 
-// --- admin working status ---------------------------------------------
-
 const _adminStatusKey = 'ui.adminStatus';
 
-/// An administrator's self-set working status. Unlike a clinician's presence
-/// (which colleagues and the directory see), an admin's is a personal signal
-/// only — so it lives on the device in [SharedPreferences], never in the DB.
 enum AdminStatus {
   available('Available'),
   meeting('In a meeting'),
@@ -340,8 +286,6 @@ final adminStatusProvider =
       AdminStatusController.new,
     );
 
-// --- notification preferences (redesign v2 patient dashboard) -------------
-
 const _notifySmsKey = 'ui.notify.sms';
 const _notifyEmailKey = 'ui.notify.email';
 const _notifyPushKey = 'ui.notify.push';
@@ -364,11 +308,6 @@ class NotificationPrefs {
         push: push ?? this.push,
       );
 
-  /// Which reminder channels these preferences actually allow — read by the
-  /// reminder scheduler so a disabled channel is never queued for delivery.
-  /// [ReminderChannel.inApp] has no toggle and is always included: it's the
-  /// guaranteed fallback so turning off sms/email/push never means zero
-  /// delivery.
   Set<ReminderChannel> get enabledChannels => {
     ReminderChannel.inApp,
     if (push) ReminderChannel.push,
@@ -377,12 +316,6 @@ class NotificationPrefs {
   };
 }
 
-/// SMS / Email / Push toggles — a device preference like theme mode, not
-/// clinical data, so it lives in [SharedPreferences] too.
-/// Per-*user* (not per-device) — two people signing in on the same device
-/// each keep their own channels. Rebuilt whenever the signed-in user
-/// changes. Signed out, it falls back to the older device-wide keys, which
-/// also seed a user's first read so nobody loses what they'd already chosen.
 class NotificationPrefsController extends Notifier<NotificationPrefs> {
   String _key(String base) {
     final uid = _userId;
@@ -424,7 +357,6 @@ class NotificationPrefsController extends Notifier<NotificationPrefs> {
     );
   }
 
-  /// Back to the shipped defaults (email + push on, SMS off).
   Future<void> reset() {
     const d = NotificationPrefs();
     return _set(sms: d.sms, email: d.email, push: d.push);
@@ -436,13 +368,8 @@ final notificationPrefsProvider =
       NotificationPrefsController.new,
     );
 
-// --- onboarding -----------------------------------------------------------
-
 const _hasSeenOnboardingKey = 'ui.hasSeenOnboarding';
 
-/// Whether the intro carousel has already been shown on this device. A
-/// per-device preference like the theme mode, so it lives in
-/// [SharedPreferences] rather than clinical data.
 class HasSeenOnboardingController extends Notifier<bool> {
   @override
   bool build() =>
@@ -462,18 +389,10 @@ final hasSeenOnboardingProvider =
       HasSeenOnboardingController.new,
     );
 
-// --- clinic schedule --------------------------------------------------
-
 const _clinicOpenDaysKey = 'clinic.openDays';
 const _clinicOpenHourKey = 'clinic.openHour';
 const _clinicCloseHourKey = 'clinic.closeHour';
 
-/// When the clinic is open — which [DateTime.weekday] values (1=Mon..7=Sun)
-/// count as open, and the open/close hour. Admin-editable (Profile → Clinic
-/// hours); shared by the booking wizard, the reschedule flow, and admin
-/// scheduling. There's no backend in this demo app, so — like every other
-/// setting in this file — "shared" just means the one local device's
-/// [SharedPreferences], same as the rest of `ui_prefs.dart`.
 class ClinicSchedule {
   const ClinicSchedule({
     this.openDays = const {1, 2, 3, 4, 5, 6, 7},
@@ -510,9 +429,6 @@ class ClinicScheduleController extends Notifier<ClinicSchedule> {
     );
   }
 
-  /// Saves to the shared database (the source of truth for everyone using
-  /// the clinic) and refreshes this device's startup cache. A failed database
-  /// write rolls the change back and is reported, like every other setting.
   Future<bool> set(ClinicSchedule schedule) async {
     final previous = state;
     state = schedule;
@@ -534,9 +450,6 @@ class ClinicScheduleController extends Notifier<ClinicSchedule> {
     return saved;
   }
 
-  /// Loads the shared schedule from the database (run once during app
-  /// bootstrap). If the database has none yet, this device's previously
-  /// stored schedule is copied up so an existing clinic setup isn't lost.
   Future<void> hydrateFromDatabase() async {
     final repo = ref.read(settingsRepositoryProvider);
     final stored = (await repo.clinicSchedule()).valueOrNull;
@@ -566,9 +479,7 @@ class ClinicScheduleController extends Notifier<ClinicSchedule> {
       );
       await prefs.setInt(_clinicOpenHourKey, schedule.openHour);
       await prefs.setInt(_clinicCloseHourKey, schedule.closeHour);
-    } on Object {
-      // Only a startup cache — the database already has the real value.
-    }
+    } on Object {}
   }
 }
 

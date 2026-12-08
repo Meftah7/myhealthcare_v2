@@ -208,7 +208,6 @@ void main() {
 
     expect(result.isOk, isTrue);
     final reminders = await db.select(db.reminders).get();
-    // One low-risk step, delivered in-app and by browser alert.
     expect(reminders, hasLength(2));
     expect(reminders.map((r) => r.channel).toSet(), {
       ReminderChannel.inApp,
@@ -245,7 +244,6 @@ void main() {
                 ),
               ))
             .get();
-    // Three high-risk steps; no preference given, so in-app and push.
     expect(reminders, hasLength(6));
   });
 

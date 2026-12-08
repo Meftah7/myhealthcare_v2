@@ -14,9 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$LabValue {
 
- String get id; String get recordId; String get analyte; double get value; AbnormalFlag get abnormalFlag; String? get unit; double? get refLow; double? get refHigh;/// Where the value came from (analyser, outside lab, patient import).
- String? get source;/// Which rules judged it, and any transformation applied (Phase 4).
- String? get provenance; VerificationStatus get verificationStatus; String? get verifiedByStaffId; DateTime? get verifiedAt;
+ String get id; String get recordId; String get analyte; double get value; AbnormalFlag get abnormalFlag; String? get unit; double? get refLow; double? get refHigh; String? get source; String? get provenance; VerificationStatus get verificationStatus; String? get verifiedByStaffId; DateTime? get verifiedAt;
 /// Create a copy of LabValue
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -231,9 +229,7 @@ class _LabValue extends LabValue {
 @override final  String? unit;
 @override final  double? refLow;
 @override final  double? refHigh;
-/// Where the value came from (analyser, outside lab, patient import).
 @override final  String? source;
-/// Which rules judged it, and any transformation applied (Phase 4).
 @override final  String? provenance;
 @override@JsonKey() final  VerificationStatus verificationStatus;
 @override final  String? verifiedByStaffId;
@@ -311,13 +307,7 @@ as DateTime?,
 /// @nodoc
 mixin _$MedicalRecord {
 
- String get id; String get patientId; RecordType get recordType; String get title; DateTime get occurredAt; DateTime get createdAt; List<LabValue> get labValues; String? get authorStaffId; String? get appointmentId; String? get body; String? get sourceFacility;/// For a referral: how soon the patient should be seen.
- ReferralUrgency? get referralUrgency; String? get attachmentPath; String? get extractedText;/// Imported by the patient — not reviewed by a clinician.
- bool get uploadedByPatient;/// The signed-in account that filed it (the patient, a proxy, or a
-/// clinician).
- String? get createdByAccountId;/// Clinician review of a patient import (Phase 5).
- ImportReviewStatus get reviewStatus; String? get reviewedByStaffId; DateTime? get reviewedAt; String? get reviewNote;/// The stored original file, when there is one (Phase 5).
- SourceDocument? get sourceDocument;
+ String get id; String get patientId; RecordType get recordType; String get title; DateTime get occurredAt; DateTime get createdAt; List<LabValue> get labValues; String? get authorStaffId; String? get appointmentId; String? get body; String? get sourceFacility; ReferralUrgency? get referralUrgency; String? get attachmentPath; String? get extractedText; bool get uploadedByPatient; String? get createdByAccountId; ImportReviewStatus get reviewStatus; String? get reviewedByStaffId; DateTime? get reviewedAt; String? get reviewNote; SourceDocument? get sourceDocument;
 /// Create a copy of MedicalRecord
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -561,21 +551,15 @@ class _MedicalRecord extends MedicalRecord {
 @override final  String? appointmentId;
 @override final  String? body;
 @override final  String? sourceFacility;
-/// For a referral: how soon the patient should be seen.
 @override final  ReferralUrgency? referralUrgency;
 @override final  String? attachmentPath;
 @override final  String? extractedText;
-/// Imported by the patient — not reviewed by a clinician.
 @override@JsonKey() final  bool uploadedByPatient;
-/// The signed-in account that filed it (the patient, a proxy, or a
-/// clinician).
 @override final  String? createdByAccountId;
-/// Clinician review of a patient import (Phase 5).
 @override@JsonKey() final  ImportReviewStatus reviewStatus;
 @override final  String? reviewedByStaffId;
 @override final  DateTime? reviewedAt;
 @override final  String? reviewNote;
-/// The stored original file, when there is one (Phase 5).
 @override final  SourceDocument? sourceDocument;
 
 /// Create a copy of MedicalRecord
@@ -670,8 +654,7 @@ $SourceDocumentCopyWith<$Res>? get sourceDocument {
 /// @nodoc
 mixin _$SourceDocument {
 
- String get id; String get fileName; String get mimeType; int get sizeBytes;/// Hex SHA-256 of the stored bytes.
- String get sha256; DateTime get storedAt;
+ String get id; String get fileName; String get mimeType; int get sizeBytes; String get sha256; DateTime get storedAt;
 /// Create a copy of SourceDocument
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -875,7 +858,6 @@ class _SourceDocument implements SourceDocument {
 @override final  String fileName;
 @override final  String mimeType;
 @override final  int sizeBytes;
-/// Hex SHA-256 of the stored bytes.
 @override final  String sha256;
 @override final  DateTime storedAt;
 

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../app/router.dart';
 import '../../../l10n/app_localizations.dart';
 
-/// Shared account destinations for the native drawer and permanent sidebar.
 enum PatientAccountAction {
   preferences(Icons.tune, AppRoutes.patientProfilePreferences),
   profile(Icons.account_circle_outlined, AppRoutes.patientSettings),

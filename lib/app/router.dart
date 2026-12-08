@@ -1,4 +1,3 @@
-/// App navigation (P0-06) with role-gated redirects (P2-05).
 library;
 
 import 'package:flutter/foundation.dart';
@@ -103,8 +102,6 @@ import '../features/workspace/workspace_widgets.dart';
 import '../features/workspace/workspace_admin_screens.dart';
 import 'shell/app_shell.dart';
 
-/// The app's [GoRouter], rebuilt-aware of the session and the one-time
-/// bootstrap (dataset seed / migration).
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
   ref.onDispose(refresh.dispose);
@@ -113,7 +110,6 @@ final routerProvider = Provider<GoRouter>((ref) {
   return buildAppRouter(ref, refresh);
 });
 
-/// Where a signed-in user of [role] belongs.
 String homeForRole(UserRole role) => switch (role) {
   UserRole.patient => AppRoutes.patientHome,
   UserRole.staff => AppRoutes.staffDashboard,
@@ -132,25 +128,19 @@ bool _canAccess(String location, UserRole role) {
       isPublicInfoRoute(location);
 }
 
-/// Whether [role] may open [location] — the router's own area rule, for
-/// in-app buttons that must not offer a screen the guard would refuse.
 bool canAccessLocation(String location, UserRole role) =>
     _canAccess(Uri.parse(location).path, role);
 
-/// Pages anyone may read, signed in or not (no patient data).
 bool isPublicInfoRoute(String location) =>
     location == AppRoutes.policyTerms || location == AppRoutes.policyPrivacy;
 
-/// Every route path in the app, in one place.
 abstract final class AppRoutes {
   static const login = '/login';
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
 
-  /// Where a temporary password is replaced before anything else opens.
   static const changePassword = '/change-password';
 
-  // Patient
   static const patientHome = '/patient/home';
   static const patientTimeline = '/patient/timeline';
   static const patientVitals = '/patient/home/vitals';
@@ -159,7 +149,6 @@ abstract final class AppRoutes {
   static const patientAppointments = '/patient/appointments';
   static const patientBook = '/patient/appointments/book';
 
-  /// Appointment detail — pass the appointment id.
   static String patientAppointmentDetail(String id) =>
       '$patientAppointmentHistory/detail/$id';
   static const patientSettings = '/patient/settings';
@@ -168,12 +157,9 @@ abstract final class AppRoutes {
   static const patientProfilePreferences = '/patient/settings/preferences';
   static const patientProfileFamily = '/patient/settings/family';
 
-  /// A linked family account, viewed through the access its owner granted.
   static String linkedAccount(String ownerPatientId) =>
       '$patientProfileFamily/linked/$ownerPatientId';
 
-  /// Opens Health Records with the Medications view selected (keeps the shell
-  /// nav rail / bar visible, unlike a standalone route).
   static const patientMedications = '/patient/timeline?view=medications';
   static const patientNutrition = '/patient/nutrition';
   static const patientImaging = '/patient/timeline/imaging';
@@ -184,12 +170,10 @@ abstract final class AppRoutes {
   static const patientMessages = '/patient/home/messages';
   static const patientHomeVisit = '/patient/home/home-visit';
 
-  // Patient rebuild — Services tab, tools and booking discovery.
   static const patientServices = '/patient/services';
   static String patientServiceDetail(String id) =>
       '$patientServices/detail/$id';
 
-  /// Public policy documents (readable signed out and by every role).
   static const policyTerms = '/policies/terms';
   static const policyPrivacy = '/policies/privacy';
   static const patientCalculators = '/patient/home/calculators';
@@ -202,11 +186,8 @@ abstract final class AppRoutes {
   static const patientGeneralConverters = '$patientConverters/general';
   static const patientEmergency = '/patient/home/emergency';
 
-  /// Frequently asked questions (opened from the assistant).
   static const patientFaq = '/patient/home/faq';
 
-  /// Full-screen booking discovery; `?mode=virtual` opens the Virtual Care
-  /// (future work) explanation. Every path converges on [patientBook].
   static const patientBookLanding = '/patient/book';
   static const patientAppointmentHistory = '$patientBookLanding/history';
   static const patientFindClinic = '/patient/book/clinic';
@@ -214,10 +195,8 @@ abstract final class AppRoutes {
   static const patientFindRegion = '/patient/book/region';
   static const patientSpecialtyGuide = '/patient/book/specialties';
 
-  /// Record detail — pass the record id: `'$patientTimeline/record/$id'`.
   static String patientRecord(String id) => '$patientTimeline/record/$id';
 
-  // Staff
   static const staffDashboard = '/staff/dashboard';
   static const staffPatients = '/staff/patients';
   static const staffTasks = '/staff/tasks';
@@ -225,12 +204,9 @@ abstract final class AppRoutes {
   static const staffSchedule = '/staff/schedule';
   static const staffScribe = '/staff/scribe';
 
-  /// The consultation page for one appointment — full-screen over the shell.
   static String staffConsultation(String appointmentId) =>
       '/staff/consultation/$appointmentId';
 
-  /// The patient's chart opened from a consultation — full-screen over it,
-  /// so Back returns to the visit.
   static String staffConsultationChart(
     String appointmentId,
     String patientId,
@@ -239,13 +215,9 @@ abstract final class AppRoutes {
   static const staffProfile = '/staff/profile';
   static const staffInbox = '/staff/dashboard/inbox';
 
-  /// Colleague directory and one staff-to-staff thread — under Chat, so the
-  /// Chat tab stays highlighted and Back returns to the conversation list.
   static const staffTeamDirectory = '/staff/chat/colleagues';
   static String staffTeamThread(String id) => '/staff/chat/team/$id';
 
-  /// One patient thread, owned by the Chat tab wherever it is opened from.
-  /// [ownerId] opens a colleague's thread this clinician covers.
   static String staffInboxThread(
     String patientId, {
     String? name,
@@ -258,8 +230,6 @@ abstract final class AppRoutes {
         : Uri(path: base, queryParameters: query).toString();
   }
 
-  // Profile-section pages — each its own page, reached from the Profile hub
-  // with a back button (mirrors the patient Profile).
   static const staffProfileAccount = '/staff/profile/account';
   static const staffProfileActivity = '/staff/profile/activity';
   static const staffProfileDirectory = '/staff/profile/directory';
@@ -269,14 +239,12 @@ abstract final class AppRoutes {
   static String staffPatientChart(String id) => '$staffPatients/$id';
   static String staffPatientSummary(String id) => '$staffPatients/$id/summary';
 
-  // Admin — nav tabs
   static const adminDashboard = '/admin/dashboard';
   static const adminUsers = '/admin/users';
   static const adminDepartments = '/admin/departments';
   static const adminBilling = '/admin/billing';
   static const adminProfile = '/admin/profile';
 
-  // Admin — operational pushes from the dashboard Quick actions
   static const adminAppointments = '/admin/appointments';
   static const adminRequests = '/admin/requests';
   static const adminFeedback = '/admin/feedback';
@@ -284,11 +252,9 @@ abstract final class AppRoutes {
   static const adminReferralRequests = adminRequests;
   static const adminSickLeaveRequests = '$adminRequests?type=sick-leave';
 
-  /// Unowned / overdue clinical work and delivery problems (Phase 6).
   static const adminWorkQueue = '/admin/dashboard/work';
   static const adminNotifications = '/admin/dashboard/notifications';
 
-  // Admin — Profile-section pages, each its own page under the Profile hub
   static const adminProfileAccount = '/admin/profile/account';
   static const adminProfileAudit = '/admin/profile/audit';
   static const adminProfileAnalytics = '/admin/profile/analytics';
@@ -299,8 +265,6 @@ abstract final class AppRoutes {
   static const adminProfileClinicHours = '/admin/profile/clinic-hours';
   static const adminDocumentPolicies = '/admin/profile/document-policies';
 
-  // Deprecated aliases — kept so old deep links / the audit `entityId`
-  // strings still resolve. Prefer the `adminProfile*` names.
   static const adminAnalytics = adminProfileAnalytics;
   static const adminAudit = adminProfileAudit;
   static const adminAiSettings = adminProfileAiSettings;
@@ -339,12 +303,8 @@ GoRouter buildAppRouter(Ref ref, Listenable refresh) {
         path: AppRoutes.changePassword,
         builder: (_, _) => const ChangePasswordScreen(),
       ),
-      // The booking wizard is a focused full-screen flow over the shell — no
-      // bottom nav while a multi-step task is in progress (DESIGN.md §6).
       GoRoute(
         path: AppRoutes.patientBook,
-        // Resumed after a guest sign-in the wizard is the root of the stack,
-        // so its back arrow falls back to the Appointments tab.
         builder: (_, state) => _ReturnHome(
           to: AppRoutes.patientBookLanding,
           child: BookingScreen(
@@ -410,14 +370,11 @@ GoRouter buildAppRouter(Ref ref, Listenable refresh) {
           ),
         ],
       ),
-      // Operational pushes from the dashboard Quick actions — full-screen over
-      // the shell, with the admin top bar.
       GoRoute(
         path: AppRoutes.adminFeedback,
         builder: (_, _) => const WorkspaceFeedbackScreen(),
       ),
 
-      // Team chat moved under the Chat tab; old links keep working.
       GoRoute(
         path: '/staff/team',
         redirect: (_, _) => AppRoutes.staffTeamDirectory,
@@ -435,8 +392,6 @@ GoRouter buildAppRouter(Ref ref, Listenable refresh) {
   );
 }
 
-/// Only internal app paths may be resumed after sign-in — never an external
-/// URL, a protocol-relative link or another auth screen.
 bool isSafeReturnRoute(String route) {
   if (!route.startsWith('/') || route.startsWith('//')) return false;
   final uri = Uri.tryParse(route);
@@ -450,15 +405,10 @@ bool isSafeReturnRoute(String route) {
   return !auth.contains(uri.path);
 }
 
-/// Whether any account has been signed in since this router was built. A
-/// signed-out deep link may only carry its destination through sign-in
-/// before that — afterwards a sign-out must never let a different account
-/// land on the previous user's location.
 class _LaunchState {
   bool sawSignedInUser = false;
 }
 
-/// Role-gated routing guard (P2-05).
 String? _guard(Ref ref, GoRouterState state, _LaunchState launch) {
   final session = ref.read(sessionProvider);
   final loc = state.matchedLocation;
@@ -470,34 +420,22 @@ String? _guard(Ref ref, GoRouterState state, _LaunchState launch) {
   };
   final onAuthScreen = publicAuth.contains(loc);
 
-  // Dataset still seeding/migrating (or failed to), or the persisted session
-  // still loading → sit on the splash so nothing reads half-populated data.
-  // A failed seed must hold here too: falling through to the login screen
-  // with zero accounts actually created would make every login — including
-  // every demo account — fail with "account not found" and no explanation.
   final bootstrap = ref.read(appBootstrapProvider);
   final booting = bootstrap.isLoading || bootstrap.hasError;
   if (booting || session.isRestoring) {
     if (loc == onSplash) return null;
-    // A deep link opened at launch (e.g. from the MyHealth website) waits on
-    // the splash as `from`, so start-up does not drop the destination.
     final link = state.uri.toString();
     return !launch.sawSignedInUser && isSafeReturnRoute(link)
         ? Uri(path: onSplash, queryParameters: {'from': link}).toString()
         : onSplash;
   }
 
-  // The destination of a launch deep link: the location itself, or the one
-  // held on the splash while the app started.
   final pending = loc == onSplash
       ? state.uri.queryParameters['from']
       : state.uri.toString();
 
   final user = session.user;
   if (user == null) {
-    // Every patient, staff and admin area requires sign-in (guest browsing
-    // is future work). A protected deep link opened before anyone has signed
-    // in this launch carries its (allowlisted) destination through sign-in.
     if (onAuthScreen || isPublicInfoRoute(loc)) return null;
     if (!launch.sawSignedInUser &&
         !session.endedByInactivity &&
@@ -515,14 +453,7 @@ String? _guard(Ref ref, GoRouterState state, _LaunchState launch) {
     return loc == AppRoutes.changePassword ? null : AppRoutes.changePassword;
   }
 
-  // Signed in: keep them out of the splash / auth screens, and out of
-  // another role's area. A sign-in started from a gated destination resumes
-  // there (allowlisted internal routes only). The same account signing back
-  // in after an idle timeout returns to where it was (the session only
-  // carries that location for the account that timed out).
   if (loc == onSplash || onAuthScreen || loc == AppRoutes.changePassword) {
-    // From sign-in, or a launch deep link held on the splash while a saved
-    // session was restored.
     final from = state.uri.queryParameters['from'];
     if (from != null &&
         isSafeReturnRoute(from) &&
@@ -538,8 +469,6 @@ String? _guard(Ref ref, GoRouterState state, _LaunchState launch) {
     return homeForRole(user.role);
   }
   if (!_canAccess(loc, user.role)) return homeForRole(user.role);
-  // Shared-server mode: a screen that reads the device database has no
-  // server data to show; explain instead of showing empty local data.
   if (ref.read(sharedModeProvider) && sharedModeBlocks(loc)) {
     return Uri(
       path: sharedUnavailableRoute,
@@ -571,9 +500,6 @@ class _SplashScreen extends ConsumerWidget {
         ),
       );
     }
-    // Seeding/migration failed (e.g. the browser's local storage refused to
-    // open) — say so and let the user retry, instead of silently continuing
-    // to a login screen backed by an empty database.
     final t = AppLocalizations.of(context)!;
     return Scaffold(
       body: Center(
@@ -605,9 +531,6 @@ class _SplashScreen extends ConsumerWidget {
                 child: Text(t.tryAgain),
               ),
               const SizedBox(height: 12),
-              // Collapsed by default (this is patient-facing), but the raw
-              // exception is what actually lets a bug report be fixed —
-              // "something went wrong" alone taught us nothing last time.
               if (kDebugMode)
                 ExpansionTile(
                   title: Text(
@@ -635,17 +558,8 @@ class _SplashScreen extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Patient
-// ---------------------------------------------------------------------------
-
 StatefulShellRoute _patientShell() {
   return StatefulShellRoute.indexedStack(
-    // Bottom nav order: Home | Records | Appointment | Messages | Services.
-    // Messages keeps its old /patient/home/messages paths in its own branch.
-    // Branches 5–6 (Nutrition, Profile) are no longer tabs but keep their
-    // routes, deep links and stacks; they are reached from Home Quick Access
-    // or the drawer, highlight Home and show a back arrow to Home.
     builder: (context, state, navigationShell) {
       final t = AppLocalizations.of(context)!;
       final destinations = [
@@ -677,8 +591,6 @@ StatefulShellRoute _patientShell() {
       ];
       return AppShell(
         navigationShell: navigationShell,
-        // Not on Messages: it would cover "New message" and, in a
-        // conversation with a doctor, the Send button.
         overlay: CareNavigatorOverlay(
           hidden: state.uri.path.startsWith(AppRoutes.patientMessages),
         ),
@@ -880,7 +792,6 @@ StatefulShellRoute _patientShell() {
           ),
         ],
       ),
-      // --- retained branches (Quick Access / drawer destinations) ----------
       StatefulShellBranch(
         routes: [
           GoRoute(
@@ -927,13 +838,11 @@ StatefulShellRoute _patientShell() {
   );
 }
 
-/// Gives a retained ex-tab root page a back arrow to Home.
 class _ReturnHome extends StatelessWidget {
   const _ReturnHome({required this.child, this.to = AppRoutes.patientHome});
 
   final Widget child;
 
-  /// Where the back arrow goes when the page is the root of its stack.
   final String to;
 
   @override
@@ -943,11 +852,6 @@ class _ReturnHome extends StatelessWidget {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Staff
-// ---------------------------------------------------------------------------
-
-/// The pages under a patient's chart (`.../:id/...`), wherever the chart is.
 List<RouteBase> _chartPages() => [
   GoRoute(
     path: 'documents',
@@ -970,16 +874,11 @@ List<RouteBase> _chartPages() => [
 
 StatefulShellRoute _staffShell() {
   return StatefulShellRoute.indexedStack(
-    // Tab order for every staff role: Home | Schedule | Patients | Chat |
-    // Settings ([StaffTab]). The shared shell renders them on all window sizes.
-    // Each branch keeps its own stack, so a
-    // tab switch preserves the selected day, a search and the scroll offset.
     builder: (context, state, navigationShell) {
       final destinations = staffDestinations(context);
       return AppShell(
         navigationShell: navigationShell,
         contextHeader: const StaffPatientContextHeader(),
-        // MyHealth AI; not on Chat, where it would cover Send.
         overlay: CareNavigatorOverlay(
           hidden: state.uri.path.startsWith(AppRoutes.staffChat),
         ),
@@ -995,7 +894,6 @@ StatefulShellRoute _staffShell() {
       );
     },
     branches: [
-      // Home — today's work, and the role tools reached from it.
       StatefulShellBranch(
         routes: [
           GoRoute(
@@ -1068,7 +966,6 @@ StatefulShellRoute _staffShell() {
           ),
         ],
       ),
-      // Schedule — this role's appointments or dated work.
       StatefulShellBranch(
         routes: [
           GoRoute(
@@ -1092,7 +989,6 @@ StatefulShellRoute _staffShell() {
           ),
         ],
       ),
-      // Patients — the access this role is allowed.
       StatefulShellBranch(
         routes: [
           GoRoute(
@@ -1101,7 +997,6 @@ StatefulShellRoute _staffShell() {
             routes: [
               GoRoute(
                 path: ':id',
-                // Opened from a link, the chart is still gated by role.
                 builder: (_, state) => StaffChartGate(
                   child: PatientChartScreen(
                     patientId: state.pathParameters['id']!,
@@ -1113,7 +1008,6 @@ StatefulShellRoute _staffShell() {
           ),
         ],
       ),
-      // Chat — patient threads (clinicians) and team conversations.
       StatefulShellBranch(
         routes: [
           GoRoute(
@@ -1141,7 +1035,6 @@ StatefulShellRoute _staffShell() {
           ),
         ],
       ),
-      // Settings — profile and preferences.
       StatefulShellBranch(
         routes: [
           GoRoute(
@@ -1183,10 +1076,6 @@ StatefulShellRoute _staffShell() {
     ],
   );
 }
-
-// ---------------------------------------------------------------------------
-// Admin
-// ---------------------------------------------------------------------------
 
 StatefulShellRoute _adminShell() {
   return StatefulShellRoute.indexedStack(

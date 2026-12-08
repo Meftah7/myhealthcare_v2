@@ -1,14 +1,3 @@
-/// Drift-backed [BillingRepository].
-///
-/// Money only moves through the payment ledger (Phase 5). A card payment is
-/// recorded as `initiated` *before* the provider is asked, the provider's
-/// answer is applied in a second transaction, and an invoice is marked paid
-/// only by a transaction that reached `settled`. If the answer is lost (the
-/// provider is unreachable, the app is closed mid-payment), the attempt stays
-/// `initiated` and [BillingRepositoryImpl.reconcile] asks the provider what
-/// happened — it never guesses, and never charges again: every provider call
-/// carries the attempt's own request reference, which the provider treats as
-/// an idempotency key.
 library;
 
 import 'package:drift/drift.dart';
@@ -27,7 +16,6 @@ import '../db/app_database.dart';
 import '../sync/idempotency.dart';
 import 'mappers.dart';
 
-/// Luhn check — catches typo'd card numbers before we pretend to charge them.
 bool passesLuhn(String digits) {
   if (digits.length < 12 || digits.length > 19) return false;
   var sum = 0;
@@ -46,8 +34,6 @@ bool passesLuhn(String digits) {
   return sum % 10 == 0;
 }
 
-/// What an idempotency key committed before: a ledger transaction, or (keys
-/// used before the ledger existed) the invoice / wallet entry it produced.
 typedef _Prior = ({PaymentTransactionRow? txn, String? legacyRef});
 
 class BillingRepositoryImpl implements BillingRepository {
@@ -72,16 +58,12 @@ class BillingRepositoryImpl implements BillingRepository {
   static const _refundScope = 'billing.refund';
   static const _offlineScope = 'billing.offline';
 
-  /// A request the provider still has no record of this long after it was
-  /// sent never reached it: the attempt is released (nothing was charged).
   static const notReceivedAfter = Duration(minutes: 2);
 
   static const _inFlight = [PaymentStatus.initiated, PaymentStatus.authorized];
 
   @override
   bool get paymentsAreSimulated => _gateway.isSimulated;
-
-  // --- access --------------------------------------------------------------
 
   Future<void> _readFinancial(String patientId, {String? entityId}) =>
       _access.readPatient(
@@ -91,16 +73,12 @@ class BillingRepositoryImpl implements BillingRepository {
         entityId: entityId,
       );
 
-  /// Billing staff read any patient's payments; everyone else only those they
-  /// may see for that patient.
   Future<void> _readPayments(String patientId, {String? entityId}) async {
     final p = await _access.principal();
     if (p != null && p.isAdmin && p.can(Permission.manageBilling)) return;
     await _readFinancial(patientId, entityId: entityId);
   }
 
-  /// The patient, or a proxy with a manage grant, moving money for
-  /// [patientId]. Returns the paying account (null when unenforced).
   Future<String?> _payer(String patientId, {String? entityId}) async {
     final subject = await _access.actForPatient(
       patientId,
@@ -119,8 +97,6 @@ class BillingRepositoryImpl implements BillingRepository {
     }
     return subject.actingAccountId;
   }
-
-  // --- reads ---------------------------------------------------------------
 
   @override
   Future<Result<List<Invoice>>> forPatient(String patientId) {
@@ -184,8 +160,6 @@ class BillingRepositoryImpl implements BillingRepository {
       return rows.map((r) => r.toEntity()).toList();
     });
   }
-
-  // --- admin status --------------------------------------------------------
 
   @override
   Future<Result<Invoice>> setStatus({
@@ -255,8 +229,6 @@ class BillingRepositoryImpl implements BillingRepository {
     );
   }
 
-  // --- paying an invoice ---------------------------------------------------
-
   @override
   Future<Result<Invoice>> pay({
     required String invoiceId,
@@ -321,15 +293,11 @@ class BillingRepositoryImpl implements BillingRepository {
     required PaymentMethodKind method,
     required IdempotencyKey? key,
   }) async {
-    // An earlier attempt for this bill whose answer was lost may be
-    // resolvable now; settle that first rather than refuse.
     await _reconcileRows(await _liveCharges(invoiceId: invoiceId));
 
     final attempt = await _db.transaction(() async {
       final prior = await _prior(key, _payScope, payer);
       if (prior != null) return prior;
-      // Ownership and state are checked together, so another patient's bill
-      // is indistinguishable from one that doesn't exist.
       final invoice = await _openInvoice(invoiceId, patientId: patientId);
       final live = await _liveCharge(invoiceId);
       if (live != null) {
@@ -376,8 +344,6 @@ class BillingRepositoryImpl implements BillingRepository {
     } on Failure catch (f) {
       return Err(f);
     }
-    // One transaction: the balance check, the debit, the ledger entry and
-    // the invoice update either all happen or none do.
     return Result.guardAsync(
       () => _db.transaction(() async {
         final prior = await _prior(idempotencyKey, _payScope, payer);
@@ -520,8 +486,6 @@ class BillingRepositoryImpl implements BillingRepository {
     });
   }
 
-  // --- issuing -------------------------------------------------------------
-
   @override
   Future<Result<Invoice>> issue(
     NewInvoice invoice, {
@@ -574,8 +538,6 @@ class BillingRepositoryImpl implements BillingRepository {
     });
   }
 
-  // --- refunds -------------------------------------------------------------
-
   @override
   Future<Result<PaymentTransaction>> refund({
     required String transactionId,
@@ -617,9 +579,6 @@ class BillingRepositoryImpl implements BillingRepository {
             '(BD ${(remaining / 1000).toStringAsFixed(3)}).',
           );
         }
-        // Card refunds go back through the provider; wallet refunds return
-        // to the wallet; desk and pre-ledger payments are returned at the
-        // desk and recorded here.
         final viaProvider =
             original.provider == _gateway.providerName &&
             original.providerReference != null;
@@ -712,8 +671,6 @@ class BillingRepositoryImpl implements BillingRepository {
     return refunds.fold<int>(0, (sum, r) => sum + _fils(r.amount));
   }
 
-  // --- reconciliation ------------------------------------------------------
-
   @override
   Future<Result<int>> reconcile({String? patientId, String? transactionId}) {
     return Result.guardAsync(() async {
@@ -728,9 +685,6 @@ class BillingRepositoryImpl implements BillingRepository {
     });
   }
 
-  /// The reconciliation job itself, without an authorization check — for
-  /// app start-up (a system task, not a user action). User-facing callers go
-  /// through [reconcile].
   Future<int> reconcilePending({String? patientId}) async {
     return _reconcileRows(await _liveCharges(patientId: patientId));
   }
@@ -743,7 +697,7 @@ class BillingRepositoryImpl implements BillingRepository {
       try {
         found = await _gateway.lookup(row.requestReference);
       } on GatewayUnavailable {
-        continue; // try again next time
+        continue;
       }
       if (found != null) {
         await _applyOutcome(row.id, found);
@@ -752,7 +706,6 @@ class BillingRepositoryImpl implements BillingRepository {
       }
       final now = _now();
       if (now.difference(row.createdAt) >= notReceivedAfter) {
-        // The provider never received it: nothing was charged.
         final changed =
             await (_db.update(_db.paymentTransactions)..where(
                   (t) => t.id.equals(row.id) & t.status.isInValues(_inFlight),
@@ -784,7 +737,6 @@ class BillingRepositoryImpl implements BillingRepository {
     return resolved;
   }
 
-  /// Charges and refunds whose outcome is not known yet.
   Future<List<PaymentTransactionRow>> _liveCharges({
     String? invoiceId,
     String? patientId,
@@ -799,7 +751,6 @@ class BillingRepositoryImpl implements BillingRepository {
     return q.get();
   }
 
-  /// The invoice charge being confirmed for [invoiceId], if any.
   Future<PaymentTransactionRow?> _liveCharge(String invoiceId) {
     return (_db.select(_db.paymentTransactions)
           ..where(
@@ -812,12 +763,6 @@ class BillingRepositoryImpl implements BillingRepository {
         .getSingleOrNull();
   }
 
-  // --- the two-phase provider call ----------------------------------------
-
-  /// Asks the provider to charge for [txn] (again, if it was never answered —
-  /// safe, as the provider dedupes on the request reference) and applies the
-  /// answer. Returns the settled row; throws for a decline or an unknown
-  /// outcome.
   Future<PaymentTransactionRow> _chargeWithProvider(
     PaymentTransactionRow txn,
     GatewayCard card,
@@ -839,9 +784,6 @@ class BillingRepositoryImpl implements BillingRepository {
     return _finalOrThrow(await _applyOutcome(txn.id, outcome));
   }
 
-  /// Applies the provider's answer to a transaction, once: a row already in
-  /// a final state is returned unchanged, so a late or repeated answer (a
-  /// retry racing reconciliation) can never settle twice.
   Future<PaymentTransactionRow> _applyOutcome(
     String txnId,
     GatewayOutcome outcome,
@@ -892,8 +834,6 @@ class BillingRepositoryImpl implements BillingRepository {
             strict: false,
           );
           if (!paid) {
-            // The money moved but the bill was no longer open: flag it for a
-            // refund rather than lose it.
             await (_db.update(
               _db.paymentTransactions,
             )..where((t) => t.id.equals(txnId))).write(
@@ -935,8 +875,6 @@ class BillingRepositoryImpl implements BillingRepository {
     });
   }
 
-  /// A settled refund: money back to the wallet when it came from there, and
-  /// the invoice marked refunded once the whole charge has been returned.
   Future<void> _afterRefundSettled(
     PaymentTransactionRow refund,
     DateTime now,
@@ -984,8 +922,6 @@ class BillingRepositoryImpl implements BillingRepository {
     );
   }
 
-  // --- wallet: saved cards -------------------------------------------------
-
   @override
   Future<Result<List<PaymentMethod>>> cardsFor(String patientId) {
     return Result.guardAsync(() async {
@@ -1014,7 +950,6 @@ class BillingRepositoryImpl implements BillingRepository {
         _db.paymentMethods,
       )..where((c) => c.patientId.equals(patientId))).get();
 
-      // Don't save the same card twice.
       if (existing.any(
         (c) =>
             c.last4 == card.last4 &&
@@ -1056,7 +991,6 @@ class BillingRepositoryImpl implements BillingRepository {
       await (_db.delete(
         _db.paymentMethods,
       )..where((c) => c.id.equals(id) & c.patientId.equals(patientId))).go();
-      // If we removed the default, promote the newest remaining card.
       final left =
           await (_db.select(_db.paymentMethods)
                 ..where((c) => c.patientId.equals(patientId))
@@ -1085,8 +1019,6 @@ class BillingRepositoryImpl implements BillingRepository {
           .write(const PaymentMethodsCompanion(isDefault: Value(true)));
     });
   }
-
-  // --- wallet: credit balance ----------------------------------------------
 
   @override
   Future<Result<double>> walletBalance(String patientId) {
@@ -1141,7 +1073,6 @@ class BillingRepositoryImpl implements BillingRepository {
     });
   }
 
-  /// A top-up credits the wallet only once the provider confirms the charge.
   Future<double> _topUp({
     required String patientId,
     required String? payer,
@@ -1180,9 +1111,6 @@ class BillingRepositoryImpl implements BillingRepository {
     return _balanceOf(patientId);
   }
 
-  // --- helpers -------------------------------------------------------------
-
-  /// What [key] committed before, if anything.
   Future<_Prior?> _prior(
     IdempotencyKey? key,
     String scope,
@@ -1261,7 +1189,6 @@ class BillingRepositoryImpl implements BillingRepository {
     return row;
   }
 
-  /// A payable invoice — belonging to [patientId] when given.
   Future<InvoiceRow> _openInvoice(String id, {String? patientId}) async {
     final q = _db.select(_db.invoices)..where((i) => i.id.equals(id));
     if (patientId != null) q.where((i) => i.patientId.equals(patientId));
@@ -1279,8 +1206,6 @@ class BillingRepositoryImpl implements BillingRepository {
     }
   }
 
-  /// Moves an open invoice to paid. With [strict], anything else is a
-  /// conflict; without, returns whether it was still open.
   Future<bool> _markInvoicePaid(
     String invoiceId, {
     required String descriptor,
@@ -1298,7 +1223,6 @@ class BillingRepositoryImpl implements BillingRepository {
               InvoicesCompanion(
                 status: const Value(InvoiceStatus.paid),
                 paidAt: Value(at),
-                // Masked descriptor only — never the card number itself.
                 paymentMethod: Value(descriptor),
                 paidByAccountId: Value(payer),
               ),
@@ -1314,7 +1238,6 @@ class BillingRepositoryImpl implements BillingRepository {
       s == PaymentStatus.failed ||
       s == PaymentStatus.voided;
 
-  /// A finished transaction, or the failure it ended in.
   static PaymentTransactionRow _finalOrThrow(PaymentTransactionRow txn) {
     if (txn.status == PaymentStatus.settled) return txn;
     if (!_isFinal(txn.status)) {
@@ -1358,8 +1281,6 @@ class BillingRepositoryImpl implements BillingRepository {
     return card;
   }
 
-  /// BHD has three decimal places; money is compared in whole fils so
-  /// floating-point drift can't make an exact balance look short.
   static int _fils(double bhd) => (bhd * 1000).round();
 
   Future<double> _balanceOf(String patientId) async {
@@ -1390,7 +1311,6 @@ class BillingRepositoryImpl implements BillingRepository {
     if (p.expiryMonth < 1 || p.expiryMonth > 12) {
       throw const ValidationFailure('Expiry month must be between 1 and 12.');
     }
-    // Expiry is end-of-month, so a card expiring this month is still valid.
     final now = _now();
     final expiresAfter = DateTime(p.expiryYear, p.expiryMonth + 1);
     if (!expiresAfter.isAfter(now)) {

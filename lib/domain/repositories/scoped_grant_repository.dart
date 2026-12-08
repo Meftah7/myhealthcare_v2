@@ -23,7 +23,6 @@ class ScopedGrant {
 abstract interface class ScopedGrantRepository {
   Future<Result<List<ScopedGrant>>> forAccount(String accountId);
 
-  /// Admin + recent authentication. Grant and audit commit together.
   Future<Result<ScopedGrant>> grant({
     required String accountId,
     required Permission permission,

@@ -1,5 +1,3 @@
-// A patient signs in and browses their record (P2-07..P2-16).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,8 +20,6 @@ void main() {
   testWidgets('patient sees home, timeline and vitals from seeded data', (
     tester,
   ) async {
-    // Same width class as the default viewport (medium), but tall enough that
-    // Home's Quick actions sit above the fold.
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -32,7 +28,6 @@ void main() {
     final db = newTestDatabase();
     await Seeder(db).run();
 
-    // patient_003 is chronic in the seeded set — plenty of history.
     SharedPreferences.setMockInitialValues({'ui.hasSeenOnboarding': true});
     final prefs = await SharedPreferences.getInstance();
 
@@ -63,10 +58,8 @@ void main() {
     await passMfa(tester);
     await _settle(tester);
 
-    // Home greeting.
     expect(find.textContaining('Good '), findsOneWidget);
 
-    // Records now opens from Home Quick Access.
     await openQuickAccess(tester, 'records');
     expect(find.widgetWithText(AppBar, 'Records'), findsOneWidget);
     final recordsList = find
@@ -81,7 +74,6 @@ void main() {
     expect(find.text('Chat with your doctors'), findsNothing);
     expect(find.text('Chat with doctor'), findsNothing);
 
-    // Vitals and the patient's own health summary open from Records.
     final recordsVitals = find.byKey(const ValueKey('records-vitals'));
     position.jumpTo(0);
     await _settle(tester);
@@ -94,7 +86,6 @@ void main() {
     await _settle(tester);
     expect(find.widgetWithText(AppBar, 'Records'), findsOneWidget);
 
-    // The Health summary page is gone: MyHealth AI summarizes reports.
     expect(find.byKey(const ValueKey('records-health-summary')), findsNothing);
 
     await tester.tap(find.text('Services').first);

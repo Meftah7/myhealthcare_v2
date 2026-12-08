@@ -1,7 +1,3 @@
-// The "no medical questions" rule on the device. The cases are shared with
-// the gateway's tests (services/report_ai/eval/medical_questions.json), so
-// the app and the server classify every example the same way.
-
 import 'dart:convert';
 import 'dart:io';
 

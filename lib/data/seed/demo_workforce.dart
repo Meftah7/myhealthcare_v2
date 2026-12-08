@@ -12,8 +12,6 @@ import 'workforce_manifest.g.dart';
 List<Map<String, dynamic>> get demoWorkforceAccounts =>
     (jsonDecode(workforceManifestJson) as List).cast<Map<String, dynamic>>();
 
-/// Additive repair. The caller must explicitly identify the database as demo.
-/// Existing credentials, status, identities and nonempty profile fields win.
 class DemoWorkforce {
   DemoWorkforce(this.db, {required this.demoEnabled});
   final AppDatabase db;
@@ -195,6 +193,7 @@ class DemoWorkforce {
         }
       }
       await _workloads();
+      await _listBookedRooms();
     });
   }
 
@@ -228,11 +227,6 @@ class DemoWorkforce {
       wall.month,
       wall.day,
     ).subtract(const Duration(hours: 3));
-    // Same scheme as the live booking flow and the main seeder: the letter
-    // and the per-hour count both use the slot's *local* hour. (`start` is a
-    // UTC DateTime; lettering it by its UTC hour while the rest of the data
-    // uses local hours could repeat a tag on the same day and trip the
-    // unique daily-ticket index, depending on the device's time zone.)
     Future<String> ticket(DateTime utcStart) async {
       final start = utcStart.toLocal();
       final bucket = DateTime(start.year, start.month, start.day, start.hour);
@@ -272,8 +266,6 @@ class DemoWorkforce {
         db.appointments,
       )..where((a) => a.id.equals(key))).getSingleOrNull();
       if (prior != null) {
-        // The intake visit stands for a patient who has reached the nurse, so
-        // databases seeded before the arrival time was recorded gain it here.
         if (!arrived ||
             prior.checkedInAt != null ||
             prior.status != AppointmentStatus.confirmed) {
@@ -501,8 +493,29 @@ class DemoWorkforce {
     }
   }
 
-  /// Recent synthetic work for the nurse, pharmacist and dentist, so their
-  /// pages are not empty. Added once, dated back from [now].
+  Future<void> _listBookedRooms() async {
+    if (await db.select(db.clinicRooms).get() case [_, ...]) return;
+    final booked = await db
+        .customSelect(
+          'SELECT room_number, MIN(department_id) AS department_id '
+          'FROM appointments WHERE room_number IS NOT NULL '
+          'GROUP BY room_number',
+        )
+        .get();
+    for (final row in booked) {
+      final label = row.read<String>('room_number');
+      await db
+          .into(db.clinicRooms)
+          .insert(
+            ClinicRoomsCompanion.insert(
+              id: 'demo_room_$label',
+              displayLabel: label,
+              departmentId: Value(row.readNullable<String>('department_id')),
+            ),
+          );
+    }
+  }
+
   Future<void> recentActivity({DateTime? now}) async {
     if (!demoEnabled)
       throw StateError('Synthetic workforce provisioning is disabled.');
@@ -523,7 +536,6 @@ class DemoWorkforce {
               )
               .toList();
       if (patients.isEmpty) return;
-      // The dentist first: their visits are history for the others.
       final dentist = await _demoStaff(StaffRole.dentist);
       if (dentist != null) await _dentistWork(dentist, patients, at);
       final nurse = await _demoStaff(StaffRole.nurse);
@@ -622,7 +634,6 @@ class DemoWorkforce {
         );
         final medicine = medicines[i];
         if (medicine == null) continue;
-        // A finished course: it never waits in the pharmacy queue.
         batch.insert(
           db.medications,
           MedicationsCompanion.insert(
@@ -666,7 +677,6 @@ class DemoWorkforce {
             .where((a) => !taken.contains(a.id))
             .toList();
     await db.batch((batch) {
-      // Every third visit, so each period shows a different number.
       for (var i = 0; i < 20 && i * 3 < recent.length; i++) {
         final visit = recent[i * 3];
         final recorded = visit.slotStart.add(const Duration(minutes: 2));
@@ -713,7 +723,6 @@ class DemoWorkforce {
           mode: InsertMode.insertOrIgnore,
         );
       }
-      // Days ago it was finished; null while it is still open.
       const tasks = [
         ('Restock the intake trolley', 2),
         ('Calibrate the blood pressure monitor', 5),
@@ -761,7 +770,6 @@ class DemoWorkforce {
   }
 
   Future<void> _pharmacyWork(String pharmacist, DateTime at) async {
-    // Only orders outside the waiting queue, so the queue stays as it was.
     final orders = await db
         .customSelect(
           'SELECT m.id,m.patient_id,m.prescriber_id FROM medications m '
@@ -814,7 +822,6 @@ class DemoWorkforce {
           mode: InsertMode.insertOrIgnore,
         );
       }
-      // One batch running low and one close to its expiry date.
       for (final (key, item, quantity, days) in const [
         ('low', 'Amoxicillin', 4, 200),
         ('expiring', 'Ibuprofen', 40, 20),
@@ -838,7 +845,6 @@ class DemoWorkforce {
     });
   }
 
-  /// Safe export: no hash, salt, password, token, or clinical content.
   Future<List<Map<String, dynamic>>> manifest() async {
     if (!demoEnabled)
       throw StateError('Demo manifest is unavailable in production.');

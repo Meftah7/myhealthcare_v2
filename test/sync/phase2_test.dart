@@ -1,9 +1,3 @@
-// Gate 2 — authoritative data: retried mutations never duplicate work, stale
-// edits conflict instead of overwriting, side effects go through the outbox
-// (atomically, retried independently), the audit log is append-only, the
-// same state is visible from two sessions, reads page honestly, analytics
-// carry no health text, and a populated v18 database migrates intact.
-
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -74,7 +68,6 @@ void main() {
               ))
               .get();
       expect(rows, hasLength(1));
-      // …and its side effect was recorded once.
       expect(await db.select(db.outboxEvents).get(), hasLength(1));
     });
 
@@ -188,12 +181,10 @@ void main() {
         await signInAs(c, 'patient1@myhealth.demo');
         final repo = c.read(patientRepositoryProvider);
         final mine = (await repo.byId('patient_001')).valueOrNull!;
-        // Another device saves first.
         expect(
           await repo.updateProfile(mine.copyWith(emergencyContact: 'A')),
           isA<Ok<void>>(),
         );
-        // This device still holds the old version.
         final stale = await repo.updateProfile(
           mine.copyWith(emergencyContact: 'B'),
         );
@@ -239,7 +230,6 @@ void main() {
           createdByStaffId: 'staff_01',
         ),
       )).valueOrNull!;
-      // Each clinician opened their own visit for the ticket.
       final visits = await (db.select(db.appointments)..limit(2)).get();
       final results = await Future.wait([
         walkIns.claim(
@@ -270,7 +260,6 @@ void main() {
         await Seeder(db).run();
         final before = (await db.select(db.notifications).get()).length;
         await NotificationRepositoryImpl(db).send(_note('patient_001'));
-        // Recorded, not yet delivered.
         expect((await db.select(db.notifications).get()).length, before);
         final dispatcher = OutboxDispatcher(db);
         expect(await dispatcher.drain(), 1);
@@ -299,12 +288,10 @@ void main() {
         final event = (await db.select(db.outboxEvents).get()).single;
         expect(event.status, OutboxStatus.pending);
         expect(event.attempts, 1);
-        expect(event.lastError, 'StateError'); // type only, no payload
+        expect(event.lastError, 'StateError');
 
-        // Not due again yet…
         final working = OutboxDispatcher(db, now: () => now);
         expect(await working.drain(), 0);
-        // …then delivered once the backoff has passed.
         now = now.add(OutboxDispatcher.backoff(1));
         expect(await working.drain(), 1);
       },
@@ -398,7 +385,6 @@ void main() {
               .valueOrNull!;
       expect(seen.emergencyContact, '+973 1111 2222');
 
-      // A live feed on one session updates when the other writes.
       final updates = <int>[];
       final sub = desk
           .read(notificationRepositoryProvider)
@@ -445,7 +431,6 @@ void main() {
       addTearDown(() => dir.delete(recursive: true));
       final file = File('${dir.path}/db.sqlite');
 
-      // Build a populated database, then turn it back into its v18 shape.
       final seeded = AppDatabase(NativeDatabase(file));
       await Seeder(seeded).run();
       Future<int> count(AppDatabase db, String table) async =>
@@ -493,7 +478,6 @@ void main() {
         migrated.appointments,
       )..limit(1)).getSingle();
       expect(appt.version, 1);
-      // The new rules are live on the upgraded database.
       await AuditRepositoryImpl(
         migrated,
       ).record(action: 'post-migration', entityType: 'test');

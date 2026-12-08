@@ -1,4 +1,3 @@
-/// Drift-backed [ExportRepository] (Phase 5).
 library;
 
 import '../../core/failures.dart';
@@ -22,8 +21,6 @@ class ExportRepositoryImpl implements ExportRepository {
     String? entityId,
   }) {
     return Result.guardAsync(() async {
-      // Clinical scope: an export carries clinical content, so it needs the
-      // same access as reading the chart itself.
       await _access.readPatient(
         patientId,
         entityType: 'export',

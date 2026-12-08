@@ -1,7 +1,3 @@
-/// Patient-scoped data providers, keyed to the signed-in patient (P2-07+).
-///
-/// Screens under /patient/* read these; a staff patient chart (P5-07) passes an
-/// explicit id via the `.forPatient` family variants.
 library;
 
 import 'dart:async';
@@ -19,7 +15,6 @@ import '../../../domain/entities/entities.dart';
 import '../../../domain/enums.dart';
 import '../../auth/application/session.dart';
 
-/// The signed-in patient's id (null if not a patient session).
 final _currentPatientIdProvider = Provider<String?>((ref) {
   final user = ref.watch(currentUserProvider);
   return user?.isPatient ?? false ? user!.id : null;
@@ -36,10 +31,8 @@ final patientProfileProvider = FutureProvider<Patient>((ref) async {
   return _unwrap(await ref.watch(patientRepositoryProvider).byId(id));
 });
 
-/// Pages of the timeline shown; "Load more" adds one.
 final patientTimelinePagesProvider = StateProvider<int>((ref) => 1);
 
-/// The patient's timeline, paged — the source; invalidate this to reload.
 final patientTimelinePageProvider = FutureProvider<Page<MedicalRecord>>((
   ref,
 ) async {
@@ -55,8 +48,6 @@ final patientTimelineProvider = FutureProvider<List<MedicalRecord>>(
   (ref) async => (await ref.watch(patientTimelinePageProvider.future)).items,
 );
 
-/// Search must include older records, not just the pages already displayed.
-/// Every additional page goes through the repository's authorization checks.
 final patientRecordHistoryProvider = FutureProvider<List<MedicalRecord>>((
   ref,
 ) async {
@@ -84,13 +75,11 @@ final patientVitalsProvider = FutureProvider<List<Vitals>>((ref) async {
   return _unwrap(await ref.watch(vitalsRepositoryProvider).forPatient(id));
 });
 
-/// The patient's diagnostic-imaging records, newest first (P10-03).
 final patientImagingProvider = FutureProvider<List<MedicalRecord>>((ref) async {
   final id = _requirePatient(ref);
   final recs = _unwrap(
     await ref
         .watch(recordRepositoryProvider)
-        // Imaging studies are few; the stated cap is the page maximum.
         .timeline(id, limit: PageLimits.maxSize, types: {RecordType.imaging}),
   );
   return recs..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
@@ -103,9 +92,6 @@ final patientMedicationsProvider = FutureProvider<List<Medication>>((
   return _unwrap(await ref.watch(medicationRepositoryProvider).forPatient(id));
 });
 
-/// The signed-in patient's visits plus those of household members they
-/// book for. Each member's visits live on the member's own patient record
-/// (read through the proxy grant); `bookedForName` labels them here.
 final patientAppointmentsProvider = FutureProvider<List<Appointment>>((
   ref,
 ) async {
@@ -123,7 +109,6 @@ final patientAppointmentsProvider = FutureProvider<List<Appointment>>((
     ..sort((a, b) => b.slotStart.compareTo(a.slotStart));
 });
 
-/// Shared appointments can change while the patient has a booking page open.
 final appointmentStatusRefreshProvider = Provider.autoDispose<void>((ref) {
   if (!ref.watch(sharedModeProvider)) return;
   final timer = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -133,7 +118,6 @@ final appointmentStatusRefreshProvider = Provider.autoDispose<void>((ref) {
   ref.onDispose(timer.cancel);
 });
 
-/// The signed-in patient's own visits only (no household members).
 final ownAppointmentsProvider = FutureProvider<List<Appointment>>((ref) async {
   final id = _requirePatient(ref);
   final all = await ref.watch(patientAppointmentsProvider.future);
@@ -143,7 +127,6 @@ final ownAppointmentsProvider = FutureProvider<List<Appointment>>((ref) async {
   ];
 });
 
-/// Loads a visit through current self or proxy authorization.
 final patientAppointmentByIdProvider =
     FutureProvider.family<Appointment?, String>((ref, id) async {
       _requirePatient(ref);
@@ -155,7 +138,6 @@ final patientAppointmentByIdProvider =
       };
     });
 
-/// staffId → display name ("Dr …") + department id, for labelling appointments.
 final doctorDirectoryProvider =
     FutureProvider<Map<String, ({String name, String? departmentId})>>((
       ref,
@@ -176,7 +158,6 @@ final doctorDirectoryProvider =
       return out;
     });
 
-/// departmentId → name.
 final departmentDirectoryProvider = FutureProvider<Map<String, String>>((
   ref,
 ) async {
@@ -184,7 +165,6 @@ final departmentDirectoryProvider = FutureProvider<Map<String, String>>((
   return {for (final d in depts) d.id: d.name};
 });
 
-/// The soonest upcoming appointment, or null.
 final nextAppointmentProvider = FutureProvider<Appointment?>((ref) async {
   final appts = await ref.watch(patientAppointmentsProvider.future);
   final upcoming = appts.where((a) => a.isUpcoming).toList()
@@ -192,7 +172,6 @@ final nextAppointmentProvider = FutureProvider<Appointment?>((ref) async {
   return upcoming.firstOrNull;
 });
 
-/// Linked family members (redesign v2 patient dashboard: Family Network).
 final patientFamilyMembersProvider = FutureProvider<List<FamilyMember>>((
   ref,
 ) async {

@@ -1,12 +1,3 @@
-/// Idempotent mutations (Phase 2).
-///
-/// A consequential write (booking, payment, message, request) carries an
-/// [IdempotencyKey]. Inside the write's own transaction the repository asks
-/// [IdempotencyGuard.prior] whether that key already committed; if so it
-/// returns the original result instead of doing the work again, and if not
-/// it does the work and [IdempotencyGuard.remember]s the key in the same
-/// transaction. A response lost on the network, a double tap, or an app
-/// killed mid-request therefore cannot book twice or charge twice.
 library;
 
 import 'package:drift/drift.dart';
@@ -22,9 +13,6 @@ class IdempotencyGuard {
   final AppDatabase _db;
   final DateTime Function() _now;
 
-  /// The result id an earlier commit with [key] produced, or null if the key
-  /// is new. A key used for a different kind of mutation, or by a different
-  /// account, is refused rather than silently reused.
   Future<String?> prior(
     IdempotencyKey? key, {
     required String scope,
@@ -44,12 +32,8 @@ class IdempotencyGuard {
     return row.resultRef;
   }
 
-  /// Told when a repeated request is answered with its original result.
-  /// Set once at app start for operational metrics; receives the scope only.
   static void Function(String scope)? onDuplicatePrevented;
 
-  /// Record that [key] committed [resultRef]. Call inside the same
-  /// transaction as the mutation.
   Future<void> remember(
     IdempotencyKey? key, {
     required String scope,

@@ -1,8 +1,3 @@
-/// Step-up re-authentication for sensitive actions.
-///
-/// Repositories refuse account-changing actions with [ReauthRequiredFailure]
-/// when the password hasn't been proven recently (`kReauthWindow`).
-/// [runWithReauth] catches that, asks for the password, and retries once.
 library;
 
 import 'package:flutter/material.dart';

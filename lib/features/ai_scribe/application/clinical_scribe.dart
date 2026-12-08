@@ -1,12 +1,3 @@
-/// AI Clinical Scribe — turns a clinician's free-text dictation into a
-/// structured visit note (chief complaint / HPI / assessment / plan + suggested
-/// ICD-10 codes).
-///
-/// Ported from the FirstSemMyHealth `Ai/clinical_scribe.php`: same output shape,
-/// same "ICD codes are suggestions the doctor must confirm" rule, same
-/// graceful-degradation contract — with no key, or with AI switched off, it
-/// still returns a usable draft (everything in the HPI field) so the screen
-/// never dead-ends.
 library;
 
 import 'dart:async';
@@ -23,8 +14,6 @@ import '../../../domain/enums.dart';
 import '../../admin/application/settings_providers.dart';
 import '../../auth/application/session.dart';
 
-/// A structured note draft. Every field is editable on screen before saving —
-/// nothing here is committed to the record until the clinician says so.
 class ScribeDraft {
   const ScribeDraft({
     this.chiefComplaint = '',
@@ -40,17 +29,13 @@ class ScribeDraft {
   final String assessment;
   final String plan;
 
-  /// Suggested ICD-10 codes — always shown as "suggested, confirm".
   final List<String> icdCodes;
 
-  /// True when a live model produced this draft (drives the disclaimer banner).
   final bool usedAi;
 
-  /// Everything the clinician typed, laid out as a note body.
   static ScribeDraft offline(String freeText) =>
       ScribeDraft(hpi: freeText.trim());
 
-  /// The draft rendered as a single note body for [MedicalRecord.body].
   String toNoteBody() {
     final b = StringBuffer();
     void section(String label, String value) {
@@ -94,8 +79,6 @@ Return ONLY a JSON object (no markdown fences) with exactly these fields:
 Rules: professional clinical tone; never invent findings — if a section is not
 covered in the dictation, use "Not provided."; output valid JSON only.''';
 
-  /// Structure [freeText]. Never throws — returns an offline draft on any
-  /// failure or when AI is unavailable.
   Future<Result<ScribeDraft>> structure(String freeText) async {
     final text = freeText.trim();
     if (text.isEmpty) {
@@ -142,7 +125,6 @@ covered in the dictation, use "Not provided."; output valid JSON only.''';
             feature: AiFeature.clinicalScribe,
             usedLiveModel: draft.usedAi,
             userId: _ref.read(currentUserProvider)?.id,
-            // Only its size is kept (see AiUsageRepositoryImpl.analyticsSummary).
             summary: text,
           ),
     );
@@ -164,8 +146,6 @@ covered in the dictation, use "Not provided."; output valid JSON only.''';
 
     final res = await dio.post<Map<String, dynamic>>(
       '/models/$model:generateContent',
-      // Sent as a header, not a query parameter, so the key never lands
-      // in URL logs (proxies, crash reports, server access logs).
       options: Options(headers: {'x-goog-api-key': apiKey}),
       data: {
         'systemInstruction': {

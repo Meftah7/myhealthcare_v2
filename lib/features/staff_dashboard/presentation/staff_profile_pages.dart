@@ -1,7 +1,3 @@
-/// Staff-profile section pages. The Profile screen lists the sections as rows;
-/// tapping a row pushes the matching page (with a back button in the top-left
-/// that returns to the same Profile screen). Mirrors the patient app's
-/// `profile_section_pages.dart`.
 library;
 
 import 'package:flutter/material.dart';
@@ -16,8 +12,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../settings/presentation/preferences_section.dart';
 import '../application/staff_providers.dart';
 
-/// Shared shell: an app bar with an automatic back button, content capped at
-/// the app's max width, scrollable.
 class StaffSectionScaffold extends StatelessWidget {
   const StaffSectionScaffold({
     required this.title,
@@ -47,7 +41,6 @@ class StaffSectionScaffold extends StatelessWidget {
   }
 }
 
-/// Read-only account details — maintained by an administrator.
 class StaffAccountPage extends ConsumerWidget {
   const StaffAccountPage({super.key});
 
@@ -118,7 +111,6 @@ class StaffAccountPage extends ConsumerWidget {
       ListTile(dense: true, title: Text(label), subtitle: Text(value));
 }
 
-/// Device preferences — theme, text size, language, alert channels.
 class StaffPreferencesPage extends StatelessWidget {
   const StaffPreferencesPage({super.key});
 

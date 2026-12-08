@@ -1,8 +1,3 @@
-// The "<" / ">" buttons under the home Quick tools and Services rows show
-// only for mouse / trackpad users: hidden on phones and tablets, shown on
-// desktop platforms, and following the input actually used on a
-// touchscreen laptop.
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,8 +18,6 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Signs the demo patient in and shows Home on a phone-width view, tall
-/// enough that the lazily built home list builds both rows.
 Future<void> _home(WidgetTester tester) async {
   tester.view.physicalSize = const Size(390, 2400);
   tester.view.devicePixelRatio = 1.0;
@@ -114,7 +107,6 @@ void main() {
       final position = _carouselPosition(tester);
       expect(position.pixels, 0);
 
-      // Clicked with a mouse, so the arrows stay.
       await tester.tap(_nextServices, kind: PointerDeviceKind.mouse);
       await _settle(tester);
       final card = tester.getSize(find.byType(ServicePromotionCard).first);
@@ -136,13 +128,11 @@ void main() {
       await _home(tester);
       expect(_nextServices, findsOneWidget);
 
-      // A finger on the screen.
       await tester.tapAt(const Offset(195, 300));
       await _settle(tester);
       expect(_nextServices, findsNothing);
       expect(_nextShortcuts, findsNothing);
 
-      // The mouse moves again.
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
       await mouse.addPointer(location: const Offset(10, 10));

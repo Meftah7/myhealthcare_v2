@@ -69,7 +69,6 @@ final patientLegacyDocumentsProvider = FutureProvider.autoDispose
       return (sickLeave: sickLeave, records: records);
     });
 
-/// The same patient-authorized document list is used by Documents and visits.
 class IssuedDocumentsScreen extends ConsumerWidget {
   const IssuedDocumentsScreen({this.patientId, super.key});
   final String? patientId;

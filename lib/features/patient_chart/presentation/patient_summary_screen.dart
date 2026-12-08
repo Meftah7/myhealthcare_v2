@@ -1,5 +1,3 @@
-/// Staff-facing AI patient summary (Tier B): the timeline summary, key events,
-/// trends and things-to-check for one patient, opened from their chart.
 library;
 
 import 'package:flutter/material.dart';

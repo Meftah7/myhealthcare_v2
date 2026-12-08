@@ -1,7 +1,3 @@
-/// Admin queue for doctor→admin referral requests. The doctor supplied a
-/// clinical reason mid-consultation; here the admin decides department-vs-
-/// hospital and the exact target, then executes it (a department referral
-/// opens a walk-in ticket; a hospital referral produces a downloadable letter).
 library;
 
 import 'dart:async';

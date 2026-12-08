@@ -1,8 +1,3 @@
-// Frequently Asked Questions: opened from the assistant's FAQ button,
-// answers expand, the medical-questions answer is the required wording, the
-// doctor / booking buttons use the existing routes only when tapped, and
-// Arabic is right-to-left on a phone.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,7 +34,6 @@ Future<ProviderContainer> _open(WidgetTester tester, Size size) async {
   c.read(routerProvider).go(AppRoutes.patientHome);
   c.read(careNavigatorViewProvider.notifier).state = CareNavView.panel;
   await _settle(tester);
-  // The assistant's labelled FAQ button opens the FAQ.
   await tester.tap(find.byKey(const ValueKey('assistant-faq')));
   await _settle(tester);
   expect(
@@ -63,7 +57,6 @@ void main() {
       expect(find.text(q), findsOneWidget);
     }
 
-    // The medical-questions answer: the required wording and both buttons.
     await tester.ensureVisible(find.text(t.faqQ9));
     await tester.tap(find.text(t.faqQ9));
     await _settle(tester);
@@ -86,7 +79,6 @@ void main() {
     );
     expect(book, findsOneWidget);
     expect(message, findsOneWidget);
-    // Nothing happens until tapped.
     expect(_path(c), AppRoutes.patientFaq);
     await tester.ensureVisible(book);
     await tester.tap(book);
@@ -117,13 +109,20 @@ void main() {
     for (final code in ['en', 'ar']) {
       final t = await AppLocalizations.delegate.load(Locale(code));
       final answers = [
-        t.faqA1, t.faqA2, t.faqA3, t.faqA4, t.faqA5, //
-        t.faqA6, t.faqA7, t.faqA8, t.faqA9, t.faqA10,
+        t.faqA1,
+        t.faqA2,
+        t.faqA3,
+        t.faqA4,
+        t.faqA5,
+        t.faqA6,
+        t.faqA7,
+        t.faqA8,
+        t.faqA9,
+        t.faqA10,
       ];
       for (final a in answers) {
         expect(a.trim(), isNotEmpty, reason: code);
       }
-      // Answers match what the app supports.
       expect(t.faqA5, contains('20'), reason: code);
       expect(t.faqA5, contains('.docx'), reason: code);
       expect(t.faqA5, contains('.doc'), reason: code);
@@ -134,7 +133,6 @@ void main() {
   testWidgets('Arabic, phone: right-to-left and readable', (tester) async {
     final (c, _) = await seededContainer();
     await c.read(localeProvider.notifier).set(const Locale('ar'));
-    // Phone width; tall enough that every question is built.
     tester.view.physicalSize = const Size(360, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

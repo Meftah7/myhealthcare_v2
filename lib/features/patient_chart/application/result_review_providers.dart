@@ -1,5 +1,3 @@
-/// Result reviews for the signed-in clinician (Phase 4): the queue they own
-/// or cover, one result's review, and the actions that move it.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,8 +14,6 @@ T _unwrap<T>(Result<T> r) => switch (r) {
   Err(:final failure) => throw failure,
 };
 
-/// Open reviews the signed-in clinician owns or covers, most urgent first.
-/// A failed read is an error — never an empty, all-clear queue.
 final myResultReviewsProvider = FutureProvider<List<ResultReview>>((ref) async {
   final user = ref.watch(currentUserProvider);
   if (user == null || !user.isStaff) return const [];
@@ -26,7 +22,6 @@ final myResultReviewsProvider = FutureProvider<List<ResultReview>>((ref) async {
   );
 });
 
-/// The review attached to one result record, if it needed one.
 final recordReviewProvider = FutureProvider.family<ResultReview?, String>((
   ref,
   recordId,
@@ -36,7 +31,6 @@ final recordReviewProvider = FutureProvider.family<ResultReview?, String>((
   );
 });
 
-/// One record, read through the repository's access checks.
 final chartRecordProvider = FutureProvider.family<MedicalRecord, String>((
   ref,
   recordId,
@@ -102,7 +96,6 @@ class ResultReviewActions {
   }
 }
 
-/// A clinician accepts or rejects a patient-imported record.
 Future<Result<MedicalRecord>> reviewImport(
   WidgetRef ref,
   MedicalRecord record, {

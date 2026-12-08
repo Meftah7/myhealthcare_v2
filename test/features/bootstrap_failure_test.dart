@@ -1,8 +1,3 @@
-// A seeding/migration failure (e.g. the browser refuses local storage) must
-// hold the user on an error screen with a retry, not silently fall through
-// to a normal-looking login screen backed by an empty, unseeded database —
-// which would make every login, including every demo account, fail.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/app/app.dart';
@@ -30,10 +25,8 @@ void main() {
         ),
       );
 
-      // Let the first (failing) attempt settle.
       await tester.pumpAndSettle();
 
-      // Never the login screen while the dataset never actually seeded.
       expect(find.text('Sign in'), findsNothing);
       expect(find.text("Couldn't load your data"), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
@@ -41,7 +34,6 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
 
-      // Retrying (now succeeding) reaches the real login screen.
       expect(find.text("Couldn't load your data"), findsNothing);
       expect(find.text('Sign in'), findsWidgets);
       expect(attempts, 2);

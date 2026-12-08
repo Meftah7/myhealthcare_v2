@@ -66,7 +66,6 @@ void main() {
       final search = await repo.read('history', {'query': stranger.id});
       expect(search['total'], 0);
       expect(search['rows'], isEmpty);
-      // A real upcoming care relationship remains independent of completed history.
       final future =
           (await (db.select(db.appointments)..where(
                     (a) =>
@@ -99,7 +98,6 @@ void main() {
                   ))
                   .get())
               .first;
-      // Trusted fixture grants current care, which alone still creates no history.
       await db
           .into(db.careTeamAssignments)
           .insert(
@@ -198,7 +196,8 @@ void main() {
       });
       await signInAs(c, 'admin@myhealth.demo');
       final repo = c.read(workspaceRepositoryProvider);
-      expect((await repo.read('rooms'))['rows'], isEmpty);
+      expect((await repo.read('rooms'))['rows'], isNotEmpty);
+      await db.delete(db.clinicRooms).go();
       final refreshed = Completer<void>();
       final subscription = c.listen(workspaceOverviewProvider, (_, next) {
         if ((next.asData?.value['stats'] as Map?)?['rooms'] == 1 &&

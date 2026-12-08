@@ -1,5 +1,3 @@
-// Repository behaviour against an in-memory database (P1-12…P1-18, P6-02).
-
 import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/failures.dart';
@@ -52,7 +50,7 @@ void main() {
         chronic: ['Asthma'],
       );
       expect(patient.chronicConditions, ['Asthma']);
-      expect(patient.user.email, 'sara@example.com'); // normalised
+      expect(patient.user.email, 'sara@example.com');
 
       expect(
         (await auth.login(
@@ -124,7 +122,7 @@ void main() {
 
       final appts = AppointmentRepositoryImpl(db);
       final slots1 = (await appts.openSlots('staff-1', monday)).valueOrNull!;
-      expect(slots1, hasLength(3)); // 09:00, 09:20, 09:40
+      expect(slots1, hasLength(3));
 
       final first = slots1.first;
       BookingRequest request() => BookingRequest(
@@ -143,10 +141,6 @@ void main() {
       expect((await appts.book(request())).isErr, isTrue);
     });
 
-    // Every test time below is constructed as an exact hour-of-day (always a
-    // multiple of the 20-minute grid) offset by whole days, so one
-    // full-day, every-weekday template makes any such time land on a real
-    // slot boundary regardless of which weekday it falls on.
     Future<String> makeStaff(String id) async {
       await db
           .into(db.users)
@@ -198,8 +192,6 @@ void main() {
         );
         expect(first.isOk, isTrue);
 
-        // Starts 10 minutes into the first appointment — not an exact-start
-        // match, but the intervals overlap.
         final overlapping = await appts.book(
           BookingRequest(
             patientId: patient.id,
@@ -237,8 +229,6 @@ void main() {
         final patient = await registerPatient(email: 'grid1@example.com');
         final staffId = await makeStaff('staff-grid1');
         final appts = AppointmentRepositoryImpl(db);
-        // makeStaff's template is on a 20-minute grid; 5 minutes past the
-        // hour never lands on one of its boundaries.
         final offGrid = _nextWeekday(
           DateTime.monday,
         ).add(const Duration(hours: 9, minutes: 5));
@@ -313,7 +303,6 @@ void main() {
         expect(result.isErr, isTrue);
         expect(result.failureOrNull, isA<AuthFailure>());
 
-        // Untouched — still at its original time.
         final unchanged = (await appts.byId(booked.id)).valueOrNull!;
         expect(unchanged.slotStart, start);
       },
@@ -348,7 +337,6 @@ void main() {
           ),
         )).valueOrNull!;
 
-        // Try to move the second appointment onto the first's time.
         final result = await appts.reschedule(
           id: second.id,
           patientId: patient.id,
@@ -400,7 +388,6 @@ void main() {
         staffId: staffId,
         status: AppointmentStatus.confirmed,
       );
-      // The booked day arrives: a visit cannot start before it.
       final today = DateTime.now();
       await (db.update(
         db.appointments,
@@ -439,8 +426,6 @@ void main() {
           riskBand: RiskBand.low,
         ),
       )).valueOrNull!;
-      // Add another reminder so both repository-created and legacy rows
-      // are retained as suppressed evidence.
       await db
           .into(db.reminders)
           .insert(
@@ -552,12 +537,10 @@ void main() {
         isTrue,
       );
 
-      // Untouched by any of the rejected attempts.
       final unchanged = (await appts.byId(booked.id)).valueOrNull!;
       expect(unchanged.status, AppointmentStatus.booked);
       expect(unchanged.staffId, ownerStaffId);
 
-      // The actual owner can, though.
       expect(
         (await appts.markCalledIn(
           booked.id,
@@ -655,7 +638,6 @@ void main() {
         expect(saved.attachmentPath, 'lab_report.pdf');
         expect(saved.extractedText, contains('Hemoglobin'));
 
-        // It shows up in the patient's timeline like any other record.
         final timeline = (await repo.timeline(patient.id)).valueOrNull!;
         expect(timeline.any((r) => r.id == saved.id), isTrue);
       },

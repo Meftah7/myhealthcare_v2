@@ -1,9 +1,3 @@
-// The doctor's in-progress consultation screen: patient info, then "Open
-// chart" (no completion steps or visit documents), "Doctor's notes" (no AI
-// Scribe), medications with dose and frequency required, referral, and a
-// sick-leave request that an administrator approves before the patient
-// ever sees it. No visit summary.
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -59,7 +53,6 @@ void main() {
     );
     addTearDown(c.dispose);
 
-    // A visit under way right now: staff_01 with patient_001.
     final now = DateTime.now();
     await db
         .into(db.appointments)
@@ -75,7 +68,6 @@ void main() {
             checkedInAt: Value(now.subtract(const Duration(minutes: 5))),
           ),
         );
-    // The patient's certificates before this visit (signed in as them).
     await _login(c, 'patient1@myhealth.demo');
     final before =
         (await c.read(sickLeaveRepositoryProvider).forPatient('patient_001'))
@@ -90,7 +82,6 @@ void main() {
     c.read(routerProvider).go(AppRoutes.staffConsultation('visit-now'));
     await _settle(tester);
 
-    // Layout.
     expect(
       find.byKey(const ValueKey('consultation-open-chart')),
       findsOneWidget,
@@ -104,7 +95,6 @@ void main() {
     expect(find.text('Referral'), findsOneWidget);
     expect(find.text('Sick leave'), findsOneWidget);
 
-    // Medications: dose and frequency are required; "Quantity".
     await tester.tap(find.widgetWithText(OutlinedButton, 'Add medication'));
     await _settle(tester);
     final add = find.widgetWithText(FilledButton, 'Add');
@@ -128,7 +118,6 @@ void main() {
     await _settle(tester);
     expect(find.text('500 mg · every 6 hours'), findsOneWidget);
 
-    // Sick leave: the doctor requests it from the visit.
     await tester.tap(
       find.byKey(const ValueKey('consultation-request-sick-leave')),
     );
@@ -141,13 +130,11 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await _settle(tester);
     expect(find.textContaining('waiting for admin approval'), findsOneWidget);
-    // One at a time: no second request while it waits.
     expect(
       find.byKey(const ValueKey('consultation-request-sick-leave')),
       findsNothing,
     );
 
-    // The patient can't see it yet.
     final pending = await db.select(db.sickLeaveCertificates).get();
     final request = pending.singleWhere((r) => r.appointmentId == 'visit-now');
     expect(request.status, SickLeaveStatus.requested);
@@ -158,7 +145,6 @@ void main() {
       hasLength(before),
     );
 
-    // An administrator approves it.
     await _login(c, 'admin@myhealth.demo');
     c.read(routerProvider).go(AppRoutes.adminDashboard);
     await _settle(tester);
@@ -197,7 +183,6 @@ void main() {
       findsOneWidget,
     );
 
-    // Now it is the patient's certificate.
     await _login(c, 'patient1@myhealth.demo');
     expect(
       (await c.read(sickLeaveRepositoryProvider).forPatient('patient_001'))

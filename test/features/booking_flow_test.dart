@@ -1,8 +1,3 @@
-// Booking wizard UI: with department/doctor/date chosen, the slot list runs
-// the full clinic day (opening → closing) with a recommended slot on top, and
-// tapping a time books it, plays the confirmation checkmark, and lands on Home
-// (P4-13, P4-14, P8-10).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,14 +71,10 @@ void main() {
     await _settle(tester);
     expect(find.byType(BookingScreen), findsOneWidget);
 
-    // Fill the draft (dept + doctor + a fresh clinic day) via the provider —
-    // the wizard reacts and shows the slot list.
     final depts = await container.read(departmentsProvider.future);
     final staff = await container.read(
       departmentStaffProvider(depts.first.id).future,
     );
-    // Seeding uses a fixed epoch; today's +3 day may already have visits.
-    // Choose an empty fixture day without deleting data or weakening slots.
     final seededVisits = await db.select(db.appointments).get();
     var date = DateTime.now().add(const Duration(days: 3));
     while (date.weekday == DateTime.friday ||
@@ -103,7 +94,6 @@ void main() {
     );
     await _settle(tester);
 
-    // Recommended slot on top, then the full open-times grid.
     expect(find.byType(ActionChip), findsNothing);
     await tester.scrollUntilVisible(
       find.widgetWithText(FilledButton, 'Continue'),
@@ -124,7 +114,6 @@ void main() {
     expect(find.text('Recommended'), findsOneWidget);
     expect(find.text('All open times'), findsOneWidget);
 
-    // A fresh future clinic day opens the whole 08:00–13:40 span (18 × 20-min).
     expect(find.text('08:00'), findsWidgets);
     final chips = find.descendant(
       of: find.byType(BookingScreen),
@@ -136,14 +125,11 @@ void main() {
       patientAppointmentsProvider.future,
     )).length;
 
-    // Pick the first open time → review sheet → confirm.
     await tester.ensureVisible(chips.first);
     await _settle(tester);
     await tester.tap(chips.first);
     await _settle(tester);
     expect(find.text('Review & confirm'), findsOneWidget);
-    // The review lists patient, clinician, specialty, facility, time,
-    // visit type and mode, with edit controls.
     expect(find.text('Patient'), findsOneWidget);
     expect(find.text('Facility'), findsOneWidget);
     expect(find.byKey(const ValueKey('review-change-time')), findsOneWidget);
@@ -151,9 +137,6 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('review-confirm')));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.byKey(const ValueKey('review-confirm')));
-    // The confirmation checkmark plays over the transition to the
-    // authoritative appointment detail; it appears only after the
-    // repository confirmed the booking, then clears itself.
     var sawOverlayText = false;
     for (var i = 0; i < 40 && !sawOverlayText; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -162,12 +145,9 @@ void main() {
           find.text('Appointment booked').evaluate().isNotEmpty;
     }
     expect(sawOverlayText, isTrue);
-    // Let the overlay animation finish and clear itself.
     await _settle(tester);
     await _settle(tester);
 
-    // Landed on the real appointment's details, with the confirmation and a
-    // link back to Home.
     expect(find.text('Appointment details'), findsOneWidget);
     expect(find.byKey(const ValueKey('booked-banner')), findsOneWidget);
     expect(
@@ -219,7 +199,6 @@ void main() {
     await passMfa(tester);
     await _settle(tester);
 
-    // Simulate a half-finished pick from a previous visit.
     final depts = await container.read(departmentsProvider.future);
     container.read(bookingDraftProvider.notifier).state = BookingRequestDraft(
       departmentId: depts.first.id,
@@ -230,7 +209,6 @@ void main() {
         .go(AppRoutes.patientBook, extra: BookingMode.now);
     await _settle(tester);
 
-    // The wizard reset it on entry.
     expect(container.read(bookingDraftProvider).departmentId, isNull);
 
     await tester.pumpWidget(const SizedBox());

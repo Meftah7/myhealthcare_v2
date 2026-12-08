@@ -18,8 +18,6 @@ import '../auth/application/session.dart';
 
 typedef WorkspaceData = Map<String, dynamic>;
 
-/// Bahrain has a fixed UTC+03:00 offset. Dates here are clinic wall dates,
-/// converted to UTC only at query boundaries, independent of device timezone.
 DateTime clinicDay([DateTime? instant]) {
   final wall = (instant ?? DateTime.now()).toUtc().add(
     const Duration(hours: 3),
@@ -50,8 +48,6 @@ final workspaceDayProvider = StateProvider<DateTime>((ref) => clinicDay());
 final workspacePeriodProvider = StateProvider<int>((ref) => 7);
 final workspaceRevenuePeriodProvider = StateProvider<int>((ref) => 7);
 
-/// Refresh aggregates when their source records change. Audit writes are
-/// excluded so reading an authorized report cannot cause a refresh loop.
 final workspaceChangesProvider = StreamProvider<int>((ref) {
   if (ref.watch(sharedModeProvider)) {
     return Stream<int>.periodic(const Duration(seconds: 30), (tick) => tick);
@@ -115,8 +111,6 @@ final historySummaryProvider = FutureProvider<WorkspaceData>((ref) {
   return ref.watch(workspaceRepositoryProvider).read('history', {'limit': 1});
 });
 
-/// One authenticated contract for the new workspace reads in both modes.
-/// Shared requests never touch the local scratch database.
 class WorkspaceRepository {
   WorkspaceRepository({
     required this.db,
@@ -221,7 +215,6 @@ class WorkspaceRepository {
       EXISTS(SELECT 1 FROM staff_tasks st WHERE st.patient_id=u.id AND st.staff_id=? AND st.kind='followUpDue' AND st.status NOT IN ('done','dismissed')) AS follow_up
       FROM appointments a JOIN users u ON u.id=a.patient_id LEFT JOIN patient_profiles pp ON pp.user_id=u.id
       WHERE $scope GROUP BY u.id''';
-    // Follow-ups are this clinician's own: the base query's first placeholder.
     final baseArgs = <Object>[id, ...args];
     final wall = clinicDay(now());
     final start = clinicStart(DateTime.utc(wall.year, wall.month));
@@ -258,7 +251,6 @@ class WorkspaceRepository {
         'SELECT COUNT(*) FROM ($base) WHERE follow_up=1',
         baseArgs,
       ),
-      // Visits performed this month: two visits by one patient count twice.
       'month': await count(
         'SELECT COUNT(*) FROM appointments a WHERE $scope AND $completion>=? AND $completion<?',
         [

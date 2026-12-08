@@ -1,7 +1,3 @@
-/// One typed catalogue for every patient shortcut and service: Home quick
-/// tools, the Services carousel, the Services catalogue, Home Quick Access
-/// and the drawer all read from here, so labels, routes, scope and access
-/// rules are defined once.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,56 +6,30 @@ import '../../../app/router.dart';
 import '../../../core/ui/patient/patient_components.dart';
 import '../../../l10n/app_localizations.dart';
 
-/// Who may open an item. Every patient area currently requires sign-in;
-/// guest browsing is future work.
 enum CatalogAccess { signedIn }
 
-/// Where an item stands against the senior-project proposal.
-enum CatalogScope {
-  /// In the proposal: records, booking, documents, report explanation.
-  core,
+enum CatalogScope { core, supplementary, planned }
 
-  /// Works today but sits outside the proposal (messaging, nutrition,
-  /// billing…). Shows a "Future work" label and stays fully functional.
-  supplementary,
-
-  /// Not built: shows a "Future work" label and opens an explanation only.
-  planned,
-}
-
-/// Whether the integration behind an item exists in this build.
 enum CatalogStatus { available, unavailable }
 
-/// How an item is opened. Routes are dispatched centrally; widgets never
-/// embed routing strings themselves.
 enum CatalogActionKind {
-  /// `context.go(route)`.
   route,
 
-  /// Open the PDF import sheet, then the report explanation chat.
   explainReport,
 
-  /// The existing feedback sheet.
   feedback,
 
-  /// Emergency guidance sheet (never booking, never a pretend dispatch).
   emergency,
 
-  /// Hospital-directory sheet, with the existing clinic path when unavailable.
   selectHospital,
 
-  /// A planned extension: the Future work explanation sheet.
   futureWork,
 
-  /// A service detail page (`context.push(route)`) that explains the
-  /// service and offers its real action only when one works.
   serviceDetail,
 
-  /// A core destination that does not exist yet ("Not available").
   unavailable,
 }
 
-/// Quick Access sub-groups (all of them sit below Services on Home).
 enum QuickAccessGroup { records, care }
 
 class CatalogItem {
@@ -78,7 +48,6 @@ class CatalogItem {
     this.illustrationWidthFactor,
   });
 
-  /// Stable id (tests and widget keys).
   final String id;
   final String Function(AppLocalizations t) title;
   final String Function(AppLocalizations t)? description;
@@ -86,32 +55,22 @@ class CatalogItem {
   final PatientAccent accent;
   final CatalogActionKind action;
 
-  /// Destination for [CatalogActionKind.route].
   final String? route;
   final CatalogAccess access;
   final CatalogScope scope;
   final CatalogStatus status;
 
-  /// A transparent illustration asset shown on the item's service card in
-  /// place of the large icon watermark, or null for the watermark.
   final String? illustration;
 
-  /// The share of the card's banner (from its end side) the [illustration]
-  /// may use, e.g. 0.6 for the right 60%. Null: everything past the icon
-  /// tile.
   final double? illustrationWidthFactor;
 
   bool get isAvailable =>
       status == CatalogStatus.available && scope != CatalogScope.planned;
 
-  /// Outside the proposal → carries the visible "Future work" label.
   bool get isFutureWork => scope != CatalogScope.core;
 }
 
-/// Every catalogue entry, keyed for reuse.
 abstract final class PatientCatalog {
-  // --- core: proposal features -------------------------------------------
-
   static final records = CatalogItem(
     id: 'records',
     title: (t) => t.paHealthRecords,
@@ -129,8 +88,6 @@ abstract final class PatientCatalog {
     route: AppRoutes.patientDocuments,
   );
 
-  /// The proposal's report-explanation chatbot: core, even while its live
-  /// model integration is pending (that gap is recorded, not relabelled).
   static final explainReport = CatalogItem(
     id: 'explain-report',
     title: (t) => t.paExplainReport,
@@ -187,8 +144,6 @@ abstract final class PatientCatalog {
     route: AppRoutes.patientFindDoctor,
   );
 
-  // --- supplementary: working, outside the proposal ------------------------
-
   static final nutrition = CatalogItem(
     id: 'nutrition',
     title: (t) => t.navNutrition,
@@ -196,7 +151,6 @@ abstract final class PatientCatalog {
     accent: PatientAccent.green,
     action: CatalogActionKind.route,
     route: AppRoutes.patientNutrition,
-    // Owner-approved: shown without the Future work label (2026-11-29).
     scope: CatalogScope.core,
   );
   static final messages = CatalogItem(
@@ -205,7 +159,6 @@ abstract final class PatientCatalog {
     icon: Icons.forum_outlined,
     action: CatalogActionKind.route,
     route: AppRoutes.patientMessages,
-    // Owner-approved primary destination (2026-10-13 brief).
     scope: CatalogScope.core,
   );
   static final notifications = CatalogItem(
@@ -215,7 +168,6 @@ abstract final class PatientCatalog {
     accent: PatientAccent.amber,
     action: CatalogActionKind.route,
     route: AppRoutes.patientNotifications,
-    // Owner-approved: shown without the Future work label (2026-11-30).
     scope: CatalogScope.core,
   );
   static final homeVisits = CatalogItem(
@@ -235,7 +187,6 @@ abstract final class PatientCatalog {
     icon: Icons.payments_outlined,
     action: CatalogActionKind.route,
     route: AppRoutes.patientBilling,
-    // Owner-approved: shown without the Future work label (2026-11-29).
     scope: CatalogScope.core,
   );
   static final family = CatalogItem(
@@ -245,7 +196,6 @@ abstract final class PatientCatalog {
     accent: PatientAccent.green,
     action: CatalogActionKind.route,
     route: AppRoutes.patientProfileFamily,
-    // Owner-approved: shown without the Future work label (2026-11-29).
     scope: CatalogScope.core,
   );
   static final feedback = CatalogItem(
@@ -254,7 +204,6 @@ abstract final class PatientCatalog {
     icon: Icons.rate_review_outlined,
     accent: PatientAccent.amber,
     action: CatalogActionKind.feedback,
-    // Owner-approved: shown without the Future work label (2026-11-30).
     scope: CatalogScope.core,
   );
   static final emergency = CatalogItem(
@@ -283,7 +232,6 @@ abstract final class PatientCatalog {
     accent: PatientAccent.green,
     action: CatalogActionKind.route,
     route: AppRoutes.patientCalculators,
-    // Owner-approved current scope (2026-10-13): working estimates.
     scope: CatalogScope.core,
   );
   static final converters = CatalogItem(
@@ -305,8 +253,6 @@ abstract final class PatientCatalog {
     route: AppRoutes.patientSpecialtyGuide,
   );
 
-  /// Virtual Care opens its own explanation page (what exists today vs. the
-  /// unbuilt video visits), so it keeps a route.
   static final virtualCare = CatalogItem(
     id: 'virtual-care',
     title: (t) => t.paVirtualCare,
@@ -317,8 +263,6 @@ abstract final class PatientCatalog {
     scope: CatalogScope.supplementary,
     illustration: 'assets/images/virtual-care-illustration.png',
   );
-
-  // --- planned: not built ---------------------------------------------------
 
   static CatalogItem _planned(
     String id,
@@ -333,7 +277,6 @@ abstract final class PatientCatalog {
     scope: CatalogScope.planned,
   );
 
-  /// Planned services with their own detail page (still Future work).
   static CatalogItem _plannedDetail(
     String id,
     String Function(AppLocalizations t) title,
@@ -348,7 +291,6 @@ abstract final class PatientCatalog {
     scope: CatalogScope.planned,
   );
 
-  /// Outside the proposal, but its detail page opens the working Vitals.
   static final healthTrackers = CatalogItem(
     id: 'health-trackers',
     title: (t) => t.paHealthTrackers,
@@ -389,8 +331,6 @@ abstract final class PatientCatalog {
     Icons.local_pharmacy_outlined,
   );
 
-  /// Weather and News: no sources are connected (by decision) — the entries
-  /// only explain that they are future work.
   static final weather = _planned(
     'weather',
     (t) => t.paWeather,
@@ -402,9 +342,6 @@ abstract final class PatientCatalog {
     Icons.newspaper_outlined,
   );
 
-  /// Home shortcut row: doctor search, then core care actions. Calculators,
-  /// Converters, Emergency Services and Select Hospital are not offered on Home
-  /// or Services.
   static final quickTools = [
     findDoctor,
     bookAppointment,
@@ -412,7 +349,6 @@ abstract final class PatientCatalog {
     explainReport,
   ];
 
-  /// Featured cards shared by Home and Services.
   static final promotions = [
     bookAppointment,
     explainReport,
@@ -420,9 +356,6 @@ abstract final class PatientCatalog {
     homeVisits,
   ];
 
-  /// Home Quick Access — daily-care features that are not bottom tabs.
-  /// Records, Documents, Explain a Report and Nutrition lead. Account
-  /// administration lives in the drawer.
   static final quickAccess = <QuickAccessGroup, List<CatalogItem>>{
     QuickAccessGroup.records: [
       records,
@@ -441,10 +374,8 @@ abstract final class PatientCatalog {
     ],
   };
 
-  /// Drawer: supplementary account tools (account basics are core rows).
   static final drawerTools = [family, billing, feedback];
 
-  /// Services tab tiles below the featured cards.
   static final services = [
     records,
     documents,

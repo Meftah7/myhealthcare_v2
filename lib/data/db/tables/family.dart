@@ -1,5 +1,3 @@
-/// Family Network account linking: one patient account granted access to
-/// another's data, once the owner accepts.
 library;
 
 import 'package:drift/drift.dart';
@@ -11,11 +9,9 @@ import 'users.dart';
 class FamilyLinks extends Table {
   TextColumn get id => text()();
 
-  /// The account whose data is being shared.
   TextColumn get ownerPatientId =>
       text().references(Users, #id, onDelete: KeyAction.cascade)();
 
-  /// The account being granted access.
   TextColumn get viewerPatientId =>
       text().references(Users, #id, onDelete: KeyAction.cascade)();
   TextColumn get permission => textEnum<FamilyLinkPermission>()();

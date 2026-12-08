@@ -1,6 +1,3 @@
-// A patient books an AI-ranked slot and it lands in their appointments (P4-13,
-// P4-14, P4-16, P4-17).
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -40,7 +37,6 @@ void main() {
     final staff = await container.read(
       departmentStaffProvider(depts.first.id).future,
     );
-    // Land on a clinic day (Sun–Thu; templates skip Fri/Sat).
     var date = DateTime.now().add(const Duration(days: 2));
     while (date.weekday == DateTime.friday ||
         date.weekday == DateTime.saturday) {
@@ -70,7 +66,6 @@ void main() {
 
     final after = await container.read(patientAppointmentsProvider.future);
     expect(after.length, before + 1);
-    // Booked for the account holder — no family-member stamp.
     expect(result.valueOrNull!.bookedForName, isNull);
   });
 
@@ -135,10 +130,8 @@ void main() {
         .confirm(ranked.first);
     expect(result.isOk, isTrue, reason: '$result');
     expect(result.valueOrNull!.bookedForName, 'Sara Ali');
-    // Sara's own record — not the account holder's.
     expect(result.valueOrNull!.patientId, saraRecord);
 
-    // Persisted and read back on the entity.
     final appts = await container.read(patientAppointmentsProvider.future);
     expect(appts.where((a) => a.bookedForName == 'Sara Ali'), isNotEmpty);
   });

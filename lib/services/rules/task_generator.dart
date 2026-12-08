@@ -1,8 +1,3 @@
-/// Rule-based staff task generator (P5-03).
-///
-/// Turns unacknowledged risk flags and overdue clinical work into `staff_tasks`
-/// rows with a deterministic [StaffTask.ruleScore]. The AI layer (P5-10) later
-/// blends an `aiPriorityScore` on top — but the board is useful with AI off.
 library;
 
 import 'dart:convert';
@@ -27,10 +22,6 @@ class TaskGenerator {
     Severity.info => 0.3,
   };
 
-  /// Generates tasks for [staffId] from the given patients' current flags.
-  /// Idempotent: a task's id is derived from `staffId + flag dedupeKey`, so
-  /// re-running refreshes source fields without resetting workflow state.
-  /// A new clinical episode must supply a new dedupeKey.
   Future<Result<int>> generateFor({
     required String staffId,
     required List<RiskFlag> flags,
@@ -38,8 +29,6 @@ class TaskGenerator {
     return Result.guardAsync(() async {
       var written = 0;
       for (final f in flags.where((f) => !f.isAcknowledged)) {
-        // Keep legacy IDs intact; source-specific work uses a collision-
-        // resistant identity so distinct readings cannot share one task.
         final hash = f.dedupeKey.contains(':source:')
             ? sha256.convert(utf8.encode(f.dedupeKey)).toString()
             : _stableHash(f.dedupeKey);

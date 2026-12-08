@@ -1,6 +1,3 @@
-// A staff member signs in, works the redesigned dashboard: Quick actions,
-// a panel scan, the queue, and the task board (P5-04..P5-11 + rebuild).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +18,6 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Quick actions sit at the end of the lazily built staff Home list.
 Future<void> _scrollToQuickAction(WidgetTester tester, String label) async {
   await tester.scrollUntilVisible(
     find.text(label),
@@ -73,9 +69,6 @@ void main() {
     await passMfa(tester);
     await _settle(tester);
 
-    // Lands on staff Home, laid out like patient Home: one greeting with the
-    // role underneath, one primary work card, four figures, today's schedule
-    // grouped Ongoing / Upcoming / Completed, then Quick actions.
     expect(find.byType(StaffHomeHeader), findsOneWidget);
     expect(find.byKey(const ValueKey('staff-home-role-line')), findsOneWidget);
     expect(find.byKey(const ValueKey('staff-work-card')), findsOneWidget);
@@ -85,19 +78,15 @@ void main() {
     await _scrollToQuickAction(tester, 'Quick actions');
     expect(find.text('Quick actions'), findsOneWidget);
 
-    // Run a panel scan from the Quick actions grid.
     expect(find.text('Panel scan'), findsOneWidget);
     await tester.ensureVisible(find.text('Panel scan'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Panel scan'));
-    // Let the in-memory scan finish and the result snackbar animate in, but
-    // stop before its ~4s auto-dismiss.
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
     expect(find.textContaining('Panel scan complete'), findsOneWidget);
 
-    // Task board is reachable and renders.
     final scope = ProviderScope.containerOf(
       tester.element(find.byType(StaffDashboardScreen)),
     );

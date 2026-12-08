@@ -17,8 +17,6 @@ import '../../../services/pdf/pdf_text.dart';
 import '../../patient/presentation/document_download_button.dart';
 import 'shared_clinic_views.dart';
 
-/// Isolated shared pilot: deliberately never instantiates a device database.
-/// Existing local Records/Profile UI remains untouched by this entry point.
 class SharedWorkspaceApp extends StatefulWidget {
   const SharedWorkspaceApp({
     required this.origin,
@@ -29,7 +27,6 @@ class SharedWorkspaceApp extends StatefulWidget {
   final String origin;
   final ThemeMode themeMode;
 
-  /// The workspace owns and closes this transport when provided.
   final SharedClient? client;
   @override
   State<SharedWorkspaceApp> createState() => _SharedWorkspaceState();
@@ -392,10 +389,6 @@ class _SharedWorkspaceState extends State<SharedWorkspaceApp> {
     });
   }
 
-  /// Explains one uploaded PDF original through the server: the text is
-  /// extracted on this device, the server checks the file belongs to the
-  /// patient and calls the provider with its own key. The reply is a
-  /// labelled draft with its coverage — never a diagnosis.
   Future<void> explain(BuildContext context, Map<String, dynamic> file) async {
     final subject = patient;
     if (subject == null) return;
@@ -507,8 +500,6 @@ class _SharedWorkspaceState extends State<SharedWorkspaceApp> {
       child: Builder(
         builder: (c) => Scaffold(
           appBar: AppBar(
-            // Same myhealth lockup as the full app; the workspace name is
-            // its subtitle.
             title: AppBrandLockup(
               subtitle: tr('Shared workspace', 'مساحة العمل المشتركة'),
             ),
@@ -658,8 +649,6 @@ class _SharedWorkspaceState extends State<SharedWorkspaceApp> {
                         ),
                       ),
                       for (final file in originals) ...[
-                        // View/download the original and Explain stay
-                        // distinct actions.
                         DocumentDownloadButton(
                           label: '${file['id']}',
                           filename: 'original-${file['id']}.pdf',
@@ -820,9 +809,6 @@ class _SharedWorkspaceState extends State<SharedWorkspaceApp> {
   );
 }
 
-/// The pilot's report explanation plus grounded follow-up questions
-/// (`POST /api/reports/chat`): every answer is a labelled draft, quotes were
-/// verified on the server, and unsupported questions say so.
 class _PilotReportChatDialog extends StatefulWidget {
   const _PilotReportChatDialog({
     required this.client,

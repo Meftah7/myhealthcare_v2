@@ -1,7 +1,3 @@
-// Phase 5 gate: an imported document keeps its source file, issuer, patient
-// and review status through storage, review and export; exports are
-// authorized, audited, selectable text, and say where they came from.
-
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,18 +23,15 @@ Matcher _fails<T extends Failure>() =>
 
 Matcher get _denied => _fails<AccessDeniedFailure>();
 
-/// A small, real PDF — what a patient would pick.
 Future<Uint8List> _outsidePdf() {
   final doc = pw.Document()
     ..addPage(pw.Page(build: (_) => pw.Text('Ferritin 9 ug/L  (ref 15-150)')));
   return doc.save();
 }
 
-/// Text a reader (or screen reader) can select in [pdf].
 String _text(Uint8List pdf) {
   final doc = PdfDocument(inputBytes: pdf);
   try {
-    // Line by line: plain extractText() puts every word on its own line.
     return PdfTextExtractor(
       doc,
     ).extractTextLines().map((l) => l.text).join('\n');
@@ -47,7 +40,6 @@ String _text(Uint8List pdf) {
   }
 }
 
-/// Email of a clinician with a care relationship to the patient.
 Future<String> _treatingClinicianEmail(AppDatabase db) async {
   final appt =
       await (db.select(db.appointments)
@@ -104,7 +96,6 @@ void main() {
       expect(doc.sizeBytes, bytes.length);
       expect(doc.sha256, hasLength(64));
 
-      // Read back exactly as imported, and the read is audited.
       final original =
           (await c.read(recordRepositoryProvider).sourceFile(record.id))
               .valueOrNull!;
@@ -114,7 +105,6 @@ void main() {
       )..where((a) => a.action.equals('record.source.download'))).get();
       expect(audits, isNotEmpty);
 
-      // The export says what it is: issuer, import, not reviewed, file.
       const identity = PdfIdentity(name: 'Test Patient', patientId: _patientId);
       final before = _text(
         await recordSummaryPdf(
@@ -128,7 +118,6 @@ void main() {
       expect(before, contains('ferritin.pdf'));
       expect(before, contains(doc.sha256));
 
-      // A treating clinician accepts it; the status travels with it.
       await signInAs(c, await _treatingClinicianEmail(db));
       final staffId = c.read(accessPolicyProvider).actingAccountId!;
       final reviewed = await c
@@ -150,7 +139,6 @@ void main() {
       );
       expect(after, contains('Reviewed by Dr Reviewer'));
 
-      // Reviewed once only.
       expect(
         await c
             .read(recordRepositoryProvider)
@@ -359,11 +347,8 @@ void main() {
         arabic: true,
       );
       final text = _text(bytes);
-      // Latin names are kept as recorded (right-to-left extraction reverses
-      // word order, so check the words).
       expect(text, contains('Sara'));
       expect(text, contains('Ahmed'));
-      // Arabic glyphs were embedded, not dropped.
       expect(RegExp('[؀-ۿﹰ-﻿]').hasMatch(text), isTrue);
     });
 

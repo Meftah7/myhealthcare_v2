@@ -1,4 +1,3 @@
-/// Patient self-registration (P2-03).
 library;
 
 import 'dart:async';
@@ -42,8 +41,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _busy = false;
   String? _error;
 
-  /// An email / national ID found to be in use when Continue was pressed;
-  /// the field shows it until the value is changed.
   String? _takenEmail;
   String? _takenNationalId;
 
@@ -102,12 +99,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         ).message,
       );
     }
-    // On success the router redirect lands the new patient on their home.
   }
 
-  /// Continue to the next step — after checking, on the step where it was
-  /// typed, that the email (step 1) or national ID (step 2) isn't already
-  /// in use, rather than only when the account is finally created.
   Future<void> _next() async {
     if (!_formKey.currentState!.validate()) return;
     final auth = ref.read(authRepositoryProvider);
@@ -115,8 +108,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     var taken = false;
     if (_step == 0) {
       final email = _email.text.trim().toLowerCase();
-      // If the check itself can't run, carry on: creating the account
-      // still refuses a duplicate.
       taken = (await auth.isEmailRegistered(email)).valueOrNull ?? false;
       if (taken) _takenEmail = email;
     } else if (_step == 1) {
@@ -132,8 +123,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (taken) _formKey.currentState!.validate();
   }
 
-  /// A phone number: digits with optional +, spaces, dashes or brackets,
-  /// and at least 8 digits.
   static bool _validPhone(String v) =>
       RegExp(r'^[+\d\s()-]+$').hasMatch(v) &&
       RegExp(r'\d').allMatches(v).length >= 8;
@@ -212,7 +201,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               TextFormField(
                 controller: _password,
                 obscureText: true,
-                // The rule is shown up front, not only after a failed try.
                 decoration: InputDecoration(
                   labelText: t.password,
                   helperText: t.passwordMinLength,

@@ -1,12 +1,3 @@
-/// The opening screen — the MyHealth mark in a clay tile over a soft glow. It
-/// plays a short intro once per launch while the app opens storage and restores
-/// the session. If startup is still running when the intro is about to leave,
-/// it holds with a progress indicator and fades once the app is ready. A
-/// startup that stalls switches to a retry state; a startup that fails steps
-/// aside for the router's error screen. Taps pass through it, except on retry.
-///
-/// Mounted in `MaterialApp.router`'s builder so it covers the first frame and
-/// never fights the router.
 library;
 
 import 'dart:async';
@@ -21,28 +12,18 @@ import '../../../core/presentation/app_scaffold.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/session.dart';
 
-/// Length of the intro, including its closing fade. Tests pump this long to
-/// get past the splash.
 const kSplashDuration = Duration(milliseconds: 1500);
 
-/// How long startup may run before the splash offers a retry.
 const kSplashSlowAfter = Duration(seconds: 8);
 
-/// The point of the intro where the fade-out starts, and where the splash
-/// waits if the app is not ready yet.
 const _holdAt = 0.85;
 
-/// Whether storage is open and the persisted session has been read — the
-/// point at which sign-in or onboarding can be shown.
 final appReadyProvider = Provider<bool>((ref) {
   final bootstrap = ref.watch(appBootstrapProvider);
   final restoring = ref.watch(sessionProvider.select((s) => s.isRestoring));
   return bootstrap.hasValue && !bootstrap.isLoading && !restoring;
 });
 
-/// How far this launch's intro has played. The root `MaterialApp` is rebuilt
-/// from scratch when the signed-in account changes, so this lives outside the
-/// widget: a rebuilt splash resumes the intro, and never replays it.
 class SplashRun {
   double progress = 0;
   bool done = false;
@@ -64,7 +45,6 @@ class _SplashOverlayState extends ConsumerState<SplashOverlay>
   Timer? _slowTimer;
   bool _slow = false;
 
-  /// The intro has reached its hold point and startup is still running.
   bool _waiting = false;
 
   @override
@@ -74,8 +54,6 @@ class _SplashOverlayState extends ConsumerState<SplashOverlay>
     _intro = AnimationController(
       vsync: this,
       duration: kSplashDuration,
-      // The reduced-motion version is drawn by this widget (fades only), so
-      // the timing itself stays the same.
       animationBehavior: AnimationBehavior.preserve,
       value: _run.progress,
     );
@@ -85,11 +63,9 @@ class _SplashOverlayState extends ConsumerState<SplashOverlay>
     unawaited(_intro.forward());
   }
 
-  /// One run from 0 to 1, paused at [_holdAt] only if startup is not finished.
   void _onTick() {
     if (!_waiting && _intro.value >= _holdAt && !ref.read(appReadyProvider)) {
       _waiting = true;
-      // Setting the value also stops the animation.
       _intro.value = _holdAt;
       setState(() {});
       return;
@@ -134,8 +110,6 @@ class _SplashOverlayState extends ConsumerState<SplashOverlay>
     if (_run.done) return const SizedBox.shrink();
 
     final ready = ref.watch(appReadyProvider);
-    // A failed bootstrap: the router's retry screen beneath says what went
-    // wrong, so the splash gets out of its way at once.
     final failed = ref.watch(
       appBootstrapProvider.select((b) => b.hasError && !b.isLoading),
     );
@@ -159,7 +133,6 @@ class _SplashOverlayState extends ConsumerState<SplashOverlay>
     final reduced = Motion.reduced(context);
 
     return IgnorePointer(
-      // Only the slow-start retry is interactive.
       ignoring: !_slow,
       child: AnimatedBuilder(
         animation: _intro,
@@ -220,8 +193,6 @@ class _SplashOverlayState extends ConsumerState<SplashOverlay>
                               child: Text(t.tryAgain),
                             ),
                           ] else
-                            // The space is kept so the mark does not jump when
-                            // the indicator appears.
                             SizedBox.square(
                               dimension: Space.lg,
                               child: _waiting
@@ -248,11 +219,6 @@ class _SplashOverlayState extends ConsumerState<SplashOverlay>
   }
 }
 
-/// The MyHealth mark in its brand-gradient tile and soft bloom, with the
-/// welcome headline and the spaced wordmark beneath. Shared by the splash
-/// overlay and the router's own loading screen so a retried startup looks the
-/// same as a cold one. The parameters are the splash intro's current frame;
-/// the defaults are the settled mark.
 class SplashBrandMark extends StatelessWidget {
   const SplashBrandMark({
     this.logoOpacity = 1,
@@ -282,7 +248,6 @@ class SplashBrandMark extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Shorter than the glow, which bleeds out so the headline sits close.
         SizedBox(
           width: _glow,
           height: _tile + 2 * Space.xl,

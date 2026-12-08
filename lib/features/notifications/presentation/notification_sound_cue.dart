@@ -1,7 +1,3 @@
-/// Plays the arrival cue when a new notification lands for the signed-in user.
-///
-/// Mounted once, above the router, so it hears arrivals on every screen and in
-/// every role — a patient reminder, or an admin broadcast reaching staff.
 library;
 
 import 'dart:async';
@@ -25,8 +21,6 @@ class NotificationSoundCue extends ConsumerStatefulWidget {
 }
 
 class _NotificationSoundCueState extends ConsumerState<NotificationSoundCue> {
-  /// The newest notification we have already accounted for. Null means the
-  /// feed for the current user hasn't been seen yet.
   String? _newestSeenId;
   String? _forUserId;
 
@@ -40,12 +34,8 @@ class _NotificationSoundCueState extends ConsumerState<NotificationSoundCue> {
     ) {
       final feed = next.valueOrNull;
       if (feed == null) return;
-      final newest = feed.isEmpty
-          ? null
-          : feed.first; // repo sorts newest-first
+      final newest = feed.isEmpty ? null : feed.first;
 
-      // The first delivery after a sign-in only primes the marker: we announce
-      // arrivals, never the backlog that was already waiting.
       if (_forUserId != userId) {
         _forUserId = userId;
         _newestSeenId = newest?.id;

@@ -1,4 +1,3 @@
-/// Owned clinical review of an abnormal or unjudgeable result (Phase 4).
 library;
 
 import 'package:flutter/foundation.dart';
@@ -31,7 +30,6 @@ class ResultReview {
   final String recordTitle;
   final String? ownerStaffId;
 
-  /// The clinician covering it (escalation target, or off-duty cover).
   final String? coverageStaffId;
   final DateTime dueAt;
   final WorkPriority priority;
@@ -47,7 +45,6 @@ class ResultReview {
 
   bool isOverdueAt(DateTime now) => isOpen && dueAt.isBefore(now);
 
-  /// Anyone who can act on it now.
   bool isHeldBy(String staffId) =>
       ownerStaffId == staffId || coverageStaffId == staffId;
 }

@@ -22,8 +22,6 @@ import '../db/app_database.dart';
 import 'document_sources.dart';
 import 'completed_visit_snapshot.dart';
 
-/// Sick-leave issuance is committed before rendering. A rendering failure can
-/// therefore be retried without issuing another certificate or reference.
 class DocumentServiceImpl implements DocumentService {
   DocumentServiceImpl(
     this._db,
@@ -472,8 +470,6 @@ class DocumentServiceImpl implements DocumentService {
               ..where((a) => a.patientId.equals(patientId))
               ..orderBy([(a) => OrderingTerm.desc(a.slotStart)]))
             .get();
-    // Evaluate actual visit scope, including department grants. A workspace
-    // never broadens a grant to other visits or exposes clinic-copy content.
     final preparation = <String>{};
     final reprint = <String>{};
     for (final visit in visits) {
@@ -484,9 +480,7 @@ class DocumentServiceImpl implements DocumentService {
           appointmentId: visit.id,
         );
         preparation.add(visit.id);
-      } on AccessDeniedFailure {
-        /* Not a preparation visit. */
-      }
+      } on AccessDeniedFailure {}
       try {
         await _access.requireScoped(
           Permission.reprintApprovedDocument,
@@ -494,9 +488,7 @@ class DocumentServiceImpl implements DocumentService {
           appointmentId: visit.id,
         );
         reprint.add(visit.id);
-      } on AccessDeniedFailure {
-        /* Not a reprint visit. */
-      }
+      } on AccessDeniedFailure {}
     }
     if (!clinical && preparation.isEmpty && reprint.isEmpty) {
       throw const AccessDeniedFailure(
@@ -1011,8 +1003,6 @@ class DocumentServiceImpl implements DocumentService {
     });
   });
 
-  /// Called inside encounter finalization after the clinical signature and
-  /// completed status have both been written.
   Future<IssuedDocument> issueCompletedVisitReport({
     required String appointmentId,
     required String issuerId,
@@ -1137,7 +1127,6 @@ class DocumentServiceImpl implements DocumentService {
             issuedAt: now,
           ),
         );
-    // Registration errors must escape, rolling back every issuance write.
     _value(await _verification.bindIssuedVersion(id));
     if (t.documentType == ExportDocument.sickLeaveCertificate.name) {
       await _db
@@ -1248,7 +1237,6 @@ class DocumentServiceImpl implements DocumentService {
       await _sign(await _request(v.requestId));
       return;
     }
-    // A reprint grant exposes the minimal external copy, never a clinic copy.
     if (actor.isPatient ||
         (v.disclosureProfile == 'clinic' &&
             DocumentRules.clinical(
@@ -1273,8 +1261,6 @@ class DocumentServiceImpl implements DocumentService {
         : null;
   }
 
-  /// A completed visit report is printed in the same clinic layout as the
-  /// sick-leave certificate, from the same frozen snapshots as its wording.
   IssuedVisitLayout? _visitLayout(IssuedDocumentVersionRow v) {
     if (v.documentType != ExportDocument.completedVisitReport.name) return null;
     final patient = jsonDecode(v.patientSnapshotJson) as Map;
@@ -1342,8 +1328,6 @@ class DocumentServiceImpl implements DocumentService {
               (jsonDecode(v.templateSnapshotJson)
                       as Map<String, dynamic>)['clinicName']
                   as String? ??
-              // Snapshots from before clinicName was frozen were issued
-              // under the previous name; keep reproducing them as issued.
               'MyHealth Care',
           language: v.language,
           reference: initial.verificationCode,
@@ -1413,7 +1397,6 @@ class DocumentServiceImpl implements DocumentService {
     return _issued(v.id);
   });
 
-  /// In-app delivery retries never issue, render or download another copy.
   @override
   Future<Result<void>> deliver(String id) => Result.guardAsync(() async {
     final v = await _version(id);

@@ -1,4 +1,3 @@
-/// Barrel for the domain repository contracts (P1-11).
 library;
 
 export 'ai_repository.dart';

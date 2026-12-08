@@ -1,4 +1,3 @@
-/// A prescribed or self-reported medication (P1-09).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';

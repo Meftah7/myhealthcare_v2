@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../app/theme/theme.dart';
 import 'app_card.dart';
 
-/// A profile or settings destination, with optional supporting context.
 class ProfileNavigationItem {
   const ProfileNavigationItem({
     required this.icon,
@@ -20,7 +19,6 @@ class ProfileNavigationItem {
   final bool destructive;
 }
 
-/// The same readable, keyboard-accessible menu across all workspaces.
 class ProfileNavigationGroup extends StatelessWidget {
   const ProfileNavigationGroup({required this.items, super.key});
 

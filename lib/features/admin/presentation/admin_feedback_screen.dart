@@ -1,6 +1,3 @@
-/// Admin → feedback inbox (ported from the FirstSemMyHealth admin "Reports"
-/// view): every user-submitted report, filterable by status, with a
-/// resolve / re-open toggle.
 library;
 
 import 'package:flutter/material.dart';

@@ -1,8 +1,3 @@
-/// The staff Chat tab — one list of the conversations this person may see:
-/// patient threads for clinicians (the care-message relationship rules) and
-/// staff-to-staff team conversations for every role (membership rules). Both
-/// come from the existing repositories; nothing here widens who can talk to
-/// whom.
 library;
 
 import 'dart:async';
@@ -30,7 +25,6 @@ import 'staff_top_actions.dart';
 
 enum StaffConversationKind { patient, team }
 
-/// One row of the Chat list, whichever repository it came from.
 class StaffConversation {
   const StaffConversation({
     required this.kind,
@@ -52,7 +46,6 @@ class StaffConversation {
   final int order;
   final int unread;
 
-  /// The thread under the Chat tab — the same route from Home and from Chat.
   final String route;
 }
 
@@ -71,7 +64,6 @@ final _sourcesProvider = Provider((ref) {
   );
 });
 
-/// Merge successful sources even while the other source is unavailable.
 final staffConversationsProvider =
     Provider<AsyncValue<List<StaffConversation>>>((ref) {
       final me = ref.watch(currentUserProvider)?.id;
@@ -127,7 +119,6 @@ final staffConversationsProvider =
       return AsyncValue.data(list);
     });
 
-/// Total unread across both sources, or null while unknown.
 final staffChatUnreadProvider = Provider<int?>(
   (ref) => ref
       .watch(staffConversationsProvider)
@@ -137,7 +128,6 @@ final staffChatUnreadProvider = Provider<int?>(
 
 enum StaffChatFilter { all, unread, patients, team }
 
-/// Kept across tab switches for the signed-in member.
 final staffChatFilterProvider = StateProvider<StaffChatFilter>((ref) {
   ref.watch(currentUserProvider.select((user) => user?.id));
   return StaffChatFilter.all;
@@ -332,8 +322,6 @@ class StaffConversationRow extends StatelessWidget {
   );
 }
 
-/// Home's unread panel: up to three unread conversations. Opens the same
-/// thread, under the Chat tab, that the Chat list opens.
 class StaffUnreadConversations extends ConsumerWidget {
   const StaffUnreadConversations({super.key});
 

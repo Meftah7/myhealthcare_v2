@@ -1,4 +1,3 @@
-/// Drift-backed [DentalChartRepository].
 library;
 
 import 'package:drift/drift.dart';
@@ -61,8 +60,6 @@ class DentalChartRepositoryImpl implements DentalChartRepository {
         final visit = await (_db.select(
           _db.appointments,
         )..where((a) => a.id.equals(input.appointmentId))).getSingleOrNull();
-        // The entry must belong to this patient's visit — never another
-        // patient's encounter.
         if (visit == null ||
             visit.patientId != input.patientId ||
             visit.status == AppointmentStatus.cancelled) {

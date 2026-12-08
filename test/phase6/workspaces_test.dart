@@ -1,6 +1,3 @@
-// Phase 6 gate: role workspaces put owned, overdue and failed work first, and
-// a failed operational query is never presented as an all-clear.
-
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -186,7 +183,6 @@ void main() {
         isTrue,
       );
 
-      // A clinician who neither owns nor covers it is refused.
       final other =
           await (db.select(db.users)
                 ..where(

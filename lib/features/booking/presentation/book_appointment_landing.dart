@@ -1,8 +1,3 @@
-/// Booking discovery (approved blue rebuild): a full-screen "Book Appointment"
-/// landing with a General / Virtual Care segment, Clinic and Doctor
-/// discovery rows, a help panel with the assistance sheet, and the search
-/// pages behind each row. Every path ends in the existing booking wizard
-/// (`continueToBooking`), which owns slots, review and confirmation.
 library;
 
 import 'package:flutter/material.dart';
@@ -56,7 +51,6 @@ class _BookAppointmentLandingScreenState
   @override
   void didUpdateWidget(BookAppointmentLandingScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Navigating to the same page with another `?mode=` switches the tab.
     if (oldWidget.initialMode != widget.initialMode) {
       _mode = widget.initialMode;
     }
@@ -133,7 +127,6 @@ class _BookAppointmentLandingScreenState
   }
 }
 
-/// "Need help choosing?" panel with the blue arrow.
 class HelpChoosingCard extends StatelessWidget {
   const HelpChoosingCard({required this.onTap, super.key});
 
@@ -192,8 +185,6 @@ class HelpChoosingCard extends StatelessWidget {
   }
 }
 
-/// The assistance sheet. Dismissing it leaves any draft untouched; the modal
-/// route returns focus to the trigger when it closes.
 Future<void> showAssistanceSheet(BuildContext context) async {
   final accepted = await showModalBottomSheet<bool>(
     context: context,
@@ -283,8 +274,6 @@ class _VirtualCarePanel extends ConsumerWidget {
       children: [
         PatientPageTitle(t.paVirtualCare, subtitle: t.paVirtualCareIntro),
         const SizedBox(height: Space.xs),
-        // Outside the proposal: Virtual Care is future work until a supported
-        // integration exists; the rows below describe what works today.
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: FutureWorkBadge(label: t.paFutureWork),
@@ -333,12 +322,6 @@ class _VirtualCarePanel extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Discovery pages
-// ---------------------------------------------------------------------------
-
-/// Clinic departments of the MyHealth clinic (specialty departments, not
-/// separate physical sites).
 class ClinicSearchScreen extends ConsumerStatefulWidget {
   const ClinicSearchScreen({super.key});
 
@@ -471,8 +454,6 @@ class _DepartmentCard extends StatelessWidget {
   }
 }
 
-/// Published clinician directory with name/specialty search and a department
-/// filter.
 class DoctorSearchScreen extends ConsumerStatefulWidget {
   const DoctorSearchScreen({this.departmentId, super.key});
 
@@ -772,7 +753,6 @@ class _DoctorCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: Space.sm),
-          // Published visit mode vs. a planned one (never implies video).
           Wrap(
             spacing: Space.xs,
             runSpacing: Space.xxs,
@@ -841,9 +821,6 @@ class _DoctorCard extends ConsumerWidget {
   }
 }
 
-/// Specialty guidance: the "How to book" video, then plain descriptions of
-/// each department so a patient can pick where to book. This is
-/// information, not symptom triage.
 class SpecialtyGuideScreen extends ConsumerWidget {
   const SpecialtyGuideScreen({super.key});
 
@@ -896,8 +873,6 @@ class SpecialtyGuideScreen extends ConsumerWidget {
   }
 }
 
-/// The doctor's bounded availability summary, from the one batched
-/// look-ahead. A summary, not a reservation.
 class _AvailabilityLine extends ConsumerWidget {
   const _AvailabilityLine({required this.staffId});
 

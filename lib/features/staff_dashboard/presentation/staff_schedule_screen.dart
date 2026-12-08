@@ -1,13 +1,3 @@
-/// The clinician's calendar (P5-12, calendar rebuild) — three levels that
-/// drill into each other the way the iOS Calendar does:
-///
-///   Year   12 mini-months. Tap one to open it.
-///   Month  a six-week grid, a mark under every day that has visits.
-///   Day    an hour-by-hour timeline with the appointments laid out on it and
-///          a live "now" line that slides down as the clock moves.
-///
-/// The button in the app bar's top-left always steps *up* a level — from a day
-/// to its month, from a month to its year.
 library;
 
 import 'dart:async';
@@ -57,8 +47,6 @@ class StaffScheduleScreen extends ConsumerWidget {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
         ),
-        // Steps up a level, and says where it goes — the year from a month,
-        // the month from a day.
         leadingWidth: view == ScheduleView.year ? null : 108,
         leading: switch (view) {
           ScheduleView.year => null,
@@ -122,10 +110,6 @@ class _UpButton extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Year — twelve mini-months
-// ---------------------------------------------------------------------------
-
 class _YearView extends ConsumerWidget {
   const _YearView();
 
@@ -164,8 +148,6 @@ class _YearView extends ConsumerWidget {
                 ),
                 mainAxisSpacing: Space.md,
                 crossAxisSpacing: Space.md,
-                // Height from the content, not from the tile width — see
-                // _MiniMonth.extentFor.
                 mainAxisExtent: _MiniMonth.extentFor(context),
                 children: [
                   for (var m = 1; m <= 12; m++)
@@ -200,23 +182,12 @@ class _MiniMonth extends StatelessWidget {
   final int month;
   final VoidCallback onTap;
 
-  /// A month grid needs up to six week rows; every tile is sized for six so
-  /// the grid stays uniform whichever months the year happens to contain.
   static const int _maxWeekRows = 6;
 
-  /// One day cell, at the current text scale.
   static double _cellSize(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(15);
 
-  /// The exact height one tile needs.
-  ///
-  /// The year grid used to size these with `childAspectRatio: 0.86`, which ties
-  /// the height to the *width*: narrow the pane — as the extended navigation
-  /// rail does — and a six-row month overflows by a few pixels. Measuring the
-  /// content instead makes the tile correct at any width and any text scale.
   static double extentFor(BuildContext context) {
-    // Measure the real label line (style × text scale) rather than assume
-    // one; line boxes round up at fractional scales, hence ceil + 1.
     final painter = TextPainter(
       text: TextSpan(text: 'May', style: _labelStyle(context)),
       textDirection: TextDirection.ltr,
@@ -238,7 +209,7 @@ class _MiniMonth extends StatelessWidget {
     final scheme = theme.colorScheme;
     final now = DateTime.now();
     final first = DateTime(year, month);
-    final lead = first.weekday - 1; // Monday-first
+    final lead = first.weekday - 1;
     final days = DateUtils.getDaysInMonth(year, month);
     final rows = ((lead + days) / 7).ceil();
     final isThisMonth = now.year == year && now.month == month;
@@ -254,7 +225,6 @@ class _MiniMonth extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // One line always: a long month name shrinks rather than wraps.
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
@@ -332,10 +302,6 @@ class _MiniMonth extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Month — a six-week grid with a mark under every day that has visits
-// ---------------------------------------------------------------------------
-
 class _MonthView extends ConsumerWidget {
   const _MonthView();
 
@@ -362,7 +328,6 @@ class _MonthView extends ConsumerWidget {
         onRetry: () => ref.invalidate(staffMonthProvider),
       ),
       data: (appts) {
-        // How many visits fall on each day of the visible grid.
         final counts = <DateTime, int>{};
         for (final a in appts) {
           final key = dayOf(a.slotStart);
@@ -518,7 +483,6 @@ class _MonthCell extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: Radii.chip,
-        // Scales down instead of overflowing a short cell at large text.
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Column(
@@ -549,7 +513,6 @@ class _MonthCell extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              // Up to three marks, so a busy day reads as busy at a glance.
               SizedBox(
                 height: 5,
                 child: Row(
@@ -578,10 +541,6 @@ class _MonthCell extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Day — the live timeline
-// ---------------------------------------------------------------------------
-
 const double _timeGutter = 56;
 const double _appointmentGap = 8;
 const int _hoursInDay = 24;
@@ -603,8 +562,6 @@ class _DayViewState extends ConsumerState<_DayView> {
   @override
   void initState() {
     super.initState();
-    // The "now" line only has to be minute-accurate; half a minute keeps it
-    // honest without waking the tree often.
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
@@ -621,8 +578,6 @@ class _DayViewState extends ConsumerState<_DayView> {
     _scroll.jumpTo(target.clamp(0, _scroll.position.maxScrollExtent));
   }
 
-  /// Brings a queue patient's card into view and glows it for a beat — driven
-  /// by the "Next" button in the queue strip.
   void _focusAppointment(String appointmentId) {
     final target = _timeline?.appointmentTop(appointmentId);
     if (target != null && _scroll.hasClients) {
@@ -745,8 +700,6 @@ class _DayViewState extends ConsumerState<_DayView> {
 
 int _minuteOfDay(DateTime time) => time.hour * 60 + time.minute;
 
-/// The − / + zoom control: taller rows for working a patient, shorter for a
-/// whole-day overview. Mirrors pinch-zoom on the iOS Calendar day view.
 class _ZoomBar extends StatelessWidget {
   const _ZoomBar({required this.onOut, required this.onIn});
 
@@ -811,9 +764,6 @@ class _HourRule extends StatelessWidget {
   }
 }
 
-/// The live marker: a hairline across the grid with a dot at its start and the
-/// current time in a filled pill. The pill sits opaque in the gutter so it
-/// reads cleanly even when it lands on an hour label.
 class _NowLine extends StatelessWidget {
   const _NowLine({required this.now});
 
@@ -864,8 +814,6 @@ class _NowLine extends StatelessWidget {
   }
 }
 
-/// The week around the focused day: tap a date to jump to it, or step a single
-/// day with the chevrons at either end.
 class _WeekStrip extends StatelessWidget {
   const _WeekStrip({
     required this.focused,
@@ -915,7 +863,6 @@ class _WeekStrip extends StatelessWidget {
 }
 
 extension on Widget {
-  /// A hairline under a header strip, so the timeline scrolls under an edge.
   Widget withDivider(Color colour) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -986,11 +933,6 @@ class _WeekStripDay extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Shared chrome
-// ---------------------------------------------------------------------------
-
-/// ‹ label › with a "Today" escape hatch when you have wandered off.
 class _StepperBar extends StatelessWidget {
   const _StepperBar({
     required this.label,
@@ -1049,10 +991,6 @@ void _jumpToToday(WidgetRef ref, ScheduleView keep) {
   ref.read(scheduleViewProvider.notifier).state = keep;
 }
 
-// ---------------------------------------------------------------------------
-// Overlap layout
-// ---------------------------------------------------------------------------
-
 typedef _DaySlot = ({Appointment appointment, int column});
 
 typedef _DayCluster = ({
@@ -1062,7 +1000,6 @@ typedef _DayCluster = ({
   List<_DaySlot> slots,
 });
 
-/// Assigns genuinely overlapping appointments to separate columns.
 List<_DayCluster> _clusterDay(List<Appointment> appointments) {
   final clusters = <_DayCluster>[];
   var slots = <_DaySlot>[];
@@ -1134,8 +1071,6 @@ class _DayTimeline extends MultiChildRenderObjectWidget {
 
 class _DayTimelineParentData extends ContainerBoxParentData<RenderBox> {}
 
-/// Measures each card at its actual column width before placing the next one.
-/// Expanded sections also shift the hour rules and the live time marker.
 class _RenderDayTimeline extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _DayTimelineParentData>,

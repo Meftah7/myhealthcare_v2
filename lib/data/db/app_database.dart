@@ -1,5 +1,3 @@
-/// The app's Drift database — schema assembly, versioning, migrations and the
-/// platform-aware connection (P1-06).
 library;
 
 import 'dart:async';
@@ -40,7 +38,6 @@ part 'app_database.g.dart';
 
 @DriftDatabase(
   tables: [
-    // identity + org
     Departments,
     Users,
     PatientProfiles,
@@ -49,7 +46,6 @@ part 'app_database.g.dart';
     AccountRecoveryTokens,
     CareTeamAssignments,
     StaffCredentials,
-    // scheduling
     ScheduleTemplates,
     AvailabilityExceptions,
     Appointments,
@@ -62,7 +58,6 @@ part 'app_database.g.dart';
     StaffConversationMembers,
     StaffMessages,
     MedicationClarifications,
-    // clinical content
     MedicalRecords,
     LabValues,
     ResultReviews,
@@ -87,29 +82,22 @@ part 'app_database.g.dart';
     DentalChartEntries,
     TaskSources,
     TaskHistory,
-    // AI
     AiSummaries,
     StaffTasks,
     RiskFlags,
     RiskSourceAliases,
-    // billing
     Invoices,
     PaymentMethods,
     WalletTransactions,
     PaymentTransactions,
     SimulatedGatewayCharges,
-    // family network
     FamilyLinks,
-    // engagement
     Notifications,
-    // care services (P10 Batch B)
     SickLeaveCertificates,
     CareMessages,
     HomeVisitRequests,
-    // consultation flow + admin referral outcomes
     WalkInTickets,
     ReferralRequests,
-    // system
     AuditLog,
     AppSettings,
     AdminWorkItems,
@@ -117,7 +105,6 @@ part 'app_database.g.dart';
     ClinicConfigurations,
     Feedbacks,
     AiUsageLog,
-    // mutation safety (Phase 2)
     IdempotencyRecords,
     OutboxEvents,
   ],
@@ -125,17 +112,10 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openEncrypted());
 
-  /// Opens a database under an arbitrary [name] on the same platform paths —
-  /// used by tests that need an isolated file (and by re-open persistence
-  /// checks). Never call from app code.
   @visibleForTesting
   AppDatabase.named(String name)
     : super(driftDatabase(name: name, web: _webOptions));
 
-  /// Native: SQLite3MultipleCiphers (ChaCha20-Poly1305) keyed from platform
-  /// secure storage (SEC-XCUT-02). A database left in plaintext by an older
-  /// build is encrypted in place on first open. Web has no keystore, so its
-  /// OPFS database stays unencrypted (SEC-XCUT-03).
   static QueryExecutor _openEncrypted() {
     if (kIsWeb) {
       return driftDatabase(
@@ -161,8 +141,6 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  /// Built outside any instance so the closure sent to drift's background
-  /// isolate captures only the key and flag.
   static void Function(CommonDatabase) _keySetup(
     String hexKey, {
     required bool encryptExisting,
@@ -173,13 +151,10 @@ class AppDatabase extends _$AppDatabase {
       } else {
         db.execute("PRAGMA hexkey = '$hexKey'");
       }
-      // Fails fast with "file is not a database" on a wrong key.
       db.select('SELECT count(*) FROM sqlite_master');
     };
   }
 
-  /// An unencrypted SQLite file starts with this 16-byte header; an
-  /// encrypted one does not.
   static Future<bool> _isPlaintextSqlite(String path) async {
     final file = File(path);
     if (!file.existsSync()) return false;
@@ -194,17 +169,11 @@ class AppDatabase extends _$AppDatabase {
 
   static const _dbName = 'myhealthcare';
 
-  /// Web needs sqlite3 compiled to WASM plus a worker for OPFS-backed storage.
-  /// Both files are served from web/ (P0-11). On native platforms this is
-  /// ignored.
   static final _webOptions = DriftWebOptions(
     sqlite3Wasm: Uri.parse('sqlite3.wasm'),
     driftWorker: Uri.parse('drift_worker.js'),
   );
 
-  /// Demo web builds start a brand-new browser database from the shipped
-  /// pre-seeded snapshot (see demo_snapshot.dart). Drift calls this only
-  /// when no database exists yet.
   static final _demoWebOptions = DriftWebOptions(
     sqlite3Wasm: Uri.parse('sqlite3.wasm'),
     driftWorker: Uri.parse('drift_worker.js'),
@@ -227,10 +196,6 @@ class AppDatabase extends _$AppDatabase {
     await _saveOnWeb();
   }
 
-  /// Drift's browser storage (IndexedDB) is written only after a statement
-  /// that runs outside a transaction, and drift 2.34 still counts COMMIT as
-  /// inside. Without one more statement, the last grouped save is lost when
-  /// the page reloads. Inside an outer transaction this does nothing.
   Future<void> _saveOnWeb() async {
     if (kIsWeb) await customStatement('SELECT 1');
   }
@@ -238,8 +203,6 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 38;
 
-  /// Preserve legacy flag/task IDs by aliasing only sources known when the
-  /// old flag was last detected. Later readings/reports get their own work.
   Future<void> backfillRiskSourceAliases() async {
     final flags = await select(riskFlags).get();
     for (final flag in flags) {
@@ -309,12 +272,6 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  /// True when [table] already has a column named [columnName] — lets a
-  /// migration step that already partly ran (e.g. the app/tab was closed or
-  /// crashed mid-upgrade, so the schema changed but [schemaVersion] was never
-  /// recorded) skip work it already did instead of failing on "duplicate
-  /// column"/"table already exists" and leaving the database permanently
-  /// stuck retrying the same broken step forever.
   Future<bool> _hasColumn(
     TableInfo<Table, dynamic> table,
     String columnName,
@@ -325,11 +282,6 @@ class AppDatabase extends _$AppDatabase {
     return rows.any((r) => r.read<String>('name') == columnName);
   }
 
-  /// Opens a result review for every lab result that needs one and has
-  /// none: abnormal, critical or unjudgeable values. Results filed since
-  /// [recentSince] (default: the last 14 days) open with their author (or
-  /// unassigned); older ones are recorded as reviewed when filed. Idempotent; used by the v25 migration and the
-  /// demo seeder.
   Future<void> backfillResultReviews({DateTime? recentSince}) async {
     final since =
         recentSince ?? DateTime.now().subtract(const Duration(days: 14));
@@ -362,7 +314,6 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// Tables whose rows can be edited concurrently, with their key column.
   static const _versionedTables = {
     'appointments': 'id',
     'walk_in_tickets': 'id',
@@ -375,17 +326,8 @@ class AppDatabase extends _$AppDatabase {
     'document_requests': 'id',
   };
 
-  /// Rules the database itself enforces, whatever code writes to it:
-  ///
-  /// * every update to a versioned row bumps `version`, so optimistic
-  ///   concurrency can't be bypassed by a write path that forgets;
-  /// * the audit log is append-only — no update, no delete;
-  /// * an outbox event delivers at most one notification.
-  ///
-  /// Idempotent (`IF NOT EXISTS`); run on create and on upgrade.
   Future<void> installIntegrityRules() async {
     for (final MapEntry(key: table, value: pk) in _versionedTables.entries) {
-      // An older migration step runs this before later tables exist.
       if (!await _hasTableNamed(table)) continue;
       await customStatement(
         'CREATE TRIGGER IF NOT EXISTS trg_${table}_version '
@@ -442,7 +384,6 @@ class AppDatabase extends _$AppDatabase {
       );
     }
     await _installPaymentRules();
-    // Append-only records: corrections are new rows, never edits.
     for (final table in [
       'issued_document_versions',
       'task_history',
@@ -534,9 +475,6 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  /// Payments (Phase 5): a transaction row is never deleted and never moves
-  /// backwards out of a final state, and an invoice only changes status along
-  /// pending → paid → refunded or pending → cancelled — whatever code writes.
   Future<void> _installPaymentRules() async {
     if (!await _hasTable(paymentTransactions)) return;
     await customStatement(
@@ -557,7 +495,6 @@ class AppDatabase extends _$AppDatabase {
       'ON payment_transactions BEGIN '
       "SELECT RAISE(ABORT, 'a payment cannot be re-targeted'); END",
     );
-    // At most one charge per invoice may be in flight or settled.
     await customStatement(
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_one_live_charge '
       'ON payment_transactions (invoice_id) '
@@ -574,12 +511,8 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// Name of the trigger that blocks payment deletes. Only the demo seeder's
-  /// full dataset reset lifts it, and reinstalls it straight after.
   static const paymentNoDeleteTrigger = 'trg_payment_transactions_no_delete';
 
-  /// Triggers that block deleting signed notes and other permanent records;
-  /// lifted only by the demo seeder's full reset.
   static const signedNoteDeleteTriggers = [
     'trg_medication_dispenses_no_delete',
     'trg_dental_chart_entries_no_delete',
@@ -594,8 +527,6 @@ class AppDatabase extends _$AppDatabase {
     'trg_ready_document_artifact_no_delete',
   ];
 
-  /// Name of the trigger that blocks audit deletes. Only the demo seeder's
-  /// full dataset reset lifts it, and reinstalls it straight after.
   static const auditNoDeleteTrigger = 'trg_audit_log_no_delete';
 
   Future<void> installProposedDocumentPolicies() async {
@@ -629,8 +560,6 @@ class AppDatabase extends _$AppDatabase {
     return rows.isNotEmpty;
   }
 
-  /// v32: copy the latest recorded review time of open waiting/blocked tasks
-  /// from history into [StaffTasks.nextReviewAt].
   Future<void> _backfillTaskReviewTimes() async {
     final open =
         await (select(staffTasks)..where(
@@ -681,29 +610,18 @@ class AppDatabase extends _$AppDatabase {
       await installProposedDocumentPolicies();
       await installIntegrityRules();
     },
-    // The whole upgrade runs as one transaction: if any step throws (a
-    // browser tab closed mid-migration, a transient storage error), SQLite
-    // rolls every statement in it back together, so the schema and the
-    // recorded [schemaVersion] never disagree with each other. Combined with
-    // the per-step guards below, a database that somehow still got stuck
-    // partway through (e.g. from before this fix) can self-heal on its next
-    // open instead of failing the same "duplicate column" error forever.
     onUpgrade: (m, from, to) => m.database.transaction(() async {
       if (from < 2) {
-        // Default LLM provider changed from Anthropic to Gemini (free tier).
         await customStatement(
           "UPDATE app_settings SET model_id = 'gemini-2.0-flash' "
           "WHERE model_id = 'claude-sonnet-5'",
         );
       }
       if (from < 3) {
-        // Patient dashboard rebuild: ticket tag + room number, assigned once
-        // at booking time (redesign v2).
         await _addColumnIfMissing(m, appointments, appointments.ticketTag);
         await _addColumnIfMissing(m, appointments, appointments.roomNumber);
       }
       if (from < 4) {
-        // Patient dashboard rebuild: Family Network (redesign v2).
         await _addColumnIfMissing(
           m,
           patientProfiles,
@@ -711,41 +629,30 @@ class AppDatabase extends _$AppDatabase {
         );
       }
       if (from < 5) {
-        // Billing: patient invoices.
         await _createTableIfMissing(m, invoices);
       }
       if (from < 6) {
-        // Notifications centre.
         await _createTableIfMissing(m, notifications);
       }
       if (from < 7) {
-        // Wallet: saved cards.
         await _createTableIfMissing(m, paymentMethods);
       }
       if (from < 8) {
-        // Staff dashboard rebuild: live presence status.
         await _addColumnIfMissing(m, staffProfiles, staffProfiles.presence);
       }
       if (from < 9) {
-        // Admin dashboard Tier B: feedback inbox + AI usage log.
         await _createTableIfMissing(m, feedbacks);
         await _createTableIfMissing(m, aiUsageLog);
       }
       if (from < 10) {
-        // Book an appointment for a linked family member.
         await _addColumnIfMissing(m, appointments, appointments.bookedForName);
       }
       if (from < 11) {
-        // Care services: sick-leave notes, patient<->doctor messages, home
-        // visits (P10 Batch B).
         await _createTableIfMissing(m, sickLeaveCertificates);
         await _createTableIfMissing(m, careMessages);
         await _createTableIfMissing(m, homeVisitRequests);
       }
       if (from < 12) {
-        // Consultation flow: call/arrive timestamps + closing note on a visit,
-        // the visit link on records/prescriptions, the department walk-in
-        // queue, and the doctor→admin referral request.
         await _addColumnIfMissing(m, appointments, appointments.calledInAt);
         await _addColumnIfMissing(m, appointments, appointments.outcomeNote);
         await _addColumnIfMissing(
@@ -758,19 +665,12 @@ class AppDatabase extends _$AppDatabase {
         await _createTableIfMissing(m, referralRequests);
       }
       if (from < 13) {
-        // Wallet: a real credit balance (top-up + redemption ledger),
-        // replacing the old cards-only "Wallet" page. Billing + Wallet merge
-        // into one Payments screen.
         await _createTableIfMissing(m, walletTransactions);
       }
       if (from < 14) {
-        // Family Network: link two real patient accounts, with a
-        // view-only/manage permission the owner must accept.
         await _createTableIfMissing(m, familyLinks);
       }
       if (from < 15) {
-        // Patient-imported records are flagged so they never pass as a
-        // clinician-reviewed result.
         await _addColumnIfMissing(
           m,
           medicalRecords,
@@ -778,29 +678,20 @@ class AppDatabase extends _$AppDatabase {
         );
       }
       if (from < 16) {
-        // Login throttling (consecutive-failure counter + lockout) and the
-        // admin-queued password-reset request flow.
         await _addColumnIfMissing(m, users, users.failedLoginAttempts);
         await _addColumnIfMissing(m, users, users.lockedUntil);
         await _createTableIfMissing(m, passwordResetRequests);
-        // A partial index — SQLite allows many NULL national IDs but not two
-        // accounts sharing the same non-null one.
         await customStatement(
           'CREATE UNIQUE INDEX IF NOT EXISTS idx_users_national_id '
           'ON users (national_id) WHERE national_id IS NOT NULL',
         );
       }
       if (from < 17) {
-        // Clinic opening schedule moves from per-device SharedPreferences
-        // into the shared settings row.
         await _addColumnIfMissing(m, appSettings, appSettings.clinicOpenDays);
         await _addColumnIfMissing(m, appSettings, appSettings.clinicOpenHour);
         await _addColumnIfMissing(m, appSettings, appSettings.clinicCloseHour);
       }
       if (from < 18) {
-        // Identity + authorization (Phase 1): dependents without a login,
-        // verified self-service recovery, care-team assignments, staff
-        // credentials, and the acting account on patient-facing rows.
         await _addColumnIfMissing(m, users, users.hasLogin);
         await _createTableIfMissing(m, accountRecoveryTokens);
         await _createTableIfMissing(m, careTeamAssignments);
@@ -832,7 +723,6 @@ class AppDatabase extends _$AppDatabase {
           homeVisitRequests.requestedByAccountId,
         );
         await _addColumnIfMissing(m, auditLog, auditLog.subjectPatientId);
-        // Licence numbers already on staff profiles become credentials.
         await customStatement(
           'INSERT OR IGNORE INTO staff_credentials '
           '(id, staff_id, kind, identifier, recorded_at) '
@@ -842,9 +732,6 @@ class AppDatabase extends _$AppDatabase {
         );
       }
       if (from < 19) {
-        // Authoritative data (Phase 2): optimistic-concurrency versions,
-        // idempotent mutations, the outbox, delivery dedupe, and an
-        // append-only audit log. Existing rows start at version 1.
         for (final (table, column)
             in <(TableInfo<Table, dynamic>, GeneratedColumn)>[
               (appointments, appointments.version),
@@ -867,8 +754,6 @@ class AppDatabase extends _$AppDatabase {
         await installIntegrityRules();
       }
       if (from < 20) {
-        // Profile photo (merged from the avatar-photo branch): a local file
-        // path, null for the monogram fallback.
         await _addColumnIfMissing(m, users, users.avatarPath);
       }
       if (from < 21) {
@@ -885,9 +770,6 @@ class AppDatabase extends _$AppDatabase {
         await _createTableIfMissing(m, signedNoteAmendments);
       }
       if (from < 24) {
-        // Billing, documents and delivery (Phase 5): a payment ledger with a
-        // simulated provider behind it, import provenance and the original
-        // file, and reminder retry timing.
         await _createTableIfMissing(m, paymentTransactions);
         await _createTableIfMissing(m, simulatedGatewayCharges);
         await _createTableIfMissing(m, documentFiles);
@@ -904,13 +786,10 @@ class AppDatabase extends _$AppDatabase {
         await _addColumnIfMissing(m, medicalRecords, medicalRecords.reviewedAt);
         await _addColumnIfMissing(m, medicalRecords, medicalRecords.reviewNote);
         await _addColumnIfMissing(m, reminders, reminders.nextAttemptAt);
-        // Imports made before review tracking have never been reviewed.
         await customStatement(
           "UPDATE medical_records SET review_status = 'pendingReview' "
           'WHERE uploaded_by_patient = 1',
         );
-        // Invoices paid before the ledger existed get a settled transaction,
-        // so every paid invoice has payment history behind it.
         await customStatement(
           'INSERT OR IGNORE INTO payment_transactions '
           '(id, patient_id, invoice_id, kind, method, status, amount, '
@@ -957,17 +836,11 @@ class AppDatabase extends _$AppDatabase {
         ]) {
           await _addColumnIfMissing(m, resultReviews, column);
         }
-        // Results already on file that were abnormal or had no range get an
-        // owned review: recent ones open with their author, older ones are
-        // recorded as reviewed at filing so queues aren't flooded with
-        // history.
         await backfillResultReviews();
         await installIntegrityRules();
       }
       if (from < 26) {
         await _addColumnIfMissing(m, vitals, vitals.appointmentId);
-        // Recover only known demo seed IDs. Never infer links for real
-        // unlinked records from matching dates or names.
         final visits =
             await (select(appointments)..where(
                   (a) => a.status.equalsValue(AppointmentStatus.completed),
@@ -1048,7 +921,6 @@ class AppDatabase extends _$AppDatabase {
           documentVerifications,
           documentVerifications.revocationReason,
         );
-        // Preserve old task IDs/workflow; only record their known identity.
         await customStatement(
           'INSERT OR IGNORE INTO task_sources '
           '(task_id, source_type, source_id, episode_key, recorded_at) '
@@ -1086,8 +958,6 @@ class AppDatabase extends _$AppDatabase {
         await _createTableIfMissing(m, medicationClarifications);
       }
       if (from < 36) {
-        // Sick leave is requested by the doctor and approved by an admin;
-        // existing certificates default to approved.
         await _addColumnIfMissing(
           m,
           sickLeaveCertificates,
@@ -1160,7 +1030,6 @@ class AppDatabase extends _$AppDatabase {
       await customStatement(
         "CREATE TRIGGER IF NOT EXISTS appointment_completion_time AFTER UPDATE OF status ON appointments WHEN NEW.status='completed' AND OLD.status!='completed' BEGIN UPDATE appointments SET completed_at=COALESCE(completed_at,unixepoch()) WHERE id=NEW.id; END",
       );
-      // Referential integrity is off by default in SQLite.
       await customStatement('PRAGMA foreign_keys = ON');
       await installProposedDocumentPolicies();
       await installIntegrityRules();

@@ -1,6 +1,3 @@
-/// The persistent top-bar action group for every admin screen: the working-
-/// status pill, notifications, a light/dark toggle —
-/// the same hairline-circle family as `StaffTopActions` and `PatientTopActions`.
 library;
 
 import 'package:flutter/material.dart';
@@ -12,7 +9,6 @@ import '../../../app/theme/theme.dart';
 import '../../patient_home/presentation/notifications_button.dart';
 import '../../settings/presentation/theme_mode_icon_toggle.dart';
 
-/// Drop straight into `AppBar.actions`: `actions: const [AdminTopActions()]`.
 class AdminTopActions extends ConsumerWidget {
   const AdminTopActions({super.key});
 

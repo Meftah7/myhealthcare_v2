@@ -1,8 +1,3 @@
-// First-launch experience: the splash intro (which waits for startup and
-// offers a slow-start retry), then the three-page intro shown once per device. Skip / Get started
-// save completion, continue to sign-in and keep a protected deep link's
-// destination; completion survives sign-out.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -28,7 +23,6 @@ Future<void> _pumpPastSplash(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// The app with an instant bootstrap and no database behind it.
 Future<SharedPreferences> _pumpLight(
   WidgetTester tester, {
   Map<String, Object> prefs = const {},
@@ -48,7 +42,6 @@ Future<SharedPreferences> _pumpLight(
   return sp;
 }
 
-/// The full app over a seeded test database, so accounts can sign in.
 Future<(ProviderContainer, SharedPreferences)> _pumpSeeded(
   WidgetTester tester, {
   Map<String, Object> prefs = const {},
@@ -172,7 +165,6 @@ void main() {
     await _pumpPastSplash(tester);
     expect(find.text('Welcome'), findsNothing);
 
-    // Signing in rebuilds the app from its root; the splash stays gone.
     await _signIn(tester, 'patient1@myhealth.demo');
     expect(c.read(sessionProvider).isAuthenticated, isTrue);
     expect(c.read(splashRunProvider).done, isTrue);
@@ -183,6 +175,8 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
   testWidgets('a returning launch goes straight to sign-in', (tester) async {
@@ -223,6 +217,8 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
   testWidgets('a protected deep link survives onboarding and sign-in', (
@@ -230,8 +226,6 @@ void main() {
   ) async {
     final (c, prefs) = await _pumpSeeded(tester);
 
-    // Signed out: the link is held as the sign-in destination, and no
-    // patient data renders beneath the intro.
     c.read(routerProvider).go(AppRoutes.patientVitals);
     await _settle(tester);
     expect(_location(c), startsWith(AppRoutes.login));
@@ -253,8 +247,6 @@ void main() {
   testWidgets('a deep link opened during start-up survives to sign-in', (
     tester,
   ) async {
-    // The MyHealth website opens app destinations such as booking directly;
-    // the link arrives while the app is still starting.
     final db = newTestDatabase();
     await Seeder(db).run();
     SharedPreferences.setMockInitialValues({'ui.hasSeenOnboarding': true});
@@ -317,7 +309,6 @@ void main() {
         child: const MyHealthCareApp(),
       ),
     );
-    // The intro plays first; the indicator appears once it has to wait.
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.bySemanticsLabel('Loading myhealth'), findsNothing);
     await tester.pump(kSplashDuration);

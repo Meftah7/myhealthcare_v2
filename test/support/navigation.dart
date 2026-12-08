@@ -11,7 +11,6 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Select through the actual navigation controls, including the large-text menu.
 Future<void> selectCompactDestination(WidgetTester tester, String label) async {
   if (find.byType(PatientBottomNavigation).evaluate().isNotEmpty &&
       find.byType(CompactNavigation).evaluate().isEmpty) {
@@ -51,7 +50,6 @@ Future<void> selectCompactDestination(WidgetTester tester, String label) async {
   await _settle(tester);
 }
 
-/// Read rendered labels rather than assuming that the compact layout is a bar.
 Future<List<String>> compactNavigationLabels(WidgetTester tester) async {
   final menu = find.byType(CompactNavigation).evaluate().isNotEmpty;
   if (menu) {
@@ -85,8 +83,6 @@ Future<List<String>> compactNavigationLabels(WidgetTester tester) async {
   return labels;
 }
 
-/// Opens a Home "Quick Access" tile by its catalogue id (e.g. 'records',
-/// 'nutrition', 'profile', 'billing'), going to Home first.
 Future<void> openQuickAccess(WidgetTester tester, String id) async {
   final tile = find.byKey(ValueKey('catalog-$id'));
   if (tile.evaluate().isEmpty) {
@@ -99,7 +95,6 @@ Future<void> openQuickAccess(WidgetTester tester, String id) async {
   await tester.scrollUntilVisible(
     tile,
     300,
-    // The Home page's own list — not the navigation rail's scroll view.
     scrollable: find
         .descendant(
           of: find.byType(PatientPageScaffold),
@@ -114,8 +109,6 @@ Future<void> openQuickAccess(WidgetTester tester, String id) async {
   await _settle(tester);
 }
 
-/// Opens a patient drawer row by key suffix (e.g. 'profile', 'billing',
-/// 'preferences') from the current shell page.
 Future<void> openDrawerItem(WidgetTester tester, String id) async {
   final railAccount = find.byKey(const ValueKey('patient-rail-account'));
   final menu = find.byTooltip('Open navigation menu');
@@ -127,7 +120,6 @@ Future<void> openDrawerItem(WidgetTester tester, String id) async {
   }
   final row = find.byKey(ValueKey('drawer-$id'));
   final sidebar = find.byKey(const ValueKey('app-sidebar'));
-  // Scroll the account actions in whichever navigation layout is showing.
   await tester.scrollUntilVisible(
     row,
     120,

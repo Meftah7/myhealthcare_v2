@@ -1,8 +1,3 @@
-// The Services cards show their illustrations in place of the old icon
-// watermark: each bundled PNG decodes, sits toward the bottom-end of its
-// banner clear of the icon tile, stays below a "Future work" badge, and the
-// cards still open what they did before.
-
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -23,7 +18,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_database.dart';
 
-/// Card id → its illustration asset.
 const _art = {
   'book-appointment': 'assets/images/book-appointment-illustration.png',
   'explain-report': 'assets/images/explain-report-illustration.png',
@@ -37,7 +31,6 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Signs the demo patient in at a narrow phone width.
 Future<ProviderContainer> _home(WidgetTester tester) async {
   tester.view.physicalSize = const Size(360, 2400);
   tester.view.devicePixelRatio = 1.0;
@@ -117,17 +110,14 @@ void main() {
 
       final cardRect = tester.getRect(card);
       final artRect = tester.getRect(art);
-      // Toward the end (right), inside the card.
       expect(artRect.right, lessThan(cardRect.right), reason: id);
       expect(artRect.center.dx, greaterThan(cardRect.center.dx), reason: id);
 
-      // Clear of the small icon tile at the top-start.
       final tile = tester.getRect(
         find.descendant(of: card, matching: find.byIcon(_iconOf(id))).first,
       );
       expect(artRect.left, greaterThanOrEqualTo(tile.right), reason: id);
 
-      // Book Appointment keeps to the right 60% of its banner.
       if (id == 'book-appointment') {
         expect(
           artRect.left,
@@ -136,7 +126,6 @@ void main() {
         );
       }
 
-      // Below the "Future work" badge, never over it.
       final badge = find.descendant(
         of: card,
         matching: find.byType(FutureWorkBadge),
@@ -159,8 +148,6 @@ void main() {
     final c = await _home(tester);
 
     Future<void> open(String id) async {
-      // The row builds its cards lazily and keeps its scroll position:
-      // start from its beginning, then scroll sideways to the card.
       final row = _serviceRow();
       tester.state<ScrollableState>(row).position.jumpTo(0);
       await tester.pump();
@@ -189,7 +176,6 @@ void main() {
     await open('home-visits');
     expect(_path(c), AppRoutes.patientHomeVisit);
 
-    // Explain a Report goes straight to choosing a document (no form).
     final picker = _Picker();
     final original = FilePickerPlatform.instance;
     FilePickerPlatform.instance = picker;
@@ -221,7 +207,6 @@ void main() {
   );
 }
 
-/// Records the file chooser's options, then simulates a cancellation.
 class _Picker extends FilePickerPlatform {
   List<String>? allowed;
   FileType? fileType;

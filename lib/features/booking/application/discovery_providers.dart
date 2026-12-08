@@ -1,6 +1,3 @@
-/// Public care discovery: the published clinician directory and the clinic's
-/// departments. Neither needs a patient session, so guests can browse them;
-/// every discovery path converges on the one existing booking wizard.
 library;
 
 import 'dart:async';
@@ -15,7 +12,6 @@ import '../../../core/result.dart';
 import '../../../domain/entities/entities.dart';
 import '../../../domain/repositories/appointment_repository.dart';
 
-/// Every bookable clinician (nurses excluded — they work the nursing list).
 final publicDoctorsProvider = FutureProvider<List<Staff>>((ref) async {
   final result = await ref.watch(userRepositoryProvider).allStaff();
   return switch (result) {
@@ -24,8 +20,6 @@ final publicDoctorsProvider = FutureProvider<List<Staff>>((ref) async {
   };
 });
 
-/// Opens the existing booking wizard pre-filled with the chosen department
-/// and/or clinician; the wizard loads fresh availability for the patient.
 void continueToBooking(
   BuildContext context,
   WidgetRef ref, {
@@ -40,10 +34,6 @@ void continueToBooking(
   unawaited(context.push(route));
 }
 
-/// One bounded availability look-ahead for every listed clinician (a fixed
-/// number of queries, see `availabilitySummaries`). Disposed when search
-/// closes, so reopening shows fresh numbers. A summary only: the booking
-/// wizard reloads and validates the actual slot.
 final doctorAvailabilityProvider =
     FutureProvider.autoDispose<Map<String, StaffAvailabilitySummary>>((
       ref,

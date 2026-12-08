@@ -1,5 +1,3 @@
-/// Reads attachments locally. Only a fixed generic test topic may reach the
-/// AI gateway. Demo mode retains the original in local Records.
 library;
 
 import 'dart:async';
@@ -17,23 +15,18 @@ import 'document_verifier.dart';
 enum AttachmentStatus {
   validating,
 
-  /// Reading the text on this device.
   reading,
 
-  /// Read; waiting for the patient to tap Summarize.
   ready,
 
-  /// Saving the original to Records on this device.
   saving,
 
-  /// Creating a local summary, with a separate optional explanation.
   summarizing,
   complete,
   failed,
   cancelled,
 }
 
-/// Why an attachment failed.
 enum AttachmentProblem { document, saveFailed }
 
 class ChatAttachment {
@@ -61,11 +54,9 @@ class ChatAttachment {
   final AttachmentProblem? problem;
   final DocumentProblem? documentProblem;
 
-  /// Characters read from the document.
   final int? charCount;
   final bool extractionComplete;
 
-  /// The record holding the original, once saved.
   final String? recordId;
   final int? pageNumber;
   final int? pageCount;
@@ -78,8 +69,6 @@ class ChatAttachment {
     _ => false,
   };
 
-  /// Summarize can be tapped: ready, or a summary step failed and can be
-  /// retried without choosing the file again.
   bool get canSummarize =>
       status == AttachmentStatus.ready ||
       (status == AttachmentStatus.failed &&
@@ -122,7 +111,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
   String? _ocrRunId;
   Map<int, String> _scannedText = const {};
 
-  /// For tests: how the document is read.
   @visibleForTesting
   Future<ExtractedDocument> Function({
     required String fileName,
@@ -133,7 +121,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
 
   @override
   ChatAttachment? build() {
-    // A different account never sees (or completes) this attachment.
     ref.watch(currentUserProvider.select((u) => u?.id));
     _drop();
     ref.onDispose(_drop);
@@ -152,8 +139,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
   bool _current(int generation, String id) =>
       generation == _generation && state?.id == id;
 
-  /// Attaches a picked file and reads it on the device. Replaces any
-  /// current attachment (its work is cancelled). Never asks for a summary.
   Future<void> attach(String fileName, Uint8List bytes) async {
     remove();
     final generation = _generation;
@@ -219,7 +204,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
     }
   }
 
-  /// Removes the attachment, cancelling anything in flight.
   void remove() {
     final attachment = state;
     if (attachment != null &&
@@ -232,7 +216,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
     if (attachment != null) state = null;
   }
 
-  /// The patient tapped Summarize (or Retry after a summary step failed).
   Future<void> send() async {
     final current = state;
     final document = _document;
@@ -248,9 +231,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
     }
     final generation = _generation;
     final id = current.id;
-    // Only documents MyHealth issued are explained: this exact file must be
-    // one this app issued or exported, for an account this person may read.
-    // The explanation then comes from MyHealth's record, not the file's text.
     state = current.copyWith(
       status: AttachmentStatus.summarizing,
       clearProblem: true,
@@ -277,7 +257,6 @@ class DocumentAttachment extends Notifier<ChatAttachment?> {
   void _finish(int generation, String id) {
     if (!_current(generation, id)) return;
     state = state!.copyWith(status: AttachmentStatus.complete);
-    // The summary is in the conversation now; the card goes away.
     _drop();
     state = null;
   }
@@ -288,7 +267,6 @@ final documentAttachmentProvider =
       DocumentAttachment.new,
     );
 
-/// A plain "3.4 MB" / "820 KB" size.
 String formatFileSize(int bytes) {
   if (bytes >= 1024 * 1024) {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';

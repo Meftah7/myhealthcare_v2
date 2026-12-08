@@ -1,5 +1,3 @@
-/// A piece of user feedback / an issue report (ported from the
-/// FirstSemMyHealth `feedback_reports` table + admin "Reports" view).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -17,12 +15,10 @@ abstract class UserFeedback with _$UserFeedback {
     required FeedbackStatus status,
     required DateTime createdAt,
 
-    /// Null for an anonymous / signed-out report.
     String? reporterId,
     String? reporterName,
     String? reporterEmail,
 
-    /// The admin who marked it resolved.
     String? handledByAdminId,
     DateTime? handledAt,
   }) = _UserFeedback;

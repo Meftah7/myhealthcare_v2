@@ -1,18 +1,3 @@
-/// Translated, human-readable labels for the domain enums (`domain/enums.dart`)
-/// — one extension per enum, each pulling its strings from [AppLocalizations]
-/// so a label is never hand-rolled twice with two different English wordings.
-///
-/// [VisitType] is deliberately *not* here — it already has a locale-aware
-/// `visitTypeLabel()` in `core/utils/format.dart`, which is called from
-/// contexts that often don't have a `BuildContext` (e.g. building a
-/// notification body), so duplicating it as a context-based extension would
-/// just create a second source of truth.
-///
-/// NOTE(i18n): these are net-new (nothing consumes them yet) — the ~19
-/// existing files that already turn a status enum into English text via their
-/// own inline `switch` should migrate to call the matching extension here as
-/// each of those screens gets translated, rather than keep a second,
-/// English-only copy of the same mapping.
 library;
 
 import 'package:flutter/widgets.dart';
@@ -22,9 +7,6 @@ import '../../domain/enums.dart';
 import '../../l10n/app_localizations.dart';
 
 extension UserRoleLabel on UserRole {
-  /// [gender] picks the grammatically-agreeing Arabic form for a patient
-  /// ("مريض" / "مريضة") — English has no such agreement, so it's ignored
-  /// there. Leave it null for a generic/unknown-gender label.
   String label(BuildContext context, {Gender? gender}) {
     final t = AppLocalizations.of(context)!;
     return switch (this) {
@@ -327,9 +309,6 @@ extension AiFeatureLabel on AiFeature {
   }
 }
 
-/// [InvoiceStatus] doesn't store "overdue" — it's derived at read time from
-/// the due date — so it has no enum value of its own. Callers that already
-/// compute "is this invoice overdue?" pass that alongside the stored status.
 String invoiceStatusLabel(
   BuildContext context,
   InvoiceStatus status, {

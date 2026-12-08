@@ -1,6 +1,3 @@
-/// A result, its provenance, and its owned review (Phase 4). Opened from the
-/// chart timeline and the dashboard's "Results to review". The clinician who
-/// holds the review can start it, record the outcome, or escalate it.
 library;
 
 import 'package:file_picker/file_picker.dart';
@@ -82,8 +79,6 @@ class _ResultSheet extends ConsumerWidget {
               runSpacing: Space.xs,
               children: [
                 if (r.sourceDocument case final doc?)
-                  // PDFs preview in the app; Word and text originals are
-                  // saved as they were uploaded.
                   if (doc.mimeType == 'application/pdf')
                     DocumentDownloadButton(
                       label: t.openOriginalAction,

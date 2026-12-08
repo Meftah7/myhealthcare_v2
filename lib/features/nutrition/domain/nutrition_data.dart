@@ -1,9 +1,3 @@
-/// Nutrition reference data — the food database and the meal recipes.
-///
-/// The food set is the USDA FoodData Central extract from the standalone
-/// Nutrition project (`usda_foods.g.dart`, ~360 items across 14 categories)
-/// plus a dozen hand-curated staples that carry allergen tags. Compiled in as
-/// a `const` list — no table, no asset decode, no network.
 library;
 
 import 'usda_foods.g.dart';
@@ -53,8 +47,6 @@ class NutritionFood {
   final String category;
   final String serving;
 
-  /// kcal for [serving]. Computed from the macros when the source lacks it
-  /// (4/4/9 kcal per gram of protein / carb / fat).
   final int calories;
   final double protein;
   final double carbs;
@@ -62,7 +54,6 @@ class NutritionFood {
   final double sugar;
   final double satFat;
 
-  /// Micronutrient → amount / %DV, shown as chips.
   final Map<String, String> micros;
   final List<String> allergens;
 
@@ -73,14 +64,10 @@ class NutritionFood {
   }
 }
 
-/// The whole food set: curated staples first (they carry allergen tags), then
-/// the USDA extract.
 final List<NutritionFood> allNutritionFoods = [..._curatedFoods, ...usdaFoods];
 
 int _kcal(double p, double c, double f) => (p * 4 + c * 4 + f * 9).round();
 
-/// A dozen staples with allergen tags — the meal planner and the "safe for me"
-/// checks lean on these.
 final List<NutritionFood> _curatedFoods = [
   NutritionFood(
     name: 'Grilled chicken breast',

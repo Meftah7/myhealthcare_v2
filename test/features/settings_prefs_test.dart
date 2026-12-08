@@ -1,7 +1,3 @@
-// Preferences: a failed save rolls back and is reported, scoped resets
-// restore defaults, notification channels are per-user, and the high-contrast
-// toggle persists.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +8,6 @@ import 'package:myhealthcare/domain/enums.dart';
 import 'package:myhealthcare/features/auth/application/session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Every read is empty and every write reports failure.
 class _FailingPrefs extends Fake implements SharedPreferences {
   @override
   String? getString(String key) => null;
@@ -75,7 +70,6 @@ void main() {
           expected,
           reason: '$raw retains its displayed size',
         );
-        // Repeated launches retain the same wire value, without a rename collision.
         c.invalidate(textScaleProvider);
         expect(c.read(textScaleProvider).factor, expected);
         await c.read(textScaleProvider.notifier).reset();
@@ -155,11 +149,9 @@ void main() {
     final alice = signedInAs('alice');
     await alice.read(notificationPrefsProvider.notifier).setSms(true);
 
-    // Bob, on the same device, still has the defaults.
     final bob = signedInAs('bob');
     expect(bob.read(notificationPrefsProvider).sms, isFalse);
 
-    // And Alice's choice survives a fresh read.
     expect(signedInAs('alice').read(notificationPrefsProvider).sms, isTrue);
   });
 

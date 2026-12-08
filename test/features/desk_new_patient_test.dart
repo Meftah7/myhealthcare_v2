@@ -1,6 +1,3 @@
-// The front desk opens an account for a patient who has none; the patient
-// signs in with the temporary password and must replace it.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,9 +1,3 @@
-// The assistant's document conversation: a summary of a record already in
-// Records, factual follow-up lookups (quotes, bounded history, the current
-// question sent once), medical follow-ups refused, honest failures with
-// retry, authorization before anything is sent, and context clearing. The
-// AI service is a fake client (mocked contract) — not a live-provider test.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
@@ -17,7 +11,6 @@ import 'package:myhealthcare/services/ai/report_ai_client.dart';
 import '../support/fake_report_ai.dart';
 import '../support/sessions.dart';
 
-/// SYNTHETIC TEST REPORT text attached to a real seeded record.
 const _report =
     'SYNTHETIC TEST REPORT\nHbA1c 7.9 % H (4.0–5.6)\nGlucose 140 mg/dL high';
 
@@ -52,7 +45,6 @@ Future<ProviderContainer> _signedIn({ReportAiClient? client}) async {
   return c;
 }
 
-/// Lets queued async work (readiness checks, fake replies) finish.
 Future<void> _settle() async {
   for (var i = 0; i < 20; i++) {
     await Future<void>.delayed(Duration.zero);

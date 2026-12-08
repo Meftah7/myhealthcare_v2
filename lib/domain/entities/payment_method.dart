@@ -1,7 +1,3 @@
-/// A card saved to the patient's wallet.
-///
-/// Holds only a masked descriptor — the full card number and CVC are never
-/// persisted (validated locally, then discarded).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';

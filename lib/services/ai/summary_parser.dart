@@ -1,7 +1,3 @@
-/// Parses the model's JSON summary contract into a [HealthSummary] (P3-04).
-///
-/// Tolerates the model wrapping the JSON in prose or ```json fences. Throws
-/// [AiFailure] on anything it cannot make sense of — callers fall back to mock.
 library;
 
 import 'dart:convert';
@@ -58,9 +54,7 @@ List<T> _list<T>(Object? node, T Function(Map<String, dynamic>) fromMap) {
     if (item is Map<String, dynamic>) {
       try {
         out.add(fromMap(item));
-      } catch (_) {
-        // Skip malformed entries rather than fail the whole parse.
-      }
+      } catch (_) {}
     }
   }
   return out;

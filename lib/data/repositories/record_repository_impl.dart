@@ -1,5 +1,3 @@
-/// Drift-backed [RecordRepository], [VitalsRepository], [MedicationRepository]
-/// (P1-14, P1-15).
 library;
 
 import 'package:crypto/crypto.dart';
@@ -81,7 +79,6 @@ class RecordRepositoryImpl implements RecordRepository {
         .toList();
   }
 
-  /// Metadata of stored originals — never the bytes, which can be large.
   Future<Map<String, SourceDocument>> _sourceDocuments(
     List<String> recordIds,
   ) async {
@@ -112,8 +109,6 @@ class RecordRepositoryImpl implements RecordRepository {
     };
   }
 
-  /// Checks an imported file before anything is written: size, and that a
-  /// file claiming to be a PDF really is one.
   static void _validateSourceFile(NewSourceFile file) {
     if (file.bytes.isEmpty) {
       throw const FileFailure('The file is empty. Choose the file again.');
@@ -123,8 +118,6 @@ class RecordRepositoryImpl implements RecordRepository {
         'That file is larger than 20 MB. Choose a smaller copy.',
       );
     }
-    // Only the document types the app can read, and the bytes must be what
-    // the type says (the same check the reader applies when attaching).
     final format = DocumentFormat.forMimeType(file.mimeType);
     if (format == null) {
       throw const FileFailure(
@@ -155,7 +148,6 @@ class RecordRepositoryImpl implements RecordRepository {
   }) {
     final q = _db.select(_db.medicalRecords)
       ..where((r) => r.patientId.equals(patientId))
-      // The id tie-breaker keeps pages stable when records share a time.
       ..orderBy([
         (r) => OrderingTerm.desc(r.occurredAt),
         (r) => OrderingTerm.desc(r.id),
@@ -218,7 +210,6 @@ class RecordRepositoryImpl implements RecordRepository {
   }) {
     return Result.guardAsync(() async {
       await _access.readPatient(patientId, entityType: 'record');
-      // One extra row tells us whether another page exists.
       final rows = await _timelineQuery(
         patientId,
         limit: page.size + 1,
@@ -347,7 +338,6 @@ class RecordRepositoryImpl implements RecordRepository {
                 uploadedByPatient: Value(record.uploadedByPatient),
                 extractedText: Value(record.extractedText),
                 createdByAccountId: Value(createdBy),
-                // A patient import is never a reviewed clinic result.
                 reviewStatus: Value(
                   record.uploadedByPatient
                       ? ImportReviewStatus.pendingReview
@@ -416,8 +406,6 @@ class RecordRepositoryImpl implements RecordRepository {
             detail: file == null ? null : '${file.bytes.length} bytes',
           );
         }
-        // An abnormal or unjudgeable result is owned work from the moment it
-        // is filed — never a silent row in the chart.
         await openResultReviewIfNeeded(
           _db,
           recordId: id,
@@ -537,11 +525,6 @@ class RecordRepositoryImpl implements RecordRepository {
     });
   }
 
-  /// Who may create which record:
-  /// * a patient-imported document — the patient, or a proxy with a manage
-  ///   grant (never marked as clinician-authored);
-  /// * a clinical record — the authoring clinician, in a care relationship;
-  /// * a referral letter — an administrator actioning a referral request.
   Future<String?> _authorizeAdd(NewRecord record) async {
     final actor = await _access.principal();
     if (actor == null) return null;
@@ -625,8 +608,6 @@ class VitalsRepositoryImpl implements VitalsRepository {
   @override
   Future<Result<Vitals>> add(Vitals v) {
     return Result.guardAsync(() async {
-      // A clinician records vitals in a care relationship; a patient (or a
-      // managing proxy) may log home readings, never as a clinician.
       final actor = await _access.principal();
       if (actor != null && actor.isPatient) {
         if (v.recordedByStaffId != null || v.appointmentId != null) {

@@ -1,4 +1,3 @@
-/// Record detail (P2-10). Labs render as a table with abnormal values flagged.
 library;
 
 import 'dart:async';
@@ -63,8 +62,6 @@ class RecordDetailScreen extends ConsumerWidget {
       actions: const [PatientTopActions()],
       body: record.when(
         loading: () => const SkeletonList(),
-        // Access loss explains the boundary instead of offering a retry
-        // that can never succeed.
         error: (e, _) => e is AccessDeniedFailure
             ? ErrorStateView(message: t.accessDeniedBody)
             : ErrorStateView(
@@ -139,8 +136,6 @@ class RecordDetailScreen extends ConsumerWidget {
                 ],
                 if (r.extractedText != null) ...[
                   const SizedBox(height: Space.sm),
-                  // The source text the explanation is based on — a preview
-                  // of what was read from the PDF, separate from the record.
                   SurfaceCard(
                     padding: EdgeInsets.zero,
                     child: ExpansionTile(
@@ -202,8 +197,6 @@ class RecordDetailScreen extends ConsumerWidget {
   }
 }
 
-/// Where an imported record came from — issuer, when it was imported, the
-/// original file — and whether a clinician has reviewed it.
 class ImportProvenanceCard extends StatelessWidget {
   const ImportProvenanceCard({
     required this.record,
@@ -248,7 +241,6 @@ class ImportProvenanceCard extends StatelessWidget {
   }
 }
 
-/// Title, type, date, source, who it belongs to and its status labels.
 class _RecordHeaderCard extends ConsumerWidget {
   const _RecordHeaderCard({required this.record});
   final MedicalRecord record;
@@ -324,8 +316,6 @@ class _RecordHeaderCard extends ConsumerWidget {
   }
 }
 
-/// The original file: View (in-app preview), Download (save/share the same
-/// authorized bytes) and Explain (report chat) are distinct actions.
 class _OriginalCard extends ConsumerWidget {
   const _OriginalCard({required this.record});
   final MedicalRecord record;
@@ -374,8 +364,6 @@ class _OriginalCard extends ConsumerWidget {
               spacing: Space.xs,
               runSpacing: Space.xs,
               children: [
-                // Only a PDF can be previewed in the app; Word and text
-                // originals are downloaded as they were saved.
                 if (doc.mimeType == 'application/pdf')
                   DocumentDownloadButton(
                     label: t.openOriginalAction,

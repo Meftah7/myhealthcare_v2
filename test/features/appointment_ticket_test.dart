@@ -1,6 +1,3 @@
-// Every appointment — past, present and future — carries a ticket tag and a
-// room number, both from the seed and from a fresh booking.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';

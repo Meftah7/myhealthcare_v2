@@ -1,9 +1,3 @@
-/// Live LLM implementation of [AiService] — Google Gemini, free tier (P3-05).
-///
-/// The provider is a one-class swap behind [AiService]; the report frames it as
-/// "provider-agnostic, demoed with Gemini Flash". On any failure this returns
-/// an [Err] and the caller ([FallbackAiService]) drops to [MockAiService], so a
-/// bad network can never sink a screen.
 library;
 
 import 'package:dio/dio.dart';
@@ -71,15 +65,12 @@ class GeminiAiService implements AiService {
       try {
         final res = await _dio.post<Map<String, dynamic>>(
           '/models/$model:generateContent',
-          // Sent as a header, not a query parameter, so the key never lands
-          // in URL logs (proxies, crash reports, server access logs).
           options: Options(headers: {'x-goog-api-key': apiKey}),
           data: body,
         );
         return _extractText(res.data);
       } on DioException catch (e) {
         last = e;
-        // Retry once on transient errors only.
         final code = e.response?.statusCode ?? 0;
         if (code != 429 &&
             code < 500 &&
@@ -112,7 +103,6 @@ class GeminiAiService implements AiService {
   }
 }
 
-/// Tries [primary]; on any [Err] falls back to [fallback] (P3-05).
 class FallbackAiService implements AiService {
   const FallbackAiService({required this.primary, required this.fallback});
 

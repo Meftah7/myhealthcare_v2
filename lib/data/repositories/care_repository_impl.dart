@@ -1,4 +1,3 @@
-/// Drift-backed care-services repositories (P10 Batch B).
 library;
 
 import 'package:drift/drift.dart';
@@ -83,8 +82,6 @@ class SickLeaveRepositoryImpl implements SickLeaveRepository {
         _db.sickLeaveCertificates,
       )..where((c) => c.id.equals(id))).getSingleOrNull();
       if (row == null) throw const NotFoundFailure('Certificate not found.');
-      // A request still waiting (or rejected) is staff business, never the
-      // patient's.
       if (row.status != SickLeaveStatus.approved) {
         await _access.requireStaffOrAdmin(entityType: 'sick_leave');
       }
@@ -187,7 +184,6 @@ class SickLeaveRepositoryImpl implements SickLeaveRepository {
           'Your sick leave from ${_day(row.fromDate)} to '
           '${_day(row.toDate)} has been approved. You can download it from '
           'Documents.',
-      // The patient's Documents list (`AppRoutes.patientDocuments`).
       deepLink: '/patient/timeline/documents',
     ),
   );
@@ -245,12 +241,10 @@ class SickLeaveRepositoryImpl implements SickLeaveRepository {
             ),
             reviewedBy: Value(reviewer?.accountId),
             reviewedAt: Value(now),
-            // Approval is when the certificate is issued.
             issuedAt: approve ? Value(now) : const Value.absent(),
             decisionNote: Value(reason),
           ),
         );
-        // Delivered only if the decision commits.
         await _outbox.enqueueNotification(notify(row));
       });
       return _row(id);
@@ -304,8 +298,6 @@ class CareMessageRepositoryImpl implements CareMessageRepository {
     }
   }
 
-  /// A thread belongs to its patient (readable by the patient and their
-  /// proxies) and to its clinician (readable by that clinician only).
   Future<void> _authorizeThread({
     required String patientId,
     String? staffId,
@@ -313,8 +305,6 @@ class CareMessageRepositoryImpl implements CareMessageRepository {
   }) async {
     final actor = await _access.principal();
     if (actor == null) return;
-    // A clinician covering an unanswered message in someone else's thread
-    // may read it (to answer it) — Phase 4 off-duty cover.
     if (actor.isStaff &&
         staffId != null &&
         staffId != actor.accountId &&
@@ -378,7 +368,6 @@ class CareMessageRepositoryImpl implements CareMessageRepository {
       final rows = await q.get();
       if (rows.isEmpty) return const <CareThread>[];
 
-      // Name lookup for the counterpart shown in the list.
       final names = {
         for (final u in await _db.select(_db.users).get()) u.id: u.fullName,
       };
@@ -454,7 +443,6 @@ class CareMessageRepositoryImpl implements CareMessageRepository {
       final text = body.trim();
       if (text.isEmpty) throw const ValidationFailure('Write a message first.');
       final id = await _db.transaction(() async {
-        // A retried send returns the message that already went out.
         final prior = await _idempotency.prior(
           idempotencyKey,
           scope: 'care_message.send',
@@ -463,9 +451,6 @@ class CareMessageRepositoryImpl implements CareMessageRepository {
         if (prior != null) return prior;
         final id = newId('msg');
         final now = DateTime.now();
-        // A patient's message is owned work: the thread's clinician must
-        // answer it by the promised time, and an on-duty colleague covers it
-        // while they are away. A staff reply is not queued.
         await _db
             .into(_db.careMessages)
             .insert(
@@ -527,7 +512,6 @@ class CareMessageRepositoryImpl implements CareMessageRepository {
     });
   }
 
-  /// Whether [coverId] covers a patient message in this thread.
   Future<bool> _covers(String patientId, String staffId, String coverId) async {
     final row =
         await (_db.select(_db.careMessages)
@@ -552,10 +536,6 @@ class CareMessageRepositoryImpl implements CareMessageRepository {
     return true;
   }
 
-  /// An on-duty clinician in the same department who covers [ownerId]'s
-  /// patient messages while they are off shift or inactive; null when the
-  /// owner is working (or nobody else is on duty — the message then stays
-  /// with the owner and shows as overdue to administrators).
   Future<String?> _coverFor(String ownerId) async {
     final owner = await (_db.select(
       _db.users,
@@ -619,7 +599,6 @@ class CareMessageRepositoryImpl implements CareMessageRepository {
       }
       final waiting = <CareMessage>[];
       for (final m in await q.get()) {
-        // Answered once any clinician replied in the thread afterwards.
         final reply =
             await (_db.select(_db.careMessages)
                   ..where(
@@ -637,10 +616,6 @@ class CareMessageRepositoryImpl implements CareMessageRepository {
     });
   }
 
-  /// The sender must be the side [fromStaff] claims, and the patient and
-  /// clinician must already share a care relationship — or, for a staff
-  /// reply, the sender covers an unanswered message in this thread. Returns
-  /// the sending account.
   Future<String?> _authorizeSend({
     required String patientId,
     required String staffId,
@@ -846,8 +821,6 @@ class HomeVisitRepositoryImpl implements HomeVisitRepository {
         )..where((r) => r.id.equals(id))).write(
           HomeVisitRequestsCompanion(
             status: Value(status),
-            // Only touch the assignment when a value is supplied, so marking
-            // a scheduled visit "completed" doesn't wipe the clinician.
             assignedStaffId: assignedStaffId == null
                 ? const Value.absent()
                 : Value(assignedStaffId),
@@ -857,7 +830,6 @@ class HomeVisitRepositoryImpl implements HomeVisitRepository {
             decidedAt: Value(DateTime.now()),
           ),
         );
-        // Delivered only if the decision commits.
         for (final n in notify) {
           await _outbox.enqueueNotification(n);
         }

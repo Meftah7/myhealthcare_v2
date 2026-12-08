@@ -696,26 +696,11 @@ class UserRow extends DataClass implements Insertable<UserRow> {
   final DateTime? dob;
   final Gender? gender;
   final String? nationalId;
-
-  /// Local file path to the account's profile photo, or null for the
-  /// generated-monogram fallback. Never a remote URL — the app is
-  /// offline-first, so the image lives on-device alongside the database.
   final String? avatarPath;
   final bool isActive;
   final DateTime createdAt;
-
-  /// Consecutive wrong-password attempts since the last success — backs
-  /// login throttling. Reset to 0 on a successful login.
   final int failedLoginAttempts;
-
-  /// Set once [failedLoginAttempts] crosses the threshold; login is refused
-  /// (with a generic message) while this is in the future.
   final DateTime? lockedUntil;
-
-  /// False for a dependent patient (a child, or an adult someone cares for)
-  /// who has a patient record but no login of their own. Sign-in and
-  /// recovery always refuse such a row; a guardian reaches it through a
-  /// proxy grant.
   final bool hasLogin;
   const UserRow({
     required this.id,
@@ -1427,13 +1412,7 @@ class PatientProfileRow extends DataClass
   final List<String> allergies;
   final List<String> chronicConditions;
   final String? emergencyContact;
-
-  /// Linked family members (redesign v2 patient dashboard: Family Network).
-  /// The whole list round-trips as one JSON blob — no table of its own.
   final List<FamilyMember> familyMembers;
-
-  /// Optimistic-concurrency version (trigger-bumped, schema v19): two
-  /// devices editing one profile can't silently overwrite each other.
   final int version;
   const PatientProfileRow({
     required this.userId,
@@ -1912,9 +1891,6 @@ class StaffProfileRow extends DataClass implements Insertable<StaffProfileRow> {
   final String? departmentId;
   final String? licenseNo;
   final String? jobTitle;
-
-  /// Live availability shown on the staff dashboard + directory. Null rows
-  /// (pre-migration) read as [PresenceStatus.offShift].
   final PresenceStatus? presence;
   const StaffProfileRow({
     required this.userId,
@@ -2393,9 +2369,6 @@ class PasswordResetRequestRow extends DataClass
     implements Insertable<PasswordResetRequestRow> {
   final String id;
   final String userId;
-
-  /// What the requester typed (email or national ID) — shown to the admin
-  /// for context; never used to bypass looking the account up server-side.
   final String identifierEntered;
   final DateTime requestedAt;
   final bool resolved;
@@ -2958,8 +2931,6 @@ class AccountRecoveryTokenRow extends DataClass
   final String userId;
   final String codeHash;
   final String codeSalt;
-
-  /// Where the code was sent, masked (e.g. `p***@myhealth.demo`).
   final String sentTo;
   final DateTime createdAt;
   final DateTime expiresAt;
@@ -4557,11 +4528,7 @@ class ScheduleTemplateRow extends DataClass
     implements Insertable<ScheduleTemplateRow> {
   final String id;
   final String staffId;
-
-  /// 1 = Monday … 7 = Sunday (`DateTime.weekday`).
   final int weekday;
-
-  /// Minutes from midnight, local clinic time.
   final int startMinutes;
   final int endMinutes;
   final int slotMinutes;
@@ -5783,46 +5750,17 @@ class AppointmentRow extends DataClass implements Insertable<AppointmentRow> {
   final AppointmentStatus status;
   final String? reasonText;
   final DateTime bookedAt;
-
-  /// Predicted no-show probability (0–1) and its band, written at booking
-  /// time by the model (P4-17). Null until scored.
   final double? noShowRisk;
   final RiskBand? riskBand;
   final int remindersSent;
-
-  /// When the doctor pressed "Call patient" on the schedule ticket.
   final DateTime? calledInAt;
-
-  /// When the doctor pressed "Patient arrived" — the visit moves to
-  /// `inProgress` and the consultation page opens.
   final DateTime? checkedInAt;
-
-  /// The doctor's closing summary, written at "Complete consultation".
   final String? outcomeNote;
-
-  /// Explicit completion instant. Legacy unknown timestamps stay null.
   final DateTime? completedAt;
-
-  /// `[Hour letter A-X]-[facility-wide ticket number for that hour today]`,
-  /// assigned once at booking time (redesign v2 patient dashboard spec).
   final String? ticketTag;
-
-  /// `[Department letter]-[doctor's sequence within that department]`,
-  /// assigned once at booking time (redesign v2 patient dashboard spec).
   final String? roomNumber;
-
-  /// The linked family member this visit is for, when the account holder booked
-  /// on someone else's behalf. Null = the account holder's own visit.
   final String? bookedForName;
-
-  /// The signed-in account that made the booking. Differs from [patientId]
-  /// when a guardian or proxy booked for someone else. Null on rows from
-  /// before this was tracked.
   final String? bookedByAccountId;
-
-  /// Optimistic-concurrency version, bumped on every update by a database
-  /// trigger (schema v19) so no write path can forget. A write naming a
-  /// stale version is refused with a conflict.
   final int version;
   const AppointmentRow({
     required this.id,
@@ -6820,9 +6758,6 @@ class ReminderRow extends DataClass implements Insertable<ReminderRow> {
   final ReminderDeliveryStatus deliveryStatus;
   final int deliveryAttempts;
   final String? lastError;
-
-  /// Earliest retry after a transient delivery failure (schema v24). Null
-  /// means "as soon as it is due".
   final DateTime? nextAttemptAt;
   final DateTime? sentAt;
   final bool acknowledged;
@@ -8725,8 +8660,6 @@ class VitalsRow extends DataClass implements Insertable<VitalsRow> {
   final double? heightCm;
   final int? spo2;
   final double? glucose;
-
-  /// Null for self-entered vitals (P2-14).
   final String? recordedByStaffId;
   const VitalsRow({
     required this.id,
@@ -11276,12 +11209,8 @@ class MedicationRow extends DataClass implements Insertable<MedicationRow> {
   final String id;
   final String patientId;
   final String? prescriberId;
-
-  /// Issuance is independent of the medication treatment start date.
   final DateTime? issuedAt;
   final int? orderedUnits;
-
-  /// The visit it was prescribed in, if any.
   final String? appointmentId;
   final String name;
   final String? dose;
@@ -12792,40 +12721,19 @@ class MedicalRecordRow extends DataClass
     implements Insertable<MedicalRecordRow> {
   final String id;
   final String patientId;
-
-  /// Null for patient-imported records (P2-12).
   final String? authorStaffId;
-
-  /// The visit this record was produced in, if any (a consultation note, a
-  /// prescription record). Kept if the appointment is later removed.
   final String? appointmentId;
   final RecordType recordType;
   final String title;
   final String? body;
   final DateTime occurredAt;
   final String? sourceFacility;
-
-  /// For a referral: how soon the patient should be seen. Stored by name.
   final ReferralUrgency? referralUrgency;
-
-  /// Local path to an imported file (PDF, image), copied into app storage.
   final String? attachmentPath;
-
-  /// Text pulled out of [attachmentPath] by the PDF extractor (P2-11), fed to
-  /// the AI context builder (P3-02).
   final String? extractedText;
-
-  /// True when the patient imported this themselves. Such a record has not
-  /// been reviewed by a clinician and must never read as a clinic result.
   final bool uploadedByPatient;
-
-  /// The signed-in account that created the record (a clinician, the
-  /// patient, or a proxy uploading for them). Null on older rows.
   final String? createdByAccountId;
   final DateTime createdAt;
-
-  /// Whether a clinician has reviewed a patient import. Clinic-authored
-  /// records are `notRequired`. Stored by name.
   final ImportReviewStatus reviewStatus;
   final String? reviewedByStaffId;
   final DateTime? reviewedAt;
@@ -16694,8 +16602,6 @@ class DocumentFileRow extends DataClass implements Insertable<DocumentFileRow> {
   final String fileName;
   final String mimeType;
   final int sizeBytes;
-
-  /// Hex SHA-256 of [bytes] — proves the file shown is the one imported.
   final String sha256;
   final Uint8List bytes;
   final DateTime storedAt;
@@ -20457,23 +20363,14 @@ class $DocumentVerificationsTable extends DocumentVerifications
 
 class DocumentVerificationRow extends DataClass
     implements Insertable<DocumentVerificationRow> {
-  /// Short code printed (and QR-encoded) on the document.
   final String code;
-
-  /// `ExportDocument` name.
   final String documentType;
   final String entityId;
   final String patientId;
-
-  /// The issuer as printed (clinician name).
   final String issuer;
-
-  /// What the genuine document states, one fact per line.
   final String summary;
   final DateTime issuedAt;
   final String? issuedVersionId;
-
-  /// Legacy rows retain their codes and are explicitly distinguished.
   final String validity;
   final DateTime? revokedAt;
   final String? revokedBy;
@@ -21173,8 +21070,6 @@ class ScopedGrantRow extends DataClass implements Insertable<ScopedGrantRow> {
   final String accountId;
   final String permission;
   final String scope;
-
-  /// Empty only for clinic scope; otherwise a patient or department id.
   final String scopeId;
   final String grantedBy;
   final DateTime startsAt;
@@ -22825,8 +22720,6 @@ class DocumentCopyConfirmationRow extends DataClass
   final String patientId;
   final String confirmedBy;
   final String reason;
-
-  /// SHA-256 of the stored artifact the confirmation was made against.
   final String artifactSha256;
   final String idempotencyKey;
   final DateTime confirmedAt;
@@ -23478,8 +23371,6 @@ class MedicationDispenseRow extends DataClass
   final String? note;
   final String idempotencyKey;
   final DateTime recordedAt;
-
-  /// v33: the stock batch supplied from and how many units it lost.
   final String? stockBatchId;
   final int? units;
   const MedicationDispenseRow({
@@ -24844,8 +24735,6 @@ class DentalChartEntryRow extends DataClass
   final DentalEntryKind kind;
   final String? surface;
   final String note;
-
-  /// For a completed entry: the planned entry it fulfils.
   final String? fulfilsId;
   final String authorId;
   final DateTime createdAt;
@@ -25636,21 +25525,12 @@ class StaffTaskRow extends DataClass implements Insertable<StaffTaskRow> {
   final WorkPriority priority;
   final String? coverageStaffId;
   final DateTime? escalatedAt;
-
-  /// When waiting/blocked work must be looked at again. First-class (not only
-  /// in history) so boards can sort and filter by it; null for active work.
   final DateTime? nextReviewAt;
   final TaskStatus status;
-
-  /// Deterministic rule score (P5-03) — always present.
   final double ruleScore;
-
-  /// LLM priority + rationale (P5-10) — null when AI is off.
   final double? aiPriorityScore;
   final String? aiRationale;
   final DateTime createdAt;
-
-  /// Optimistic-concurrency version (trigger-bumped, schema v19).
   final int version;
   const StaffTaskRow({
     required this.id,
@@ -27365,18 +27245,12 @@ class AiSummaryRow extends DataClass implements Insertable<AiSummaryRow> {
   final String id;
   final String patientId;
   final DateTime generatedAt;
-
-  /// Traceability (P3-14).
   final String modelId;
   final String promptVersion;
   final String summaryMarkdown;
-
-  /// JSON arrays — parsed into typed models by the AI layer.
   final String keyEventsJson;
   final String trendsJson;
   final String redFlagsJson;
-
-  /// Hash of the context the summary was generated from (cache key).
   final String inputHash;
   const AiSummaryRow({
     required this.id,
@@ -27983,8 +27857,6 @@ class RiskFlagRow extends DataClass implements Insertable<RiskFlagRow> {
   final String rationale;
   final DateTime detectedAt;
   final FlagSource source;
-
-  /// De-duplication key so the same finding isn't re-flagged daily (P5-02).
   final String dedupeKey;
   final String? acknowledgedBy;
   final DateTime? acknowledgedAt;
@@ -29022,13 +28894,8 @@ class $InvoicesTable extends Invoices
 class InvoiceRow extends DataClass implements Insertable<InvoiceRow> {
   final String id;
   final String patientId;
-
-  /// The visit this bill covers, if it came from one. Kept when the
-  /// appointment is deleted so the financial record survives.
   final String? appointmentId;
   final double subtotal;
-
-  /// Percent, e.g. `10` for 10%.
   final double taxRate;
   final double taxAmount;
   final double totalAmount;
@@ -29036,15 +28903,9 @@ class InvoiceRow extends DataClass implements Insertable<InvoiceRow> {
   final DateTime issuedAt;
   final DateTime? dueDate;
   final DateTime? paidAt;
-
-  /// Masked descriptor only — the full card number is never stored.
   final String? paymentMethod;
   final String? notes;
-
-  /// The signed-in account that paid (the patient or a proxy).
   final String? paidByAccountId;
-
-  /// Optimistic-concurrency version (trigger-bumped, schema v19).
   final int version;
   const InvoiceRow({
     required this.id,
@@ -30320,17 +30181,9 @@ class WalletTransactionRow extends DataClass
   final String id;
   final String patientId;
   final WalletTransactionType type;
-
-  /// Always positive — `type` gives the sign.
   final double amount;
-
-  /// Masked card descriptor for a top-up, null for a redemption.
   final String? method;
-
-  /// The invoice a redemption paid toward, null for a top-up.
   final String? invoiceId;
-
-  /// The signed-in account that moved the money (the patient or a proxy).
   final String? actorAccountId;
   final DateTime createdAt;
   const WalletTransactionRow({
@@ -31125,44 +30978,22 @@ class PaymentTransactionRow extends DataClass
     implements Insertable<PaymentTransactionRow> {
   final String id;
   final String patientId;
-
-  /// The bill this pays or refunds; null for a wallet top-up.
   final String? invoiceId;
   final PaymentKind kind;
   final PaymentMethodKind method;
   final PaymentStatus status;
-
-  /// Always positive, in BHD (three decimals).
   final double amount;
-
-  /// Who processed it: `simulated-card`, `wallet`, `offline`.
   final String provider;
-
-  /// Our reference for this attempt, sent to the provider as its idempotency
-  /// key. Re-sending it can never charge twice.
   final String requestReference;
-
-  /// The provider's own reference once it has one (charge/refund id, or the
-  /// desk receipt number for an offline payment).
   final String? providerReference;
-
-  /// Masked descriptor only ("Visa ····4242", "Wallet balance").
   final String? methodDescriptor;
-
-  /// For a refund: the settled charge it returns money from.
   final String? refundOfId;
-
-  /// Why a refund or offline payment was recorded (staff-entered).
   final String? reason;
-
-  /// Decline or failure code — never card data.
   final String? failureReason;
   final String? actorAccountId;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? settledAt;
-
-  /// Last time reconciliation compared this row with the provider.
   final DateTime? reconciledAt;
   const PaymentTransactionRow({
     required this.id,
@@ -32015,19 +31846,12 @@ class $SimulatedGatewayChargesTable extends SimulatedGatewayCharges
 
 class SimulatedGatewayChargeRow extends DataClass
     implements Insertable<SimulatedGatewayChargeRow> {
-  /// The app's request reference — the provider's idempotency key.
   final String reference;
   final String providerReference;
-
-  /// `charge` or `refund`.
   final String operation;
-
-  /// `captured`, `declined` or `refunded`.
   final String status;
   final int amountFils;
   final String? declineCode;
-
-  /// For a refund: the provider reference of the charge it returns.
   final String? parentProviderReference;
   final DateTime createdAt;
   const SimulatedGatewayChargeRow({
@@ -32544,11 +32368,7 @@ class $FamilyLinksTable extends FamilyLinks
 
 class FamilyLinkRow extends DataClass implements Insertable<FamilyLinkRow> {
   final String id;
-
-  /// The account whose data is being shared.
   final String ownerPatientId;
-
-  /// The account being granted access.
   final String viewerPatientId;
   final FamilyLinkPermission permission;
   final FamilyLinkStatus status;
@@ -33090,18 +32910,9 @@ class NotificationRow extends DataClass implements Insertable<NotificationRow> {
   final NotificationCategory category;
   final String title;
   final String body;
-
-  /// Optional in-app route to open when the notification is tapped
-  /// (e.g. `/patient/appointments`). Null = detail view only.
   final String? deepLink;
   final DateTime createdAt;
-
-  /// Null until the recipient opens it.
   final DateTime? readAt;
-
-  /// The outbox event that delivered this row, when it came through the
-  /// outbox. Unique (a partial index, schema v19), so a redelivered event can
-  /// never notify twice.
   final String? sourceEventId;
   const NotificationRow({
     required this.id,
@@ -33785,25 +33596,15 @@ class SickLeaveRow extends DataClass implements Insertable<SickLeaveRow> {
   final String id;
   final String patientId;
   final String issuedByStaffId;
-
-  /// The visit it was issued from, if any. Kept if the appointment is removed.
   final String? appointmentId;
   final String diagnosis;
   final DateTime fromDate;
   final DateTime toDate;
   final String? notes;
-
-  /// When it was requested, then — on approval — when it was issued.
   final DateTime issuedAt;
-
-  /// Requested by the doctor, then approved or rejected by an administrator.
-  /// Defaults to approved so certificates from before the approval step
-  /// stay valid.
   final SickLeaveStatus status;
   final String? reviewedBy;
   final DateTime? reviewedAt;
-
-  /// The administrator's reason when rejecting.
   final String? decisionNote;
   const SickLeaveRow({
     required this.id,
@@ -34550,15 +34351,10 @@ class CareMessageRow extends DataClass implements Insertable<CareMessageRow> {
   final String id;
   final String patientId;
   final String staffId;
-
-  /// True when the doctor sent it, false when the patient did.
   final bool fromStaff;
   final String body;
   final DateTime sentAt;
   final DateTime? readAt;
-
-  /// The signed-in account that wrote it — the doctor, the patient, or a
-  /// proxy writing for the patient.
   final String? senderAccountId;
   final String? queueOwnerStaffId;
   final String? coverageStaffId;
@@ -35318,16 +35114,10 @@ class HomeVisitRow extends DataClass implements Insertable<HomeVisitRow> {
   final HomeVisitStatus status;
   final String? departmentId;
   final String? assignedStaffId;
-
-  /// The clinic's note when scheduling / declining.
   final String? decisionNote;
   final DateTime createdAt;
   final DateTime? decidedAt;
-
-  /// The signed-in account that asked for the visit (patient or proxy).
   final String? requestedByAccountId;
-
-  /// Optimistic-concurrency version (trigger-bumped, schema v19).
   final int version;
   const HomeVisitRow({
     required this.id,
@@ -36131,28 +35921,15 @@ class WalkInRow extends DataClass implements Insertable<WalkInRow> {
   final String id;
   final String patientId;
   final String departmentId;
-
-  /// `[department letter]-[per-department count that day]`, e.g. `C-14`.
   final String ticketTag;
   final WalkInStatus status;
   final String? reason;
-
-  /// The visit the referral came from, if any.
   final String? sourceAppointmentId;
-
-  /// The admin who actioned the referral into this ticket.
   final String createdByStaffId;
-
-  /// The doctor who picked it up.
   final String? claimedByStaffId;
-
-  /// The [Appointments] row created when a doctor starts the visit.
   final String? resultAppointmentId;
   final DateTime createdAt;
   final DateTime? resolvedAt;
-
-  /// Optimistic-concurrency version (trigger-bumped, schema v19). Two
-  /// clinicians claiming one ticket race on this.
   final int version;
   const WalkInRow({
     required this.id,
@@ -37106,8 +36883,6 @@ class ReferralRequestRow extends DataClass
   final String? handoverNote;
   final String? receivingDepartmentId;
   final String? linkedAppointmentId;
-
-  /// Optimistic-concurrency version (trigger-bumped, schema v19).
   final int version;
   const ReferralRequestRow({
     required this.id,
@@ -37930,9 +37705,6 @@ class AuditLogRow extends DataClass implements Insertable<AuditLogRow> {
   final String entityType;
   final String? entityId;
   final String? detail;
-
-  /// The patient whose data the action touched, when that differs from (or
-  /// is not implied by) the actor — e.g. a proxy acting for a dependent.
   final String? subjectPatientId;
   final DateTime at;
   const AuditLogRow({
@@ -38516,22 +38288,10 @@ class $AppSettingsTable extends AppSettings
 class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
   final int id;
   final bool aiEnabled;
-
-  /// When true, the app uses MockAiService regardless of key presence (P3-07).
   final bool mockMode;
   final String modelId;
-
-  /// AI-score weight when blended with the deterministic rule score (P5-10),
-  /// 0.0–1.0.
   final double aiTaskWeight;
-
-  /// Bumped by the seeder so re-seeds are detectable (P1-21).
   final int seedVersion;
-
-  /// Clinic-wide opening schedule — shared operational data, so it lives
-  /// here rather than in one device's SharedPreferences. Null until first
-  /// saved (the app then uses its built-in default: every day, 08:00-20:00).
-  /// Open days are ISO weekdays (1 = Monday), comma-separated.
   final String? clinicOpenDays;
   final int? clinicOpenHour;
   final int? clinicCloseHour;
@@ -41269,16 +41029,8 @@ class $IdempotencyRecordsTable extends IdempotencyRecords
 class IdempotencyRecordRow extends DataClass
     implements Insertable<IdempotencyRecordRow> {
   final String key;
-
-  /// What kind of mutation used the key (`appointment.book`,
-  /// `billing.pay`…). Reusing a key for a different mutation is refused.
   final String scope;
-
-  /// The signed-in account that made the request. A key is never honoured
-  /// for a different account.
   final String? actorAccountId;
-
-  /// Id of the object the mutation produced or changed, returned on retry.
   final String resultRef;
   final DateTime createdAt;
   const IdempotencyRecordRow({
@@ -41740,19 +41492,13 @@ class $OutboxEventsTable extends OutboxEvents
 
 class OutboxEventRow extends DataClass implements Insertable<OutboxEventRow> {
   final String id;
-
-  /// Handler name, e.g. `notification.deliver`.
   final String type;
-
-  /// JSON payload for the handler.
   final String payload;
   final OutboxStatus status;
   final int attempts;
   final DateTime createdAt;
   final DateTime nextAttemptAt;
   final DateTime? deliveredAt;
-
-  /// Last failure reason (never payload content).
   final String? lastError;
   const OutboxEventRow({
     required this.id,

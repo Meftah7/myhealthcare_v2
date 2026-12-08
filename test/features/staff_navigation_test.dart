@@ -1,6 +1,3 @@
-// Every staff role signs in to the same five tabs — Home, Schedule, Patients,
-// Chat, Settings — on the patient bar, each one tap away (the old reception /
-// pharmacy "Today ⇕" destination selector is gone).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +49,6 @@ Future<ProviderContainer> _pumpApp(
   return c;
 }
 
-/// The labels the bar renders, in visual order.
 List<String> _barLabels(WidgetTester tester) => tester
     .widgetList<Text>(
       find.descendant(
@@ -63,7 +59,6 @@ List<String> _barLabels(WidgetTester tester) => tester
     .map((t) => t.data ?? '')
     .toList();
 
-/// The destination the bar marks as selected (its Semantics `selected`).
 String? _selected(WidgetTester tester) {
   for (final s in tester.widgetList<Semantics>(
     find.descendant(
@@ -98,7 +93,6 @@ void main() {
     ) async {
       final c = await _pumpApp(tester, '$account@myhealth.demo');
 
-      // Immediately after sign-in: the patient bar, five labels, no selector.
       expect(_path(c), AppRoutes.staffDashboard);
       expect(find.byType(PatientBottomNavigation), findsOneWidget);
       expect(find.byType(CompactNavigation), findsNothing);
@@ -133,7 +127,6 @@ void main() {
     c.read(routerProvider).push(AppRoutes.staffTeamDirectory);
     await _settle(tester);
     expect(_selected(tester), 'Chat');
-    // Legacy links land in the same place.
     c.read(routerProvider).go('/staff/team');
     await _settle(tester);
     expect(_path(c), AppRoutes.staffTeamDirectory);

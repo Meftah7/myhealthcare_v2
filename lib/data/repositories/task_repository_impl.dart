@@ -1,4 +1,3 @@
-/// Drift-backed [TaskRepository] + [RiskRepository] (P1-16).
 library;
 
 import 'dart:convert';
@@ -192,7 +191,6 @@ class TaskRepositoryImpl implements TaskRepository {
                   ),
                 );
           }
-          // Regeneration may refresh source fields, never clinician work.
           final priority = existing.priority.index >= task.priority.index
               ? existing.priority
               : task.priority;
@@ -375,7 +373,6 @@ class TaskRepositoryImpl implements TaskRepository {
         }),
       );
       if ({TaskStatus.done, TaskStatus.dismissed}.contains(status)) {
-        // Only handover-specific care access is removed; pre-existing care is retained.
         final assignments = await _db.select(_db.careTeamAssignments).get();
         for (final assignment in assignments.where(
           (a) => a.id.startsWith('task-cover-$id-'),
@@ -467,7 +464,6 @@ class TaskRepositoryImpl implements TaskRepository {
       final open =
           task.status != TaskStatus.done && task.status != TaskStatus.dismissed;
       await _recordOwn(id, staffId, 'task.own.removed', const {});
-      // Always written, so open lists refresh.
       await (_db.update(_db.staffTasks)..where((t) => t.id.equals(id))).write(
         StaffTasksCompanion(
           status: open
@@ -499,7 +495,6 @@ class TaskRepositoryImpl implements TaskRepository {
                     h.taskId.equals(id) &
                     h.action.isIn(['task.own.created', 'task.own.updated']),
               )
-              // Two saves can share a second; the later row wins.
               ..orderBy([
                 (_) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
               ])
@@ -532,7 +527,6 @@ class TaskRepositoryImpl implements TaskRepository {
     return task;
   }
 
-  /// The audit entry names the task only: notes stay out of the audit log.
   Future<void> _recordOwn(
     String taskId,
     String staffId,
@@ -717,8 +711,6 @@ class RiskRepositoryImpl implements RiskRepository {
           _db.riskFlags,
         )..where((f) => f.dedupeKey.equals(flag.dedupeKey))).getSingleOrNull();
         if (existing != null) {
-          // An old aggregate may alias several reports. Preserve its exact
-          // history rather than replacing its rationale once per source.
           if (alias != null) return;
           await (_db.update(
             _db.riskFlags,

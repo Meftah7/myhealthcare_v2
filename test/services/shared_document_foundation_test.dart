@@ -573,8 +573,6 @@ void main() {
       final originals = await db
           .customSelect('SELECT * FROM document_files ORDER BY record_id')
           .get();
-      // Reconstruct the actual old verification shape, rather than only
-      // lowering user_version on a database that already has new columns.
       for (final trigger in [
         'trg_bound_verification_no_content_update',
         'trg_bound_verification_no_delete',

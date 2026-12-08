@@ -6,9 +6,6 @@ import '../../../app/theme/theme.dart';
 import '../../../core/ui/patient/patient_components.dart';
 import '../../../l10n/app_localizations.dart';
 
-/// The selected environment has departments, not a physical facility directory.
-/// Do not turn departments/branding into invented hospitals or distances.
-/// Reuse the existing department → clinician → booking path as the fallback.
 Future<void> showSelectHospitalSheet(BuildContext context) async {
   final t = AppLocalizations.of(context)!;
   final browseClinic = await showModalBottomSheet<bool>(

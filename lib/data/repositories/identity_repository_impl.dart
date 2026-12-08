@@ -1,4 +1,3 @@
-/// Drift-backed [CareTeamRepository] + [StaffCredentialRepository].
 library;
 
 import 'package:drift/drift.dart';

@@ -1,6 +1,3 @@
-/// The open encounter, kept visible across the staff workspace: patient,
-/// reference, visit, appointment status, responsible clinician and the
-/// note's stage (draft / awaiting signature / save failed / signed).
 library;
 
 import 'package:flutter/material.dart';
@@ -19,10 +16,6 @@ import '../../auth/application/session.dart';
 import '../../staff_dashboard/application/staff_providers.dart';
 import '../application/consultation_providers.dart';
 
-/// The appointment whose consultation the clinician has open (set by the
-/// consultation screen, cleared when the visit is completed or dismissed).
-/// Resets whenever the signed-in account changes, so no patient context
-/// survives sign-out.
 final activeEncounterProvider = StateProvider<String?>((ref) {
   ref.watch(currentUserProvider.select((u) => u?.id));
   return null;
@@ -46,7 +39,6 @@ EncounterStage encounterStage({
   return EncounterStage.draft;
 }
 
-/// Label, accent and icon for a stage — meaning never by colour alone.
 (String, PatientAccent, IconData) encounterStageStyle(
   AppLocalizations t,
   EncounterStage stage,
@@ -105,7 +97,6 @@ class EncounterStageBadge extends ConsumerWidget {
   }
 }
 
-/// Shell strip for the open encounter.
 class EncounterContextBar extends ConsumerWidget {
   const EncounterContextBar({required this.appointmentId, super.key});
 

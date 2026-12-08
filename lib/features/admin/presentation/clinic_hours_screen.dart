@@ -1,6 +1,3 @@
-/// Admin → Clinic hours: which days the clinic is open, and the daily
-/// open/close hour. Shared by the booking wizard, the reschedule flow, and
-/// admin scheduling (`core/utils/clinic_hours.dart`).
 library;
 
 import 'dart:async';
@@ -108,13 +105,8 @@ class ClinicHoursScreen extends ConsumerWidget {
     );
   }
 
-  /// Short, locale-aware weekday name (Sun, Mon, ...) for [weekday]
-  /// (1=Mon..7=Sun, [DateTime.weekday]'s convention) via a fixed reference
-  /// week rather than a hardcoded label list, so Arabic gets a real
-  /// translation for free.
   String _weekdayLabel(BuildContext context, int weekday) {
     final locale = Localizations.localeOf(context).toString();
-    // 2024-01-01 was a Monday.
     final reference = DateTime(2024, 1, 1 + (weekday - 1));
     return DateFormat('EEE', locale).format(reference);
   }

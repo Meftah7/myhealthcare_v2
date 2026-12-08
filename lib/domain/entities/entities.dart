@@ -1,4 +1,3 @@
-/// Barrel for all domain entities (P1-08…P1-10).
 library;
 
 export 'ai_summary.dart';

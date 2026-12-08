@@ -1,16 +1,3 @@
-/// Idle auto-sign-out. Wraps the whole app: while someone is signed in, any
-/// pointer or key activity resets a [kSessionIdleTimeout] countdown.
-/// [kSessionWarningLead] before it runs out a "Still there?" card offers to
-/// keep the session; if the countdown ends, the session ends, user state is
-/// discarded, and the router returns to sign-in with a notice. Signing back
-/// in as the same account returns to the screen it was on.
-///
-/// Activity also feeds `AuthContext`, so repositories refuse calls from a
-/// session that has gone idle even if this widget's timer were somehow
-/// delayed.
-///
-/// This is the client-side equivalent of the FirstSemMyHealth server session
-/// expiring after PHP's default 24 minutes of inactivity.
 library;
 
 import 'dart:async';
@@ -74,16 +61,13 @@ class _SessionActivityMonitorState
   void _showWarning() {
     if (!mounted) return;
     setState(() => _warning = true);
-    // Repaint the countdown once a second while the card is up.
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
   }
 
-  /// Debounced — a stream of pointer moves only pushes the deadline once a
-  /// second, not on every frame.
   void _bump([_]) {
-    if (!_running) return; // not signed in
+    if (!_running) return;
     final now = DateTime.now();
     if (!_warning && now.difference(_lastBump) < const Duration(seconds: 1)) {
       return;
@@ -125,7 +109,6 @@ class _SessionActivityMonitorState
 
   @override
   Widget build(BuildContext context) {
-    // Start / stop the countdown as auth state changes.
     ref.listen<Session>(sessionProvider, (prev, next) {
       if (next.isAuthenticated) {
         if (prev?.user?.id != next.user?.id) _restart();
@@ -133,7 +116,6 @@ class _SessionActivityMonitorState
         _stop();
       }
     });
-    // Cover the case where we're already signed in on first build.
     if (!_running && ref.read(sessionProvider).isAuthenticated) {
       _restart();
     }

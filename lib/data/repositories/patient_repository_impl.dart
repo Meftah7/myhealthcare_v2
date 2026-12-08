@@ -1,4 +1,3 @@
-/// Drift-backed [PatientRepository] + [DepartmentRepository] (P1-12).
 library;
 
 import 'dart:convert';
@@ -24,10 +23,6 @@ class PatientRepositoryImpl implements PatientRepository {
   final AppDatabase _db;
   final AccessPolicy _access;
 
-  /// Demographics are administrative, but blood type, allergies and chronic
-  /// conditions are clinical: a reader without clinical access (an
-  /// administrator, or a clinician outside the patient's care) gets the
-  /// profile with those fields empty.
   static Patient _withoutClinicalFields(Patient p) => p.copyWith(
     bloodType: null,
     allergies: const [],
@@ -223,10 +218,6 @@ class PatientRepositoryImpl implements PatientRepository {
         );
       }
       await _db.transaction(() async {
-        // Optimistic concurrency: [patient] carries the profile version it
-        // was loaded at. If another device saved since, nothing is written
-        // and the caller is told to reload — never a silent overwrite of,
-        // say, a newly recorded allergy.
         final updated =
             await (_db.update(_db.patientProfiles)..where(
                   (p) =>
@@ -280,7 +271,6 @@ class PatientRepositoryImpl implements PatientRepository {
     });
   }
 
-  /// Only the account holder edits their own household list.
   Future<void> _ownHousehold(String patientId) async {
     final subject = await _access.actForPatient(
       patientId,
@@ -299,7 +289,6 @@ class PatientRepositoryImpl implements PatientRepository {
     return Result.guardAsync(() async {
       await _ownHousehold(patientId);
       final current = await _familyMembersOf(patientId);
-      // The dependent record link is assigned here, never by a caller.
       await _writeFamilyMembers(patientId, [
         ...current,
         member.copyWith(patientId: null),
@@ -357,8 +346,6 @@ class PatientRepositoryImpl implements PatientRepository {
 
       final id = newId('user');
       final now = DateTime.now();
-      // A national ID already on another record is not copied — it would
-      // collide with that record's unique index and blur two identities.
       final cpr = member.cpr?.trim();
       final cprTaken = cpr == null || cpr.isEmpty
           ? true
@@ -376,11 +363,7 @@ class PatientRepositoryImpl implements PatientRepository {
                 fullName: member.fullName.isEmpty
                     ? 'Family member'
                     : member.fullName,
-                // Unroutable placeholder: the email column is required and
-                // unique, and a dependent can never sign in or recover.
                 email: '$id@dependent.invalid',
-                // Unusable credentials; sign-in refuses hasLogin == false
-                // before any password check.
                 passwordHash: '!',
                 passwordSalt: '!',
                 hasLogin: const Value(false),

@@ -360,7 +360,6 @@ void main() {
                 }
               }
             }
-            // Resizing and OS scaling preserve the route and app preference.
             tester.view.physicalSize = const Size(390, 844);
             await mount(2);
             router.go('/patient/settings/preferences');

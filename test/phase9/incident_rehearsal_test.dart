@@ -1,6 +1,3 @@
-/// Phase 9 staging rehearsals that can run without people: a provider outage
-/// is detected by the operational signals, breaches its threshold, is
-/// recovered by retry, and leaves a privacy-safe evidence export.
 library;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -46,7 +43,6 @@ void main() {
         now: () => clock,
       ).enqueue('rehearsal.notify', {'marker': 'synthetic'});
 
-      // Detection: the outage is a recorded signal and breaches its threshold.
       expect(await dispatcher.drain(), 0);
       final breaches = evaluateThresholds(metrics.snapshot(), now: clock);
       expect(
@@ -59,7 +55,6 @@ void main() {
           .owner;
       expect(owner, isNotEmpty);
 
-      // Recovery: provider returns, the retry delivers exactly once.
       providerUp = true;
       clock = clock.add(const Duration(minutes: 1));
       expect(await dispatcher.drain(), 1);
@@ -67,11 +62,9 @@ void main() {
       clock = clock.add(const Duration(minutes: 1));
       expect(await dispatcher.drain(), 0, reason: 'no duplicate delivery');
 
-      // Once the window passes, the breach clears.
       clock = clock.add(const Duration(hours: 2));
       expect(evaluateThresholds(metrics.snapshot(), now: clock), isEmpty);
 
-      // Evidence: export carries signal and tokens, never the payload.
       final evidence = exportOperationalEvents(metrics.snapshot());
       expect(evidence, contains('deliveryFailed'));
       expect(evidence, isNot(contains('synthetic')));

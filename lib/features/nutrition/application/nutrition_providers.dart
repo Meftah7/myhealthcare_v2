@@ -1,10 +1,3 @@
-/// Nutrition-section state: the patient's macro targets (shared between the
-/// calculator and the meal planner), the food database, and its filters.
-///
-/// The calculator inputs and the "include dessert" preference are device data
-/// (like the settings in `app/settings/ui_prefs.dart`), so they're mirrored
-/// into [SharedPreferences] and survive closing the app — the macro targets
-/// and meal plan themselves are just recomputed from them on the next launch.
 library;
 
 import 'dart:convert';
@@ -19,8 +12,6 @@ import '../../patient/application/patient_data_providers.dart';
 import '../domain/nutrition_data.dart';
 import 'macro_calculator.dart';
 
-/// A sensible starting point for the calculator, pre-filled from the patient's
-/// own profile where it's known (age from date of birth, sex from gender).
 final defaultMacroInputsProvider = Provider<MacroInputs>((ref) {
   final profile = ref.watch(patientProfileProvider).valueOrNull;
   final dob = profile?.user.dob;
@@ -46,14 +37,9 @@ final defaultMacroInputsProvider = Provider<MacroInputs>((ref) {
 
 const _macroInputsKey = 'nutrition.macroInputs';
 
-/// Body measurements are health data: they are saved under the signed-in
-/// user's own key (never device-wide) and removed at sign-out, so the next
-/// person on a shared device starts blank.
 String? nutritionPreferenceKey(String base, String? userId) =>
     userId == null ? null : '$base.$userId';
 
-/// Remove [userId]'s saved nutrition inputs, plus the device-wide keys older
-/// builds wrote.
 Future<void> clearNutritionState(
   SharedPreferences prefs,
   String? userId,
@@ -95,9 +81,6 @@ MacroInputs? _decodeMacroInputs(String? raw) {
   }
 }
 
-/// The calculator inputs last saved to the device, or null if the patient has
-/// never run the calculator. Read once by the calculator form to restore its
-/// fields after the app restarts.
 final savedMacroInputsProvider = Provider<MacroInputs?>((ref) {
   final key = nutritionPreferenceKey(
     _macroInputsKey,
@@ -109,9 +92,6 @@ final savedMacroInputsProvider = Provider<MacroInputs?>((ref) {
   );
 });
 
-/// The last-computed macro targets, or null until the patient calculates.
-/// This is the link between the Calculator and the Meal plan, and it's
-/// restored from the device on launch by recomputing from the saved inputs.
 class MacroTargetsController extends Notifier<MacroResult?> {
   @override
   MacroResult? build() {
@@ -146,14 +126,10 @@ final macroTargetsProvider =
       MacroTargetsController.new,
     );
 
-// --- food database -------------------------------------------------------
-
-/// The whole food set — curated staples + the compiled-in USDA extract.
 final nutritionFoodsProvider = Provider<List<NutritionFood>>(
   (ref) => allNutritionFoods,
 );
 
-/// Every category present in the database, alphabetical — the filter chips.
 final foodCategoriesProvider = Provider<List<String>>((ref) {
   return (ref
       .watch(nutritionFoodsProvider)
@@ -165,7 +141,6 @@ final foodCategoriesProvider = Provider<List<String>>((ref) {
 
 final foodSearchQueryProvider = StateProvider<String>((_) => '');
 
-/// The selected category chip, or null for "all".
 final foodCategoryFilterProvider = StateProvider<String?>((_) => null);
 
 final filteredFoodsProvider = Provider<List<NutritionFood>>((ref) {
@@ -177,11 +152,6 @@ final filteredFoodsProvider = Provider<List<NutritionFood>>((ref) {
       .toList();
 });
 
-// --- meal planner -------------------------------------------------------
-
-/// How the day's calories are split across the meals. Breakfast / lunch /
-/// dinner sum to 1.0; if a dessert is included it takes a slice and the three
-/// mains are scaled to fit — the "Preferences" the meal plan is built on.
 class MealSplit {
   const MealSplit({
     this.breakfast = 0.30,
@@ -212,7 +182,6 @@ class MealSplit {
       : const MealSplit();
 }
 
-/// One meal's slice of the daily targets.
 class MealTargets {
   const MealTargets({
     required this.type,
@@ -230,12 +199,10 @@ class MealTargets {
   final int carbs;
   final int fat;
 
-  /// This meal's share of the daily sugar / saturated-fat caps.
   final int maxSugar;
   final int maxSatFat;
 }
 
-/// Meal-planner input: whether the day is split into three meals or four.
 class MealPlanRequest {
   const MealPlanRequest({this.includeSweet = true});
   final bool includeSweet;
@@ -244,15 +211,11 @@ class MealPlanRequest {
 class GeneratedMealPlan {
   const GeneratedMealPlan({required this.perMeal});
 
-  /// The daily targets divided across the meals — null when the patient hasn't
-  /// run the calculator yet.
   final List<MealTargets>? perMeal;
 }
 
 const _includeSweetKey = 'nutrition.includeSweet';
 
-/// The "include dessert" toggle last saved to the device — read once by the
-/// meal-plan form to restore its switch after the app restarts.
 final savedIncludeSweetProvider = Provider<bool>((ref) {
   final key = nutritionPreferenceKey(
     _includeSweetKey,
@@ -294,9 +257,6 @@ class MealPlanController extends Notifier<GeneratedMealPlan?> {
   GeneratedMealPlan? build() {
     final targets = ref.watch(macroTargetsProvider);
     if (targets == null) return null;
-    // The patient already ran the calculator on a previous visit — rebuild
-    // the plan they last generated instead of making them tap the button
-    // again every time the app restarts.
     return _buildPlan(targets, ref.watch(savedIncludeSweetProvider));
   }
 

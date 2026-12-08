@@ -1,16 +1,7 @@
-/// Clinical status ramp — a [ThemeExtension] because Material 3 has no role for
-/// clinical severity (DESIGN.md §2.2).
-///
-/// Every entry is a triple: **container** colour, **on-container** colour, and
-/// an **icon**. Status is never colour alone (§1 rule 3, §8) — the [RiskBadge] /
-/// [SeverityChip] / [AbnormalValueIndicator] components render colour + icon +
-/// text together. Contrast for each container / on-container pair clears
-/// WCAG AA 4.5:1; a test in test/ asserts this (P6-09).
 library;
 
 import 'package:flutter/material.dart';
 
-/// One status style: a filled container, its foreground colour, and an icon.
 @immutable
 class ClinicalStatusStyle {
   const ClinicalStatusStyle({
@@ -32,8 +23,6 @@ class ClinicalStatusStyle {
   }
 }
 
-/// The full ramp, carried on [ThemeData.extensions] so it travels with
-/// `Theme.of(context)` and flips with the theme.
 @immutable
 class ClinicalStatusColors extends ThemeExtension<ClinicalStatusColors> {
   const ClinicalStatusColors({
@@ -49,37 +38,26 @@ class ClinicalStatusColors extends ThemeExtension<ClinicalStatusColors> {
     required this.severityUrgent,
   });
 
-  /// No-show risk < 0.33 (P4-14, P4-17, P5-05).
   final ClinicalStatusStyle riskLow;
 
-  /// No-show risk 0.33–0.66.
   final ClinicalStatusStyle riskMedium;
 
-  /// No-show risk > 0.66.
   final ClinicalStatusStyle riskHigh;
 
-  /// Lab value within reference range (P2-10).
   final ClinicalStatusStyle labNormal;
 
-  /// Lab value below reference low.
   final ClinicalStatusStyle labLow;
 
-  /// Lab value above reference high.
   final ClinicalStatusStyle labHigh;
 
-  /// Critical lab value (P2-10, P5-01).
   final ClinicalStatusStyle labCritical;
 
-  /// Informational risk flag (P5-01).
   final ClinicalStatusStyle severityInfo;
 
-  /// Risk flag that needs review (P5-01).
   final ClinicalStatusStyle severityWarning;
 
-  /// Risk flag that needs action now (P5-01, P5-05).
   final ClinicalStatusStyle severityUrgent;
 
-  /// Map a no-show probability (0–1) to its risk style (DESIGN.md §2.2).
   ClinicalStatusStyle riskFor(double probability) {
     if (probability > 0.66) return riskHigh;
     if (probability >= 0.33) return riskMedium;
@@ -139,8 +117,6 @@ class ClinicalStatusColors extends ThemeExtension<ClinicalStatusColors> {
     ),
   );
 
-  /// Dark ramp — same hues, darkened containers, light on-container text
-  /// (DESIGN.md §2.2).
   static const ClinicalStatusColors dark = ClinicalStatusColors(
     riskLow: ClinicalStatusStyle(
       container: Color(0xFF12352F),
@@ -239,7 +215,6 @@ class ClinicalStatusColors extends ThemeExtension<ClinicalStatusColors> {
   }
 }
 
-/// `Theme.of(context).clinicalStatus` sugar.
 extension ClinicalStatusThemeX on ThemeData {
   ClinicalStatusColors get clinicalStatus =>
       extension<ClinicalStatusColors>() ?? ClinicalStatusColors.light;

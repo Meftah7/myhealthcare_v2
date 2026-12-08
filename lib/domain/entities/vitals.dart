@@ -1,4 +1,3 @@
-/// A single vitals measurement set (P1-09).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -27,7 +26,6 @@ abstract class Vitals with _$Vitals {
 
   bool get hasBloodPressure => systolic != null && diastolic != null;
 
-  /// Body-mass index, when both weight and height are present.
   double? get bmi {
     final w = weightKg;
     final h = heightCm;

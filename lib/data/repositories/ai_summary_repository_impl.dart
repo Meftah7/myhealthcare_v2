@@ -1,4 +1,3 @@
-/// Drift-backed [AiSummaryRepository] — the cache store (P1-17, P3-08).
 library;
 
 import 'dart:convert';
@@ -98,8 +97,6 @@ class AiSummaryRepositoryImpl implements AiSummaryRepository {
     });
   }
 }
-
-// --- JSON codecs for the summary parts -------------------------------------
 
 Map<String, dynamic> _encodeKeyEvent(KeyEvent e) => {
   'date': e.date.toIso8601String(),

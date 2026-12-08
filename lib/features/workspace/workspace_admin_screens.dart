@@ -156,7 +156,6 @@ class _FeedbackState extends ConsumerState<WorkspaceFeedbackScreen> {
   );
 }
 
-/// Shared-mode tools use server repositories, never local DB screens.
 class SharedAdminOperationsScreen extends ConsumerStatefulWidget {
   const SharedAdminOperationsScreen({required this.billing, super.key});
   final bool billing;

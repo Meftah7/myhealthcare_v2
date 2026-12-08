@@ -1,8 +1,3 @@
-// Reading attached documents. The Word fixtures in test/fixtures/documents
-// were saved by Microsoft Word (16.0) from SYNTHETIC content — a .docx and a
-// legacy .doc with a table, and password-protected copies of each. PDFs are
-// generated here; everything is invented test data.
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -145,7 +140,6 @@ void main() {
       expect(doc.text, contains('تقرير تجريبي'));
       expect(doc.text, contains('HbA1c | 7.9 % H | 4.0-5.6'));
       expect(doc.text, contains('Comment: HbA1c above the reference range.'));
-      // No binary noise.
       expect(doc.text, isNot(contains('\u0000')));
       expect(doc.text, isNot(contains('WordDocument')));
     });
@@ -197,7 +191,6 @@ void main() {
           reason: name,
         );
       }
-      // A PDF renamed to .docx / .doc, a Word file renamed to .pdf.
       final pdf = await _pdf(['x']);
       expect(await _problem('r.docx', pdf), DocumentProblem.mismatch);
       expect(await _problem('r.doc', pdf), DocumentProblem.mismatch);
@@ -205,7 +198,6 @@ void main() {
         await _problem('r.pdf', _fixture('synthetic-report.docx')),
         DocumentProblem.mismatch,
       );
-      // A zip that is not a Word document.
       final zip = Uint8List.fromList(
         ZipEncoder().encodeBytes(
           Archive()..add(ArchiveFile.string('a.txt', 'hi')),
@@ -253,7 +245,6 @@ void main() {
         ...List.filled(600, 0),
       ]);
       expect(await _problem('b.doc', brokenDoc), DocumentProblem.malformed);
-      // A page with only a drawing: nothing to read.
       final scanned = pw.Document()
         ..addPage(pw.Page(build: (_) => pw.Container(width: 50, height: 50)));
       expect(
@@ -263,7 +254,6 @@ void main() {
     });
 
     test('text that is not UTF-8 / UTF-16 with BOM', () async {
-      // "مرحبا" in Windows-1256.
       final cp1256 = Uint8List.fromList([0xE3, 0xD1, 0xCD, 0xC8, 0xC7]);
       expect(
         await _problem('a.txt', cp1256),
@@ -277,7 +267,6 @@ void main() {
     });
 
     test('a zip bomb stops at the decompression cap', () async {
-      // 60 MB of zeros compresses to well under 1 MB.
       final big = Uint8List(60 * 1024 * 1024);
       final archive = Archive()
         ..add(ArchiveFile.bytes('word/document.xml', big))
@@ -289,7 +278,7 @@ void main() {
   });
 
   test('long text is cut at the limit and marked incomplete', () async {
-    final long = 'Line of synthetic text.\n' * 12000; // ~288k chars
+    final long = 'Line of synthetic text.\n' * 12000;
     final doc = await readDocument(
       fileName: 'long.txt',
       bytes: Uint8List.fromList(utf8.encode(long)),

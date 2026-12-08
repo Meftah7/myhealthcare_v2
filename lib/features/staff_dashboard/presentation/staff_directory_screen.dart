@@ -1,5 +1,3 @@
-/// Staff directory (ported from the FirstSemMyHealth doctor "Staff Directory"
-/// view): every clinician with their specialty, department and live presence.
 library;
 
 import 'package:flutter/material.dart';

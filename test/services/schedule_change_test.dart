@@ -1,5 +1,3 @@
-// A schedule change is previewed and blocked until every future booking it
-// would leave uncovered is moved to an authorized replacement.
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -60,7 +58,6 @@ void main() {
               .get();
       expect(booked.map((a) => a.id), contains(fixtureId));
       final repo = c.read(appointmentRepositoryProvider);
-      // Fridays only: the regular Sunday–Thursday bookings are uncovered.
       const fridays = [
         NewScheduleTemplate(weekday: 5, startMinutes: 480, endMinutes: 960),
       ];
@@ -68,7 +65,6 @@ void main() {
         staffId: 'staff_01',
         templates: fridays,
       )).valueOrNull!;
-      // Only this clinician's real future bookings, and at least one.
       expect(preview.map((a) => a.id), contains(fixtureId));
       expect(
         {for (final b in booked) b.id}.containsAll(preview.map((a) => a.id)),
@@ -81,7 +77,6 @@ void main() {
         )).failureOrNull,
         isA<ValidationFailure>(),
       );
-      // Nothing changed while blocked.
       expect(
         await (db.select(
           db.scheduleTemplates,
@@ -92,8 +87,6 @@ void main() {
       final rows = await (db.select(
         db.appointments,
       )..where((a) => a.id.isIn([for (final p in preview) p.id]))).get();
-      // A free replacement in the same department with the same weekly
-      // schedule and no bookings of its own.
       final replacement =
           (await c
                   .read(userRepositoryProvider)

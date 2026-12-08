@@ -1,5 +1,3 @@
-// Dental FDI chart: dentist-only writes within a care relationship, bound
-// to the patient's own visit, plan → completed linkage, append-only.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/data/contracts.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -23,7 +21,6 @@ void main() {
 
   test('dentist charts a booked patient; others cannot write', () async {
     final (c, db) = await seededContainer();
-    // The patient books the dentist, creating the care relationship.
     await signInAs(c, 'patient1@myhealth.demo');
     final day = DateTime.now().add(const Duration(days: 3));
     OpenSlot? slot;
@@ -104,7 +101,6 @@ void main() {
     ]);
     expect(entries.every((e) => e.authorId == 'staff_dentist'), isTrue);
 
-    // Another patient's visit cannot carry this patient's entry.
     final other =
         await (db.select(db.appointments)
               ..where((a) => a.patientId.equals('patient_002'))
@@ -117,14 +113,12 @@ void main() {
       isA<ValidationFailure>(),
     );
 
-    // Entries are append-only.
     expect(
       () =>
           db.customStatement("UPDATE dental_chart_entries SET note = 'edited'"),
       throwsA(anything),
     );
 
-    // A doctor has no dental-chart permission; reception cannot read it.
     await signInAs(c, 'staff1@myhealth.demo');
     expect(
       (await c

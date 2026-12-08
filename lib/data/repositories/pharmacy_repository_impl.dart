@@ -1,4 +1,3 @@
-/// Drift-backed [PharmacyRepository].
 library;
 
 import 'package:drift/drift.dart';
@@ -222,8 +221,6 @@ class PharmacyRepositoryImpl implements PharmacyRepository {
             '${stock.batch}.',
           );
         }
-        // Optimistic version check: two dispenses racing on one batch
-        // cannot both decrement from the same starting quantity.
         final changed =
             await (_db.update(_db.pharmacyStockBatches)..where(
                   (b) => b.id.equals(batchId) & b.version.equals(stock.version),

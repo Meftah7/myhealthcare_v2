@@ -1,6 +1,3 @@
-// Reception sees the issued documents waiting for confirmation, each with a
-// context menu, and confirming one removes it from the list.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,7 +72,6 @@ void main() {
     expect(find.text('Copy reference'), findsOneWidget);
     await tester.tap(find.text('Confirm copy'));
     await _settle(tester);
-    // The existing check opens with the document already found.
     expect(find.text('Verify and confirm copy'), findsOneWidget);
     await tester.tap(find.byType(CheckboxListTile));
     await tester.enterText(find.byType(TextField).last, 'Collected at desk');

@@ -22,9 +22,6 @@ import '../booking/application/booking_providers.dart' show departmentsProvider;
 import '../../domain/entities/entities.dart';
 import 'workforce_repository.dart';
 
-/// The nurse's Home: the next assigned intake as the primary card (Begin
-/// nursing intake opens the authorized intake form), today's figures, the
-/// assigned queue, unread conversations and the role tools.
 class NurseWorkspace extends ConsumerWidget {
   const NurseWorkspace({super.key});
   @override
@@ -202,7 +199,6 @@ class _NextIntakeCard extends ConsumerWidget {
   }
 }
 
-/// A patient waiting for the nurse in the middle of a doctor's visit.
 bool sentByDoctor(WorkspaceData intake) =>
     intake['status'] == 'pending' &&
     splitIntakeNote(intake['observation_note'] as String?).request != null;
@@ -240,13 +236,10 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
     widget.intake['observation_note'] as String?,
   );
 
-  /// Readings saved earlier; a new request starts with an empty form.
   String? reading(String column) => widget.intake['status'] == 'pending'
       ? null
       : widget.intake[column]?.toString();
 
-  /// The patient has reached the nurse: the desk checked them in, or the visit
-  /// is already under way.
   bool get checkedIn =>
       widget.intake['checked_in_at'] != null ||
       const [
@@ -255,7 +248,6 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
         'completed',
       ].contains(widget.intake['appointment_status']);
 
-  /// The nurse's own visit, still open: it ends by going to reception.
   bool get toReception =>
       widget.intake['nurse_visit'] == 1 &&
       widget.intake['appointment_status'] != 'completed';
@@ -301,7 +293,6 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
   int? whole(TextEditingController c) =>
       c.text.trim().isEmpty ? null : int.parse(normalized(c.text));
 
-  /// Invented readings for demonstrations; offered in the demo build only.
   void fillDemoValues() {
     temperature.text = '36.8';
     systolic.text = '122';
@@ -445,7 +436,6 @@ class _NursingIntakeFormState extends ConsumerState<NursingIntakeForm> {
                   decoration: InputDecoration(labelText: wt(c, label, ar)),
                   validator: (raw) {
                     if (raw == null || raw.trim().isEmpty) {
-                      // Blood pressure is only meaningful as a pair.
                       final other = switch (kind) {
                         'systolic' => diastolic,
                         'diastolic' => systolic,

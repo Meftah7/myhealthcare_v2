@@ -1,8 +1,3 @@
-// Booking journey guarantees (local Drift environment): draft invalidation,
-// account-scoped intent, one confirmation at a time, slot conflicts,
-// revoked dependent access at confirmation, and the bounded availability
-// summary used by doctor search. Uses the seeded synthetic test data.
-
 import 'package:drift/drift.dart' show BooleanExpressionOperators, OrderingTerm;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +15,6 @@ Future<String> _idOf(AppDatabase db, String email) async => (await (db.select(
   db.users,
 )..where((u) => u.email.equals(email))).getSingle()).id;
 
-/// A clinician with a schedule and the first future day with open slots.
 Future<(String staffId, String departmentId, List<OpenSlot> slots)> _openDay(
   ProviderContainer c,
   AppDatabase db,
@@ -82,7 +76,6 @@ void main() {
       expect(next.visitType, VisitType.newPatient);
       expect(next.reason, 'cough');
       expect(next.bookedForName, 'Sara');
-      // Re-selecting the same department changes nothing.
       expect(identical(base.withDepartment('d1'), base), isTrue);
     });
 
@@ -193,7 +186,6 @@ void main() {
           staffId: staffId,
         );
 
-        // The owner revokes access after the viewer entered the flow.
         await links.unlink(linkId: link.id, actingPatientId: owner);
 
         final result = await c
@@ -219,12 +211,10 @@ void main() {
       expect(before.windowDays, 21);
       expect(before.openSlotCount, greaterThan(0));
       expect(before.nextSlot, isNotNull);
-      // The summary's next slot is a real open slot.
       final day = before.nextSlot!.start;
       final sameDay = (await repo.openSlots(staffId, day)).valueOrNull!;
       expect(sameDay.map((s) => s.start), contains(before.nextSlot!.start));
 
-      // Booking a slot removes it from the summary's count.
       c.read(bookingDraftProvider.notifier).state = BookingRequestDraft(
         departmentId: deptId,
         staffId: staffId,
@@ -238,7 +228,6 @@ void main() {
       ], days: 21)).valueOrNull![staffId]!;
       expect(after.openSlotCount, before.openSlotCount - 1);
 
-      // Bounds: window and list size are capped.
       final capped = (await repo.availabilitySummaries([
         staffId,
       ], days: 400)).valueOrNull![staffId]!;

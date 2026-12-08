@@ -1,9 +1,3 @@
-/// Deterministic clinical risk detection (P5-01, P5-02).
-///
-/// Rules first, AI second — this runs with no API key and no network, so the
-/// staff dashboard is never empty. Each rule produces a [RiskFlag] with a
-/// stable [RiskFlag.dedupeKey] so the same finding isn't recorded twice, and a
-/// severity (info / warning / urgent) per P5-02.
 library;
 
 import '../../core/failures.dart';
@@ -29,8 +23,6 @@ class RiskDetectionService {
   final AppointmentRepository appointments;
   final RiskRepository risk;
 
-  /// Chronic conditions whose analytes we know how to treat — reused from the
-  /// mock AI's medication-gap check.
   static bool _hasMedFor(String condition, List<Medication> meds) {
     return !RiskSources.supportedCondition(condition) ||
         meds.any(
@@ -39,7 +31,6 @@ class RiskDetectionService {
         );
   }
 
-  /// Computes (but does not persist) the current risk flags for [patient].
   Future<List<RiskFlag>> scan(Patient patient) async {
     final now = DateTime.now();
     final pid = patient.id;
@@ -66,7 +57,6 @@ class RiskDetectionService {
       );
     }
 
-    // --- vitals ---------------------------------------------------------
     final vs = (await _unwrapList(vitals.forPatient(pid))).toList()
       ..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
     if (vs.isNotEmpty) {
@@ -111,7 +101,6 @@ class RiskDetectionService {
       }
     }
 
-    // --- labs ---------------------------------------------------------
     final recs = await _unwrapList(records.timeline(pid, limit: 40));
     for (final record in recs.where(
       (r) => r.occurredAt.isAfter(now.subtract(const Duration(days: 120))),
@@ -132,7 +121,6 @@ class RiskDetectionService {
       }
     }
 
-    // --- medication gaps ---------------------------------------------------
     final meds = await _unwrapList(medications.forPatient(pid));
     for (final c in patient.chronicConditions) {
       if (!_hasMedFor(c, meds)) {
@@ -146,7 +134,6 @@ class RiskDetectionService {
       }
     }
 
-    // --- overdue follow-up ---------------------------------------------------
     if (patient.chronicConditions.isNotEmpty && recs.isNotEmpty) {
       final last = recs.reduce(
         (a, b) => a.occurredAt.isAfter(b.occurredAt) ? a : b,
@@ -169,7 +156,6 @@ class RiskDetectionService {
     return flags;
   }
 
-  /// Runs [scan] and upserts each flag (dedupe-safe).
   Future<Result<int>> runAndPersist(Patient patient) {
     return Result.guardAsync(() async {
       final flags = await scan(patient);

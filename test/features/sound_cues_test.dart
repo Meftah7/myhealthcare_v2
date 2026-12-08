@@ -1,6 +1,3 @@
-// The bundled cue sounds: every enum entry points at a file that is actually
-// on disk under assets/, and each staff working status has its own cue.
-
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -36,7 +33,6 @@ void main() {
     );
     expect(cues[PresenceStatus.onBreak], AppSound.presenceOnBreak);
     expect(cues[PresenceStatus.offShift], AppSound.presenceOffShift);
-    // No two statuses share a sound.
     expect(cues.values.toSet(), hasLength(PresenceStatus.values.length));
   });
 }

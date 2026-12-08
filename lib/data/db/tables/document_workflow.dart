@@ -11,7 +11,6 @@ class ScopedGrants extends Table {
   TextColumn get permission => text()();
   TextColumn get scope => text()();
 
-  /// Empty only for clinic scope; otherwise a patient or department id.
   TextColumn get scopeId => text()();
   TextColumn get grantedBy => text().references(Users, #id)();
   DateTimeColumn get startsAt => dateTime()();
@@ -62,7 +61,6 @@ class DocumentRequests extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// Content snapshots are insert-only. Revocation and rendering are separate.
 @DataClassName('IssuedDocumentVersionRow')
 class IssuedDocumentVersions extends Table {
   TextColumn get id => text()();
@@ -153,9 +151,6 @@ class TaskHistory extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// A front-desk administrative confirmation that a released copy matches an
-/// issued, valid version. Recorded separately from clinical signing: it never
-/// issues, signs or changes a document.
 @DataClassName('DocumentCopyConfirmationRow')
 class DocumentCopyConfirmations extends Table {
   TextColumn get id => text()();
@@ -165,7 +160,6 @@ class DocumentCopyConfirmations extends Table {
   TextColumn get confirmedBy => text().references(Users, #id)();
   TextColumn get reason => text().withLength(min: 1, max: 500)();
 
-  /// SHA-256 of the stored artifact the confirmation was made against.
   TextColumn get artifactSha256 => text()();
   TextColumn get idempotencyKey => text().unique()();
   DateTimeColumn get confirmedAt => dateTime()();

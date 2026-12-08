@@ -1,5 +1,3 @@
-// Explicit staff roles: validated job titles, one permission set per role,
-// and no clinical grants for a missing or unknown title.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
 import 'package:myhealthcare/core/failures.dart';

@@ -1,5 +1,3 @@
-/// Shown right after signing in with a temporary password: nothing else opens
-/// until the account holder chooses their own.
 library;
 
 import 'package:flutter/material.dart';

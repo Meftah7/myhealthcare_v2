@@ -1,9 +1,3 @@
-/// Building blocks for every staff role's Home tab, in the patient Home's
-/// visual language: the same page frame and inset, one compact greeting
-/// header, one primary work card, compact figures and a tools list.
-///
-/// Purely presentational except for the header (who is signed in) and the
-/// tools list (where each tool lives); role screens pass data and callbacks.
 library;
 
 import 'dart:async';
@@ -24,9 +18,6 @@ import '../../tasks/presentation/task_detail_screen.dart' show workText;
 import 'staff_navigation.dart';
 import 'staff_top_actions.dart';
 
-/// The staff Home page frame — the patient Home's [PatientPageScaffold]
-/// (inset, width cap, bottom clearance above the bar) with the compact staff
-/// header. Re-tapping Home scrolls back to the top.
 class StaffHomeScaffold extends StatefulWidget {
   const StaffHomeScaffold({
     required this.children,
@@ -84,8 +75,6 @@ class _StaffHomeScaffoldState extends State<StaffHomeScaffold> {
   );
 }
 
-/// The staff greeting: "Role · Department" under the name, beside the account
-/// avatar (opens Settings) and the notification and theme controls.
 class StaffHomeHeader extends ConsumerWidget {
   const StaffHomeHeader({super.key});
 
@@ -116,8 +105,6 @@ class StaffHomeHeader extends ConsumerWidget {
   }
 }
 
-/// One greeting and one line beneath it — two lines in all — between the
-/// account avatar and the screen's top-bar controls.
 class GreetingHeader extends StatelessWidget {
   const GreetingHeader({
     required this.name,
@@ -130,7 +117,6 @@ class GreetingHeader extends StatelessWidget {
     super.key,
   });
 
-  /// Full name, for the avatar's initials.
   final String name;
   final String greetingName;
   final String? line;
@@ -187,8 +173,6 @@ class GreetingHeader extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: Space.sm),
       child: LayoutBuilder(
         builder: (context, box) {
-          // Large text on a narrow phone: controls on one row, the greeting
-          // and its line full width beneath, so no word is squeezed apart.
           final stacked =
               box.maxWidth < MediaQuery.textScalerOf(context).scale(340);
           if (stacked) {
@@ -215,7 +199,6 @@ class GreetingHeader extends StatelessWidget {
   }
 }
 
-/// A status shown as words plus a colour family — never colour alone.
 class StaffStatus {
   const StaffStatus(this.label, {this.accent = PatientAccent.blue, this.icon});
 
@@ -226,8 +209,6 @@ class StaffStatus {
   Widget badge() => StatusBadge(label, accent: accent, icon: icon);
 }
 
-/// The one primary work card at the top of Home: what this person does next,
-/// and the button that does it.
 class StaffWorkCard extends StatelessWidget {
   const StaffWorkCard({
     required this.overline,
@@ -248,7 +229,6 @@ class StaffWorkCard extends StatelessWidget {
   final String overline;
   final IconData icon;
 
-  /// The patient / item name; null shows [emptyMessage] instead.
   final String? title;
   final List<String> lines;
   final StaffStatus? status;
@@ -259,7 +239,6 @@ class StaffWorkCard extends StatelessWidget {
   final bool busy;
   final String? emptyMessage;
 
-  /// Tints the card for something happening now (an ongoing visit).
   final bool highlight;
 
   @override
@@ -357,7 +336,6 @@ class StaffWorkCard extends StatelessWidget {
   }
 }
 
-/// One compact figure: what it counts, the number, and where it leads.
 class StaffFigure {
   const StaffFigure({
     required this.label,
@@ -376,8 +354,6 @@ class StaffFigure {
   final PatientAccent accent;
 }
 
-/// Four compact figures: one row on wide windows, two by two on phones, one
-/// per row when large text needs the width. Cards grow vertically.
 class StaffFigureGrid extends StatelessWidget {
   const StaffFigureGrid(this.items, {super.key});
 
@@ -453,7 +429,6 @@ class StaffFigureGrid extends StatelessWidget {
   }
 }
 
-/// Two soft actions side by side, stacked when large text needs the width.
 class StaffActionPair extends StatelessWidget {
   const StaffActionPair({required this.actions, super.key});
 
@@ -501,7 +476,6 @@ class StaffActionPair extends StatelessWidget {
   );
 }
 
-/// One tool on Home: icon, title, hint, and what opening it does.
 class StaffTool {
   const StaffTool(this.icon, this.title, this.hint, this.onTap, {this.key});
 
@@ -512,8 +486,6 @@ class StaffTool {
   final Key? key;
 }
 
-/// The role tools that used to sit behind "My work" and Quick Access, kept
-/// one tap from Home. Schedule, Chat and Settings are tabs, so not repeated.
 List<StaffTool> staffTools(
   BuildContext context, {
   List<StaffTool> leading = const [],
@@ -566,7 +538,6 @@ List<StaffTool> staffTools(
   ];
 }
 
-/// The tools as one rounded card of patient discovery rows.
 class StaffToolsCard extends StatelessWidget {
   const StaffToolsCard(this.tools, {super.key});
 
@@ -601,7 +572,6 @@ class StaffToolsCard extends StatelessWidget {
   }
 }
 
-/// A list of rows in one rounded card, with an empty message.
 class StaffListCard extends StatelessWidget {
   const StaffListCard({
     required this.children,
@@ -650,8 +620,6 @@ class StaffListCard extends StatelessWidget {
   }
 }
 
-/// One row in a [StaffListCard]: a time / tag box, a name, detail text, an
-/// optional status and an optional trailing action. Grows with large text.
 class StaffRow extends StatelessWidget {
   const StaffRow({
     required this.title,
@@ -674,10 +642,8 @@ class StaffRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
 
-  /// Quieter text for finished work (completed visits).
   final bool muted;
 
-  /// A tinted time box for work happening now.
   final bool emphasis;
 
   @override
@@ -779,7 +745,6 @@ class StaffRow extends StatelessWidget {
   }
 }
 
-/// Appointment status as words + colour family.
 StaffStatus appointmentStatus(BuildContext context, AppointmentStatus s) {
   String t(String en, String ar) => workText(context, en, ar);
   return switch (s) {

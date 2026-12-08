@@ -1,7 +1,3 @@
-// The clinician's calendar (P5-12, calendar rebuild): the day timeline with
-// its live "now" line, stepping a day at a time, and drilling up to the month
-// grid and the year of mini-months and back down again.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,7 +82,6 @@ void main() {
     final today = dayOf(DateTime.now());
     expect(container.read(scheduleFocusedDayProvider), today);
 
-    // Hour rules are labelled, and "now" is marked to the minute.
     expect(find.text('09:00'), findsWidgets);
     expect(
       find.text(DateFormat('HH:mm').format(DateTime.now())),
@@ -139,22 +134,18 @@ void main() {
 
     final now = DateTime.now();
 
-    // Top-left steps up to the month.
     await tester.tap(find.text(DateFormat('MMM').format(now)).first);
     await _settle(tester);
     expect(container.read(scheduleViewProvider), ScheduleView.month);
     expect(find.text(DateFormat('MMMM yyyy').format(now)), findsOneWidget);
 
-    // Top-left now says the year, and opens it.
     await tester.tap(find.text('${now.year}').first);
     await _settle(tester);
     expect(container.read(scheduleViewProvider), ScheduleView.year);
-    // Twelve mini-months.
     expect(find.text('Jan'), findsOneWidget);
     expect(find.text('Dec'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Tapping a month drills back down to it.
     await tester.tap(find.text('Jan'));
     await _settle(tester);
     expect(container.read(scheduleViewProvider), ScheduleView.month);

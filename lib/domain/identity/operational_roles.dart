@@ -10,7 +10,6 @@ enum OperationalRole {
 
 enum GrantScope { clinic, patient, department }
 
-/// Presets are grant suggestions, never automatic account privileges.
 abstract final class OperationalRoles {
   static const permissions = <OperationalRole, Set<Permission>>{
     OperationalRole.clinicAdministrator: {

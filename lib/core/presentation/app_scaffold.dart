@@ -1,11 +1,3 @@
-/// The one screen shell (DESIGN.md §5.2).
-///
-/// Before this existed every screen hand-rolled the same five layers —
-/// `Scaffold` → `AppBar` → `RefreshIndicator` → `Center` + `ConstrainedBox`
-/// → `ListView` + padding — and drifted a little each time: nine screens
-/// forgot the max-width centring, the scroll padding came in two flavours, and
-/// only a handful wired pull-to-refresh. [AppScaffold] owns all of it, so a
-/// screen declares *what* is on it and nothing about how the page is framed.
 library;
 
 import 'dart:math' as math;
@@ -15,8 +7,6 @@ import 'package:flutter/material.dart';
 import '../../app/theme/theme.dart';
 import 'readable_label.dart';
 
-/// Lets any page inside a shell open the shell's navigation drawer — the
-/// outer Scaffold's, so a page's own nested Scaffold cannot swallow it.
 class ShellDrawerScope extends InheritedWidget {
   const ShellDrawerScope({
     required this.open,
@@ -36,8 +26,6 @@ class ShellDrawerScope extends InheritedWidget {
       showMenu != oldWidget.showMenu;
 }
 
-/// The menu button that opens the shell drawer (tooltip + 48dp target), or
-/// nothing outside a drawer-carrying shell.
 class ShellMenuButton extends StatelessWidget {
   const ShellMenuButton({super.key});
 
@@ -53,9 +41,6 @@ class ShellMenuButton extends StatelessWidget {
   }
 }
 
-/// Marks a page that used to be a bottom-navigation root but is now reached
-/// from Home's Quick Access. When such a page is the root of its stack, the
-/// [AppScaffold] shows a back arrow that returns to Home instead of none.
 class ReturnHomeScope extends InheritedWidget {
   const ReturnHomeScope({
     required this.onReturn,
@@ -72,11 +57,6 @@ class ReturnHomeScope extends InheritedWidget {
   bool updateShouldNotify(ReturnHomeScope oldWidget) => false;
 }
 
-/// Bumped by the shell when the active navigation destination is tapped a
-/// second time; every [AppScaffold] below it scrolls back to the top.
-///
-/// An [InheritedNotifier] rather than a callback registry so a screen picks the
-/// signal up just by being in the tree, and drops it just by leaving.
 class ScrollToTopSignal extends InheritedNotifier<ValueNotifier<int>> {
   const ScrollToTopSignal({
     required ValueNotifier<int> super.notifier,
@@ -88,17 +68,6 @@ class ScrollToTopSignal extends InheritedNotifier<ValueNotifier<int>> {
       context.dependOnInheritedWidgetOfExactType<ScrollToTopSignal>()?.notifier;
 }
 
-/// The app's screen shell. Supply exactly one of [children], [slivers] or
-/// [body].
-///
-/// * [children] — the common case: a vertical list of sections, gutter and
-///   scroll padding applied, entrance stagger for free.
-/// * [slivers] — when a screen needs a sticky header, a `SliverGrid`, or a
-///   `SliverList.builder` for a long list. Horizontal gutter is applied to each
-///   sliver; vertical padding is added as leading/trailing spacers.
-/// * [body] — the escape hatch for screens that manage their own scrolling
-///   (a calendar grid, a chat thread). Only the `Scaffold` + `AppBar` are
-///   provided; centring and padding are the caller's.
 class AppScaffold extends StatefulWidget {
   const AppScaffold({
     this.title,
@@ -128,13 +97,8 @@ class AppScaffold extends StatefulWidget {
          'Supply exactly one of children, slivers or body.',
        );
 
-  /// Screen title. Rendered with the AppBar's `titleLarge` — deliberately not
-  /// scaled up on wide windows: the toolbar is chrome, and a screen that wants
-  /// a large heading puts one in its content (see the dashboards' greeting).
   final String? title;
 
-  /// Replaces [title] entirely — e.g. [AppBrandLockup] on the role home
-  /// screens, or a title plus a status line.
   final Widget? titleWidget;
 
   final List<Widget>? actions;
@@ -142,8 +106,6 @@ class AppScaffold extends StatefulWidget {
   final Widget? leading;
   final bool automaticallyImplyLeading;
 
-  /// Wires pull-to-refresh. Ignored in [body] mode, where the caller owns the
-  /// scrollable.
   final Future<void> Function()? onRefresh;
 
   final List<Widget>? children;
@@ -153,26 +115,16 @@ class AppScaffold extends StatefulWidget {
   final Widget? floatingActionButton;
   final FloatingActionButtonLocation? floatingActionButtonLocation;
 
-  /// Overrides the standard scroll padding. Leave null for the house value:
-  /// the window-size gutter on both sides, `Space.md` above and `Space.xxl`
-  /// below (room for the bottom nav bar and the FAB).
   final EdgeInsets? padding;
 
   final double maxContentWidth;
 
-  /// Fade-and-rise the [children] into place on first build. Off for screens
-  /// whose content is already animated by something else.
   final bool stagger;
 
-  /// Centre and cap [body] the way [children] is centred and capped. Off when
-  /// the body genuinely wants the full window (a two-pane split, a calendar).
   final bool centerBody;
 
-  /// Figma redesign header for a role's top-level tabs: a tall pale-blue
-  /// panel with rounded bottom corners and a large bold [title].
   final bool hero;
 
-  /// Small line above the hero title ("Good morning", "Today").
   final String? heroOverline;
 
   @override
@@ -235,7 +187,6 @@ class _AppScaffoldState extends State<AppScaffold> {
       content = _capped(
         CustomScrollView(
           controller: _controller,
-          // Always scrollable so pull-to-refresh works on a short page.
           physics: widget.onRefresh == null
               ? null
               : const AlwaysScrollableScrollPhysics(),
@@ -257,8 +208,6 @@ class _AppScaffoldState extends State<AppScaffold> {
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // Patient pages share Home's header: the canvas with a bold charcoal
-    // title. Staff/admin share those colours and preserve their header shape.
     final patientLook = theme.extension<PatientPalette>();
     final headerBg = patientLook?.canvas ?? scheme.primaryContainer;
     final headerFg = patientLook?.text ?? scheme.onPrimaryContainer;
@@ -302,8 +251,6 @@ class _AppScaffoldState extends State<AppScaffold> {
       );
     }
 
-    // Measure the actual heading at the user's text size. Long titles wrap
-    // instead of disappearing behind an ellipsis or a fixed-height toolbar.
     var toolbarHeight = 96.0;
     if (hero && widget.title != null) {
       final hasLeading =
@@ -337,8 +284,6 @@ class _AppScaffoldState extends State<AppScaffold> {
       painter.dispose();
     }
 
-    // Put the title below the action row when a small phone cannot carry both.
-    // The header has natural text height and can scroll in a short viewport.
     var readableHeader = false;
     if (size.isCompact && hasAppBar) {
       final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -507,10 +452,6 @@ class _AppScaffoldState extends State<AppScaffold> {
     ];
   }
 
-  /// Wraps each child in an [AppEntrance] with an ascending index. Spacers are
-  /// passed through untouched and don't consume a stagger slot — otherwise the
-  /// `SizedBox`es between sections would eat the whole cascade before the
-  /// second card ever moved.
   List<Widget> _staggered(List<Widget> children) {
     if (!widget.stagger) return children;
     var index = 0;
@@ -524,17 +465,8 @@ class _AppScaffoldState extends State<AppScaffold> {
   }
 }
 
-/// Brand name, exactly as displayed. Lowercase by design.
 const kBrandName = 'myhealth';
 
-/// The approved myhealth mark (navy rounded square, white crescent, teal M
-/// with stethoscope), drawn from `assets/branding/myhealth-logo.png` at its
-/// own aspect ratio. Every place the logo appears ([AppBrandLockup], the
-/// shell rail, the splash, the sign-in screens) goes through this widget.
-///
-/// The image is the same in light and dark themes — it is never tinted or
-/// inverted. Pass [decorative] when adjacent text already says "myhealth",
-/// so screen readers do not announce the brand twice.
 class AppLogo extends StatelessWidget {
   const AppLogo({
     this.height,
@@ -568,15 +500,9 @@ class AppLogo extends StatelessWidget {
   }
 }
 
-/// The product mark — logo plus wordmark — for the role home screens' app bar.
-///
-/// Shared so the patient, staff and admin dashboards open with the same
-/// lockup instead of one showing the brand and the other two repeating the
-/// word "Dashboard" above an in-content greeting that already says it.
 class AppBrandLockup extends StatelessWidget {
   const AppBrandLockup({this.subtitle, super.key});
 
-  /// An optional second line — the role, or the signed-in department.
   final String? subtitle;
 
   @override
@@ -585,11 +511,8 @@ class AppBrandLockup extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // The wordmark beside it announces the brand.
         const AppLogo(height: 28, decorative: true),
         const SizedBox(width: Space.xs),
-        // Flexible so the wordmark ellipsises on a narrow phone rather than
-        // colliding with the top-bar action buttons.
         Flexible(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -611,10 +534,6 @@ class AppBrandLockup extends StatelessWidget {
   }
 }
 
-/// The date overline + greeting that opens each role's home screen.
-///
-/// One component so the three dashboards can't drift apart, and so the
-/// heading scales with the window instead of being pinned to one size.
 class PageGreeting extends StatelessWidget {
   const PageGreeting({
     required this.greeting,
@@ -632,7 +551,6 @@ class PageGreeting extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // The small line sets context, the big line is the thing you read.
         ReadableLabel(
           overline.toUpperCase(),
           style: theme.textTheme.labelSmall?.copyWith(

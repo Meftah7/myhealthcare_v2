@@ -1,5 +1,3 @@
-// Card-entry helpers: digit grouping, expiry auto-slash, brand detection.
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/utils/card_input.dart';

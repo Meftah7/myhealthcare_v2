@@ -1,6 +1,3 @@
-/// A patient's request to reset a forgotten password (see
-/// `PasswordResetRequests` for why this is a queued admin action rather than
-/// a self-service email/SMS link).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';

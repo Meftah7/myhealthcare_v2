@@ -1,4 +1,3 @@
-/// Admin → audit log viewer (P5-17). Read-only feed of the audit trail.
 library;
 
 import 'package:flutter/material.dart';
@@ -27,9 +26,6 @@ class AuditLogScreen extends ConsumerWidget {
     final entries = ref.watch(auditLogProvider);
     final hasMore =
         ref.watch(auditLogPageProvider).valueOrNull?.hasMore ?? false;
-    // Read once here, on this widget's own context — not inside `itemBuilder`
-    // below, whose `context` parameter shadows this one and won't reliably
-    // rebuild already-realized rows on an in-session theme toggle otherwise.
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return AppScaffold(
@@ -83,8 +79,6 @@ class AuditLogScreen extends ConsumerWidget {
                   };
                   return AppCard(
                     padding: const EdgeInsets.all(Space.md),
-                    // Opens the related record only where an administrator
-                    // is authorized; clinical entries have no link.
                     onTap: link == null ? null : () => context.push(link),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,8 +126,6 @@ class AuditLogScreen extends ConsumerWidget {
   }
 }
 
-/// The admin screen for an audited entity, or `null` when there is none an
-/// administrator may open (clinical notes, vitals, messages…).
 String? auditLink(String entityType, String? entityId) => switch (entityType) {
   'account' || 'patient' when entityId != null =>
     '${AppRoutes.adminUsers}/${Uri.encodeComponent(entityId)}',

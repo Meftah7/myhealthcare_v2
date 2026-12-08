@@ -1,6 +1,3 @@
-// MyHealth Terms / Privacy: owner-replaceable content, honest draft state,
-// signed-out access, both languages.
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -17,7 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_database.dart';
 
-/// An asset bundle serving an approved config (test data only).
 class _ApprovedBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) => rootBundle.load(key);
@@ -60,11 +56,9 @@ void main() {
       }
     }
     final en = await loadPolicy(rootBundle, PolicyKind.privacy, 'en');
-    // No invented operator or compliance claims in the draft.
     final text = en.blocks.map((b) => b.text).join(' ');
     expect(text, contains('[operator legal name — to be supplied]'));
     expect(text.toLowerCase(), isNot(contains('compliant')));
-    // An unknown language falls back to English.
     final fr = await loadPolicy(rootBundle, PolicyKind.terms, 'fr');
     expect(
       fr.title,
@@ -105,7 +99,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 80));
     }
     expect(find.byType(PolicyScreen), findsOneWidget);
-    // Asset loading completes on the real event loop.
     for (
       var i = 0;
       i < 20 &&

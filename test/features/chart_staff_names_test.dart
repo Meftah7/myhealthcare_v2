@@ -1,6 +1,3 @@
-// The chart's Visits and Care team tabs name staff members instead of showing
-// their internal account ids.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,7 +26,6 @@ void main() {
 
     final (c, db) = (await tester.runAsync(seededContainer))!;
     await tester.runAsync(() => signInAs(c, 'staff1@myhealth.demo'));
-    // A patient this doctor has seen, who also gets them on the care team.
     final visit = (await tester.runAsync(
       () =>
           (db.select(db.appointments)

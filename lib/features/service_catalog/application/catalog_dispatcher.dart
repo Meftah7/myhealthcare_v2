@@ -1,5 +1,3 @@
-/// Opens a [CatalogItem] — the one place catalogue actions are dispatched, so
-/// widgets never embed routing strings or access logic.
 library;
 
 import 'dart:async';
@@ -42,20 +40,14 @@ Future<void> openCatalogItem(
   }
 }
 
-/// Explain a report: straight to the file picker; the document is attached
-/// in the Care Navigator (which opens) and read on the device. The summary
-/// is made when the patient taps Summarize.
 Future<void> startReportExplanation(BuildContext context, WidgetRef ref) =>
     pickDocumentForAssistant(ref);
 
-/// A planned extension: says plainly it is future work and not part of this
-/// version — no data, no pretend service.
 Future<void> showFutureWorkSheet(BuildContext context, CatalogItem item) {
   final t = AppLocalizations.of(context)!;
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    // Scrollable so a short screen or large text never clips the sheet.
     isScrollControlled: true,
     builder: (sheet) => SafeArea(
       child: SingleChildScrollView(
@@ -109,7 +101,6 @@ Future<void> showUnavailableSheet(BuildContext context, CatalogItem item) {
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    // Scrollable so a short screen or large text never clips the sheet.
     isScrollControlled: true,
     builder: (sheet) => SafeArea(
       child: SingleChildScrollView(
@@ -156,7 +147,6 @@ Future<void> showUnavailableSheet(BuildContext context, CatalogItem item) {
   );
 }
 
-/// Retained assistance entry point; opens the dedicated emergency page.
 Future<void> showEmergencySheet(BuildContext context) async {
   await context.push(AppRoutes.patientEmergency);
 }

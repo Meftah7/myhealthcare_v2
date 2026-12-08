@@ -52,7 +52,6 @@ StaffTask task(
   dueAt: dueAt,
 );
 
-/// Inject a failed second write while retaining real persistence for the first.
 class FailingTasks implements TaskRepository {
   FailingTasks(this.delegate, {this.failAt = 2});
   final TaskRepository delegate;

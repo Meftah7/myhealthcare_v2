@@ -1,9 +1,3 @@
-// The three onboarding screens at a 320 × 568 phone, in English and Arabic:
-// card, text, page dots and buttons all fit without scrolling at the standard
-// text size, the heading stays put between pages, the buttons mirror in
-// Arabic, and large accessibility text scrolls while the buttons stay on
-// screen.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,8 +52,6 @@ const _ar = (
 String _progress(String locale, int page) =>
     locale == 'ar' ? 'الصفحة $page من 3' : 'Page $page of 3';
 
-/// The app's real fonts, so text wraps — and the 320 × 568 fit is measured —
-/// as on a phone (the test default font has much wider glyphs).
 Future<void> _loadFonts() async {
   Future<void> family(String name, List<String> assets) async {
     final loader = FontLoader(name);
@@ -114,7 +106,6 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// The vertical scroll position of the page currently shown.
 ScrollPosition _pageScroll(WidgetTester tester, String title) => tester
     .state<ScrollableState>(
       find
@@ -141,7 +132,6 @@ void _expectFits(
   expect(bodyRect.bottom, lessThanOrEqualTo(navTop), reason: 'body vs nav');
   expect(screen.contains(card.topLeft), isTrue);
   expect(titleRect.center.dx, moreOrLessEquals(160, epsilon: 1));
-  // No scrolling needed at the standard text size.
   expect(_pageScroll(tester, title).maxScrollExtent, 0, reason: title);
 }
 
@@ -187,7 +177,6 @@ void main() {
           expect(r.bottom, lessThanOrEqualTo(568));
           expect(r.height, greaterThanOrEqualTo(48));
         }
-        // Skip at the reading start, the primary button at the end.
         final skipX = tester.getCenter(skip).dx;
         final primaryX = tester.getCenter(primary).dx;
         expect(

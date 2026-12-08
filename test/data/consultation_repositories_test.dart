@@ -1,6 +1,3 @@
-// Walk-in queue + doctor→admin referral request repositories, plus the new
-// appointment status transitions, on an in-memory database.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
 import 'package:myhealthcare/data/repositories/appointment_repository_impl.dart';
@@ -140,7 +137,6 @@ void main() {
         ticketTag: 'C-9',
       )).valueOrNull!;
 
-      // openWalkInVisit already lands in-progress; drive a normal one instead.
       await h.appts.markCalledIn(
         appt.id,
         staffId: h.doctorId,
@@ -168,8 +164,6 @@ void main() {
   });
 }
 
-/// A minimal seeded harness: one patient, one doctor (in a department), one
-/// admin, one department.
 class AppDatabaseHarness {
   AppDatabaseHarness._(this._db);
 

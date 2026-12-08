@@ -78,8 +78,6 @@ void main() {
       await settle(tester);
       c.read(routerProvider).go(AppRoutes.staffDashboard);
       await settle(tester);
-      // One primary work card, four figures, then today's schedule grouped
-      // Ongoing / Upcoming / Completed.
       expect(find.byKey(const ValueKey('staff-work-card')), findsOneWidget);
       expect(find.text('Visits today'), findsOneWidget);
       await tester.scrollUntilVisible(

@@ -1,4 +1,3 @@
-/// Drift-backed [WalkInTicketRepository] and [ReferralRequestRepository].
 library;
 
 import 'dart:convert';
@@ -201,8 +200,6 @@ class WalkInTicketRepositoryImpl implements WalkInTicketRepository {
     IdempotencyKey? idempotencyKey,
   }) {
     return Result.guardAsync(() async {
-      // A clinician sends a patient they are seeing to a department desk;
-      // an administrator does it when actioning an internal referral.
       final actor = await _access.assertActor(
         r.createdByStaffId,
         entityType: 'walk_in',
@@ -261,7 +258,6 @@ class WalkInTicketRepositoryImpl implements WalkInTicketRepository {
     });
   }
 
-  /// `[department letter]-[count of that department's walk-ins today, + 1]`.
   Future<String> _issueTag(String departmentId, String departmentName) async {
     final now = DateTime.now();
     final dayStart = DateTime(now.year, now.month, now.day);
@@ -340,9 +336,6 @@ class WalkInTicketRepositoryImpl implements WalkInTicketRepository {
         entityType: 'walk_in',
         entityId: id,
       );
-      // Conditional claim: only an open, unclaimed ticket (at the version the
-      // caller saw) changes. When two clinicians race, one write matches and
-      // the other matches nothing.
       final claimed =
           await (_db.update(_db.walkInTickets)..where(
                 (t) =>
@@ -690,8 +683,6 @@ class ReferralRequestRepositoryImpl implements ReferralRequestRepository {
     });
   }
 
-  /// Allowed referral steps. `actioned` (the older one-step "referred out")
-  /// is still reachable through [decide].
   static const _referralSteps =
       <ReferralRequestStatus, Set<ReferralRequestStatus>>{
         ReferralRequestStatus.pending: {
@@ -784,8 +775,6 @@ class ReferralRequestRepositoryImpl implements ReferralRequestRepository {
           );
         }
         if (status == ReferralRequestStatus.clarificationRequested) {
-          // The requesting clinician owes the answer; tell them through the
-          // outbox, only if the step commits.
           await _outbox.enqueueNotification(
             NewNotification(
               recipientId: current.requestedByStaffId,
@@ -871,8 +860,6 @@ class ReferralRequestRepositoryImpl implements ReferralRequestRepository {
     });
   }
 
-  /// A referral's owner must be an active staff member or administrator —
-  /// never blank, a patient, or a deactivated account.
   Future<void> _requireOwner(String accountId) async {
     final user = await (_db.select(
       _db.users,
@@ -896,9 +883,6 @@ class ReferralRequestRepositoryImpl implements ReferralRequestRepository {
   }
 }
 
-/// Encounter finalization (Phase 4). Owns what used to be written straight
-/// from the consultation screen's controller, so the "one transaction, at
-/// most once" rule is enforced where the data lives.
 class EncounterRepositoryImpl implements EncounterRepository {
   EncounterRepositoryImpl(
     this._db, {
@@ -933,8 +917,6 @@ class EncounterRepositoryImpl implements EncounterRepository {
 
   static const _scope = 'encounter.finalize';
 
-  /// One signed note per appointment; the id is derived from it so even a
-  /// retry with a fresh key after a crash lands on the same row.
   static String signedNoteIdFor(String appointmentId) =>
       'signed_$appointmentId';
 
@@ -945,7 +927,6 @@ class EncounterRepositoryImpl implements EncounterRepository {
   }) {
     return Result.guardAsync(() async {
       final r = request;
-      // Nurses draft; only a clinician who may sign finalizes.
       await _access.actAsStaff(
         r.staffId,
         Permission.signEncounter,
@@ -1028,8 +1009,6 @@ class EncounterRepositoryImpl implements EncounterRepository {
               .into(_db.medications)
               .insert(
                 MedicationsCompanion.insert(
-                  // Deterministic per encounter + line, so no path can ever
-                  // file the same order twice.
                   id: 'med_${r.appointmentId}_$i',
                   patientId: appt.patientId,
                   name: m.name.trim(),
@@ -1064,7 +1043,6 @@ class EncounterRepositoryImpl implements EncounterRepository {
           completedAt: now,
           language: Intl.getCurrentLocale().startsWith('ar') ? 'ar' : 'en',
         )).id;
-        // A walk-in visit closes its ticket too.
         _throwIfErr(await _walkIns.resolveByAppointment(r.appointmentId));
         await (_db.delete(
           _db.encounterDrafts,
@@ -1085,7 +1063,6 @@ class EncounterRepositoryImpl implements EncounterRepository {
         return noteId;
       });
       if (documentId case final id?) {
-        // The issued snapshot is durable. The patient or clinic can retry rendering.
         await _documents.render(id);
       }
       return _load(noteId);

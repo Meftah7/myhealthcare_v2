@@ -1,4 +1,3 @@
-/// Drift-backed [DocumentVerificationRepository].
 library;
 
 import 'dart:convert';
@@ -24,7 +23,6 @@ class DocumentVerificationRepositoryImpl
   final AppDatabase _db;
   final AccessPolicy _access;
 
-  // No 0/O or 1/I/L, so a code read off paper is typed correctly.
   static const _alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
   static final _random = Random.secure();
 
@@ -33,7 +31,6 @@ class DocumentVerificationRepositoryImpl
     (_) => _alphabet[_random.nextInt(_alphabet.length)],
   ).join();
 
-  /// `ABCDE-FGHJK` for printing.
   static String format(String code) =>
       code.length == 10 ? '${code.substring(0, 5)}-${code.substring(5)}' : code;
 
@@ -324,8 +321,6 @@ class DocumentVerificationRepositoryImpl
         )..where((v) => v.id.equals(versionId))).getSingle();
         final patient =
             jsonDecode(version.patientSnapshotJson) as Map<String, dynamic>;
-        // Operational verification never exposes clinical content merely
-        // because the account is an administrator or document-desk worker.
         final clinical =
             row.documentType == ExportDocument.financeStatement.name
             ? (await _access.principal())?.can(Permission.manageBilling) ==

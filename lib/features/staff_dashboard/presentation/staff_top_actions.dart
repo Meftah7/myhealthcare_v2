@@ -6,7 +6,6 @@ import '../../../domain/enums.dart';
 import '../../patient_home/presentation/notifications_button.dart';
 import '../../settings/presentation/theme_mode_icon_toggle.dart';
 
-/// Notifications and the persisted patient theme remain visible on phones.
 class StaffTopActions extends StatelessWidget {
   const StaffTopActions({super.key});
   @override
@@ -19,7 +18,6 @@ class StaffTopActions extends StatelessWidget {
   );
 }
 
-/// Presentation metadata for a [PresenceStatus] — dot colour, icon, label.
 ({Color color, IconData icon, String label}) presenceMeta(
   BuildContext context,
   PresenceStatus status,

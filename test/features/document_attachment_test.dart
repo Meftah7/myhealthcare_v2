@@ -1,6 +1,3 @@
-// Synthetic document fixtures: local reading and checks, and the rule that only
-// documents MyHealth issued (verified on this device) are explained.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -87,7 +84,6 @@ Future<int> _uploads() async =>
             .get())
         .length;
 
-/// Every status the attachment passed through.
 List<AttachmentStatus> _track(ProviderContainer c) {
   final seen = <AttachmentStatus>[];
   c.listen<ChatAttachment?>(documentAttachmentProvider, (_, next) {
@@ -98,7 +94,6 @@ List<AttachmentStatus> _track(ProviderContainer c) {
   return seen;
 }
 
-/// Pumps with real time passing until [done] holds, or fails after [limit].
 Future<void> _waitUntil(
   WidgetTester tester,
   bool Function() done, {
@@ -118,8 +113,6 @@ Future<void> _waitUntil(
 const _refusal =
     "I'm sorry, but I can only analyze official documents issued by MyHealth.";
 
-/// Registers [bytes] as a PDF this app exported for one of [patientId]'s lab
-/// results — what patient_documents.dart records when it builds one.
 Future<String> _exported(
   ProviderContainer c,
   Uint8List bytes, {
@@ -351,7 +344,6 @@ void main() {
       expect(sent.facts.type, 'releasedLabReport');
       expect(sent.arabic, isNull, reason: "the document's own language");
       expect(sent.facts.content['tests'] as List, isNotEmpty);
-      // Only the record's facts leave the device: no name, ID or file text.
       final json = jsonEncode(sent.facts.toJson());
       final me = c.read(currentUserProvider)!;
       for (final private in [
@@ -367,7 +359,6 @@ void main() {
       expect(state.messages.last.text, contains('I have reviewed your'));
       expect(state.messages.last.kind, ChatKind.live);
 
-      // A follow-up stays with this document.
       c.read(careNavigatorProvider.notifier).send('Is anything abnormal?');
       await _settle();
       expect(fake.records.last.question, 'Is anything abnormal?');
@@ -381,7 +372,6 @@ void main() {
     final attachment = c.read(documentAttachmentProvider.notifier);
     final bytes = await _pdf(['Synthetic export', 'HbA1c 7.9 % High']);
     await _exported(c, bytes);
-    // One byte added: no longer the file MyHealth built.
     await attachment.attach('edited.pdf', Uint8List.fromList([...bytes, 0x0a]));
     await attachment.send();
     await _settle();
@@ -502,7 +492,6 @@ void main() {
       expect(fake.records.single.facts.content['panel'], lab.title);
       expect(c.read(careNavigatorProvider).reportContext!.verified, isNotNull);
 
-      // The stored record determines whether it came from outside MyHealth.
       await (_db.update(_db.medicalRecords)..where((r) => r.id.equals(labId)))
           .write(const MedicalRecordsCompanion(uploadedByPatient: Value(true)));
       await navigator.explainDocument(lab);
@@ -686,8 +675,6 @@ void main() {
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 80));
       }
-      // The file is one this app exported, so MyHealth AI explains the
-      // record's facts — never the file or its text, never the name or CPR.
       expect(requests.map((r) => r.path), [
         '/v1/assistant/document/explain-record',
       ]);
@@ -737,8 +724,6 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('assistant-send')));
       await _waitUntil(tester, () => requests.length >= 2);
       expect(requests, hasLength(2));
-      // An app question goes to MyHealth AI: the typed CPR is redacted, and
-      // nothing from the document is sent — only that one is open.
       expect(requests.last.path, '/v1/assistant');
       final body = (requests.last.body as Map).cast<String, Object?>();
       expect(body['role'], 'patient');

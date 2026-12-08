@@ -33,8 +33,6 @@ class StaffRolePatients extends ConsumerWidget {
       };
 }
 
-/// Chat is the fourth tab for every role; what each person may open is
-/// decided by the repositories behind [StaffChatScreen].
 class StaffRoleChat extends StatelessWidget {
   const StaffRoleChat({super.key});
   @override
@@ -85,8 +83,6 @@ final deskAppointmentNamesProvider =
       return names;
     });
 
-/// "Patient name · Dr Clinician · 09:30" for a desk sheet — names from the
-/// day's lookup, never raw record keys.
 String _visitLine(BuildContext c, WidgetRef ref, Appointment visit) {
   final names =
       ref.watch(deskAppointmentNamesProvider).valueOrNull ??
@@ -145,7 +141,6 @@ class _RescheduleState extends ConsumerState<DeskRescheduleSheet> {
         ref.invalidate(deskDayAppointmentsProvider);
         ref.invalidate(deskArrivalsProvider);
         ref.invalidate(workforceDataProvider('home'));
-        // Show the moved booking on its new day.
         ref.read(workspaceDayProvider.notifier).state = clinicDay(
           selected!.start,
         );

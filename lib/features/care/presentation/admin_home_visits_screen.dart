@@ -1,4 +1,3 @@
-/// Admin triage queue for home-visit requests (P10-08).
 library;
 
 import 'package:flutter/material.dart';
@@ -70,7 +69,6 @@ class _AdminHomeVisitsScreenState extends ConsumerState<AdminHomeVisitsScreen> {
                   ],
                 ),
               ),
-              // How current the queue is; refresh keeps the chosen filter.
               QueueFreshness(
                 value: queue,
                 onRefresh: () =>
@@ -83,8 +81,6 @@ class _AdminHomeVisitsScreenState extends ConsumerState<AdminHomeVisitsScreen> {
       body: LayoutBuilder(
         builder: (context, box) => Column(
           children: [
-            // Status changes are recorded locally; no external service exists.
-            // Capped and scrollable so large text never hides the list.
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: box.maxHeight * 0.3),
               child: SingleChildScrollView(
@@ -256,7 +252,7 @@ class _QueueCard extends ConsumerWidget {
     if (status == HomeVisitStatus.scheduled ||
         status == HomeVisitStatus.declined) {
       note = await _askNote(context, status);
-      if (note == null) return; // cancelled the dialog
+      if (note == null) return;
     }
     final result = await ref
         .read(homeVisitActionsProvider)

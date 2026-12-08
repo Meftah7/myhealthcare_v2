@@ -1,5 +1,3 @@
-/// Walk-in queue token — a patient sent to a department's desk without a
-/// scheduled slot (created when the admin actions a department referral).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -28,7 +26,6 @@ abstract class WalkInTicket with _$WalkInTicket {
 
   const WalkInTicket._();
 
-  /// Still waiting to be seen.
   bool get isOpen =>
       status == WalkInStatus.waiting || status == WalkInStatus.called;
 }

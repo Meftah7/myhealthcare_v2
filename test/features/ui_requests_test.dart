@@ -1,6 +1,3 @@
-// Per-meal nutrition targets, the Messages screen, and the AI chat's
-// on-device document summary (factual, no medical meaning).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -165,7 +162,6 @@ void main() {
         title: 'Blood test',
       );
       expect(text, startsWith('Lab results'));
-      // Values exactly as written, with the document's own labels.
       expect(
         text,
         contains(
@@ -180,7 +176,6 @@ void main() {
         ),
       );
       expect(text, contains('Hemoglobin 13.1 g/dL (12-16)'));
-      // The assistant does not explain what results mean or give advice.
       for (final medical in ['iron', 'measures', 'diabetes', 'anaemia']) {
         expect(text.toLowerCase(), isNot(contains(medical)));
       }

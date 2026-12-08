@@ -1,5 +1,3 @@
-// The dental chart lays out at phone and desktop widths with 200% text and
-// labels each tooth for screen readers.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +19,6 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final semantics = tester.ensureSemantics();
       final (c, db) = await seededContainer();
-      // A visit with the dentist establishes the care relationship.
       final start = DateTime.now().add(const Duration(days: 2));
       await db
           .into(db.appointments)

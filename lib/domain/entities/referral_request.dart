@@ -1,5 +1,3 @@
-/// A doctor's request, mid-consultation, for the admin to refer the patient
-/// out. The doctor supplies only the reason; the admin decides where.
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';

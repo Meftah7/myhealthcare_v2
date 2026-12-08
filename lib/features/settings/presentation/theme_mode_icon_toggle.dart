@@ -1,6 +1,3 @@
-/// Icon-only dark/light mode toggle for a top bar (redesign v2 patient
-/// dashboard). Flips [themeModeProvider] between light and dark explicitly —
-/// [PreferencesSection] still owns the full light/dark/system picker.
 library;
 
 import 'package:flutter/material.dart';

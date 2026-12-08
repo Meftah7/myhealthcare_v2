@@ -1,7 +1,3 @@
-// Does the department name's rendered color actually flip correctly when the
-// user taps the light/dark toggle mid-session (not just on a fresh launch)?
-// Reported: color looks right on first open, wrong after switching modes.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,8 +24,6 @@ void main() {
     (tester) async {
       final db = newTestDatabase();
       await Seeder(db).run();
-      // Pre-seed onboarding as already seen so it doesn't sit on top of the
-      // login screen and swallow the tap meant for "Sign in".
       SharedPreferences.setMockInitialValues({'ui.hasSeenOnboarding': true});
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
@@ -71,8 +65,6 @@ void main() {
       Color? nameColor() =>
           tester.widget<Text>(find.text('Cardiology')).style?.color;
 
-      // First launch: no saved preference -> ThemeMode.system -> the test
-      // platform's default brightness (light).
       final initial = nameColor();
       expect(
         initial,
@@ -93,8 +85,6 @@ void main() {
       );
       expect(afterDark, isNot(initial));
 
-      // And back to light — this is the exact "change mode" step the report
-      // describes as breaking.
       await tester.tap(find.byTooltip('Switch to light mode').first);
       await _pump(tester);
       final backToLight = nameColor();

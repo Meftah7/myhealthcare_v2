@@ -1,5 +1,3 @@
-// Patient document builders produce a valid PDF from any input (P10-01..03).
-
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -10,10 +8,10 @@ import 'package:myhealthcare/services/pdf/reports.dart';
 
 bool _isPdf(Uint8List b) =>
     b.length > 800 &&
-    b[0] == 0x25 && // %
-    b[1] == 0x50 && // P
-    b[2] == 0x44 && // D
-    b[3] == 0x46; // F
+    b[0] == 0x25 &&
+    b[1] == 0x50 &&
+    b[2] == 0x44 &&
+    b[3] == 0x46;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -95,9 +93,6 @@ void main() {
   });
 
   test('a long vitals history breaks across pages, quickly', () async {
-    // 150 readings run to several pages. The history table used to sit
-    // inside an unsplittable section, so this failed with "more than 20
-    // pages" after a long wait.
     final readings = [
       for (var i = 0; i < 150; i++)
         Vitals(
@@ -113,7 +108,6 @@ void main() {
     final bytes = await vitalsReportPdf(patient: identity, readings: readings);
     expect(_isPdf(bytes), isTrue);
     expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
-    // The small PDF logo keeps documents light.
     expect(bytes.length, lessThan(200 * 1024));
   });
 }

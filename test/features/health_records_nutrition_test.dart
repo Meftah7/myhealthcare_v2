@@ -1,5 +1,3 @@
-// Records and medications navigation, plus Nutrition macro targets.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,11 +72,9 @@ void main() {
           preset: MacroPreset.balanced,
         ),
       );
-      // BMR = 10*80 + 6.25*180 - 5*30 + 5 = 1780
       expect(r.bmr, 1780);
       expect(r.tdee, (1780 * 1.55).round());
       expect(r.targetCalories, r.tdee);
-      // Balanced split: 30/40/30.
       expect(r.protein, ((r.targetCalories * 0.30) / 4).round());
     });
 
@@ -117,14 +113,11 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Documents'), findsOneWidget);
     await openQuickAccess(tester, 'medications');
     expect(find.byType(SearchBar), findsNothing);
-    // Seeded chronic patient is on medication.
     expect(find.text('Current'), findsOneWidget);
 
-    // The medications page shows medications only — no other tabs.
     expect(find.text('Bills'), findsNothing);
     expect(find.text('Timeline'), findsNothing);
 
-    // A medicine opens its instructions and the refill request.
     await tester.tap(
       find
           .descendant(
@@ -139,14 +132,12 @@ void main() {
     await tester.tap(find.text('Request a refill'));
     await _settle(tester);
     expect(find.textContaining('Refill request sent'), findsOneWidget);
-    // It reached the doctor as a chat message.
     final threads = await container.read(patientThreadsProvider.future);
     expect(
       threads.any((t) => t.lastMessage.body.startsWith('Refill request:')),
       isTrue,
     );
 
-    // Returning restores record history and the Documents entry.
     await tester.tap(find.text('Back to Records'));
     await _settle(tester);
     expect(find.text('Timeline'), findsNothing);
@@ -173,15 +164,12 @@ void main() {
     expect(find.byType(NutritionScreen), findsOneWidget);
     expect(find.widgetWithText(AppBar, 'Nutrition estimates'), findsOneWidget);
 
-    // The bottom nav is still visible (Nutrition is a shell branch).
     expect(find.text('Appointment'), findsWidgets);
 
-    // Tabs, in order: Calculator → Daily targets → Foods.
     expect(find.text('Calculator'), findsWidgets);
     expect(find.text('Example split'), findsNothing);
     expect(find.text('Daily targets'), findsOneWidget);
 
-    // Calculator is the default view; calculate.
     await tester.tap(find.text('Calculator').first);
     await _settle(tester);
     await tester.ensureVisible(
@@ -190,10 +178,9 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Calculate estimate'));
     await _settle(tester);
     expect(find.text('Daily targets'), findsWidgets);
-    expect(find.text('Preferences'), findsOneWidget); // was "Split"
+    expect(find.text('Preferences'), findsOneWidget);
     expect(find.textContaining('kcal / day'), findsWidgets);
 
-    // The daily-target view reads the saved calculator result.
     await tester.tap(find.text('Daily targets').first);
     await _settle(tester);
     final targets = container.read(macroTargetsProvider)!;
@@ -201,14 +188,12 @@ void main() {
     expect(find.text('Build my day'), findsNothing);
     expect(find.text('Example split'), findsNothing);
 
-    // Foods view: the full database, a category filter, six figures per item.
     await tester.tap(find.text('Foods').first);
     await _settle(tester);
     expect(find.widgetWithText(ChoiceChip, 'All'), findsOneWidget);
     await tester.enterText(find.byType(SearchBar), 'salmon');
     await _settle(tester);
     expect(find.text('Baked salmon fillet'), findsOneWidget);
-    // Six figures per item, including Calories (the one that used to be missing).
     expect(find.text('Calories'), findsWidgets);
     expect(find.text('Sat. fat'), findsWidgets);
 
@@ -257,7 +242,6 @@ void main() {
       return container;
     }
 
-    // First session: calculate and save targets.
     final first = await launch();
     await tester.tap(find.text('Nutrition').first);
     await _settle(tester);
@@ -274,9 +258,6 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     first.dispose();
 
-    // A fresh "session" — new ProviderContainer, same SharedPreferences and
-    // database, as if the app had been closed and reopened. Targets
-    // should already be available without calculating again.
     final second = await launch();
     addTearDown(second.dispose);
     await tester.tap(find.text('Nutrition').first);

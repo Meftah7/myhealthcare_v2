@@ -1,11 +1,3 @@
-/// Administrator review queues on the shared server: issued sick-leave
-/// certificates and online payment submissions.
-///
-/// The server decides everything here: who may read a queue, whether a
-/// decision is still possible (stale versions and second decisions are 409s)
-/// and, for payments, what the payment provider actually settled. The
-/// client only shows that state and sends a decision with an idempotency
-/// key that is reused when the same action is retried.
 library;
 
 import 'dart:typed_data';
@@ -61,7 +53,6 @@ class SharedSickLeaveReview {
   final String issuerName;
   final DateTime issuedAt;
 
-  /// Leave dates are calendar days, not instants.
   final DateTime startDate;
   final DateTime endDate;
   final int version;
@@ -72,12 +63,10 @@ class SharedSickLeaveReview {
   final DateTime? reviewedAt;
   final String? reason;
 
-  /// Inclusive day count, as on the certificate.
   int get days => endDate.difference(startDate).inDays + 1;
   bool get isPending => status == SharedReviewStatus.pending;
 }
 
-/// Whether the server can check online payments with a provider.
 enum OnlineVerification { notConfigured, simulated, live }
 
 enum OnlinePaymentStatus { pending, confirmed, rejected }
@@ -146,14 +135,11 @@ class SharedOnlinePayment {
   final String reference;
   final String? proof;
 
-  /// The ledger payment created on confirmation, which is its receipt.
   final String? receiptReference;
   final OnlinePaymentStatus status;
   final DateTime submittedAt;
   final DateTime? lastCheckedAt;
 
-  /// The last provider answer that changed nothing: `unavailable`,
-  /// `inconclusive`, `amountMismatch` or `exceedsBalance`.
   final String? lastOutcome;
   final String? decidedByName;
   final DateTime? decidedAt;
@@ -176,7 +162,6 @@ class SharedOnlinePaymentQueue {
   final List<SharedOnlinePayment> rows;
 }
 
-/// Formats integer fils as BHD with three decimals.
 String formatFils(int fils) {
   final sign = fils < 0 ? '-' : '';
   final value = fils.abs();
@@ -213,8 +198,6 @@ class SharedAdminReviewRepository {
     ];
   });
 
-  /// The issued certificate as a PDF. Throws the server's [Failure], which
-  /// the preview button shows with a retry.
   Future<Uint8List> sickLeavePdf(String documentId) async =>
       await client.request(
             '/api/sick-leave-reviews/${Uri.encodeComponent(documentId)}/pdf',
@@ -269,9 +252,6 @@ class SharedAdminReviewRepository {
     );
   });
 
-  /// Asks the server to verify [payment] with the payment provider. A
-  /// pending result means the provider gave no usable answer; nothing was
-  /// recorded.
   Future<Result<SharedOnlinePayment>> verifyOnlinePayment(
     SharedOnlinePayment payment, {
     required IdempotencyKey key,

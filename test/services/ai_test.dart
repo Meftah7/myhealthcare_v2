@@ -1,6 +1,3 @@
-// AI layer: mock service determinism + summary JSON parsing (P3-03, P3-04,
-// P6-03).
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/failures.dart';
 import 'package:myhealthcare/domain/entities/entities.dart';
@@ -56,12 +53,12 @@ void main() {
         patient: _patient(conditions: ['Type 2 Diabetes']),
         records: [_labRecord(DateTime(2026, 3), AbnormalFlag.critical)],
         vitals: const [],
-        medications: const [], // diabetic with no meds → red flag
+        medications: const [],
       );
 
       final a = (await svc.summarizeRecords(_ctx)).valueOrNull!;
       final b = (await svc.summarizeRecords(_ctx)).valueOrNull!;
-      expect(a, b); // identical output
+      expect(a, b);
 
       expect(a.modelId, 'mock-ai');
       expect(

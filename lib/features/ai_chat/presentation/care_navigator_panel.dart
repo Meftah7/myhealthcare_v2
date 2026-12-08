@@ -1,7 +1,3 @@
-/// The Care Navigator chat panel — header (with the real connection status
-/// and the FAQ), message bubbles with their buttons, the attachment card
-/// (file, size, type, each step, real upload progress, Summarize / Retry /
-/// Remove), and the input row.
 library;
 
 import 'dart:async';
@@ -35,9 +31,6 @@ final assistantDocumentPickerProvider =
       Function()
     >((ref) => pickAssistantDocument);
 
-/// Opens the file picker (PDF, Word, text) and attaches the chosen file in
-/// the assistant, opening the panel. Never asks for a summary: the patient
-/// taps Summarize when the file is ready.
 Future<void> pickDocumentForAssistant(WidgetRef ref) async {
   final context = ref.context;
   final userId = ref.read(currentUserProvider)?.id;
@@ -73,7 +66,6 @@ Future<void> pickDocumentForAssistant(WidgetRef ref) async {
   }
 }
 
-/// The assistant's own UI words, in the app language.
 class _Ui {
   const _Ui(this.ar);
   final bool ar;
@@ -207,8 +199,6 @@ class _Ui {
   };
 }
 
-/// The opening message for the signed-in role (patients keep the app's
-/// translated greeting, which mentions attaching a document).
 String _greetingFor(User? user, AppLocalizations t, {required bool arabic}) {
   if (user == null || user.isPatient) return t.careNavigatorGreeting;
   return user.isAdmin
@@ -247,14 +237,11 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
     super.dispose();
   }
 
-  /// The same path for Send and the Enter key. The draft is cleared only
-  /// once the message is accepted (not while one is still on its way).
   void _send() {
     final accepted = ref.read(careNavigatorProvider.notifier).send(_input.text);
     if (accepted) _input.clear();
   }
 
-  /// Puts a failed message back in the input to edit.
   void _edit(String text) {
     _input
       ..text = text
@@ -262,7 +249,6 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
   }
 
   Future<void> _runAction(AssistantAction action) async {
-    // Checked again now: the signed-in patient must still be allowed.
     if (!canOfferAssistantAction(ref.read(currentUserProvider), action)) {
       return;
     }
@@ -275,8 +261,6 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
     }
   }
 
-  /// MyHealth AI's buttons: the route comes from the app's own registry, and
-  /// access is checked again now, at the moment of the tap.
   void _runTarget(AssistantTarget target) {
     if (!canOfferAssistantTarget(
       user: ref.read(currentUserProvider),
@@ -320,7 +304,6 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
     final readiness = ref.watch(assistantReadinessProvider);
     final palette = PatientPalette.of(context);
     final user = ref.watch(currentUserProvider);
-    // New replies (and the typing indicator) scroll into view.
     if (chat.messages.length != _shownMessages || chat.sending) {
       _shownMessages = chat.messages.length;
       _scrollToEnd();
@@ -338,7 +321,6 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header
           Container(
             padding: const EdgeInsetsDirectional.fromSTEB(
               Space.md,
@@ -388,8 +370,6 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
                           ],
                         ),
                       ),
-                      // The FAQ and "check again" sit under the status, so
-                      // a long label wraps instead of crowding the title row.
                       Wrap(
                         spacing: Space.xs,
                         crossAxisAlignment: WrapCrossAlignment.center,
@@ -451,7 +431,6 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
             ),
           ),
 
-          // The document being discussed, with its original one tap away.
           if (chat.reportContext case final report?)
             Container(
               width: double.infinity,
@@ -512,7 +491,6 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
               ),
             ),
 
-          // Messages
           Flexible(
             child: ListView.builder(
               controller: _scroll,
@@ -554,12 +532,10 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
 
           const Divider(height: 1),
 
-          // Input
           Padding(
             padding: const EdgeInsets.all(Space.sm),
             child: Row(
               children: [
-                // Attaching saves to the patient's Records: patients only.
                 if (user?.isPatient ?? false)
                   IconButton(
                     key: const ValueKey('assistant-attach'),
@@ -607,7 +583,6 @@ class _CareNavigatorPanelState extends ConsumerState<CareNavigatorPanel> {
   }
 }
 
-/// The attached document, local reading progress and available actions.
 class _AttachmentCard extends ConsumerWidget {
   const _AttachmentCard({
     required this.attachment,
@@ -688,7 +663,6 @@ class _AttachmentCard extends ConsumerWidget {
           ),
           if (a.busy) ...[
             const SizedBox(height: Space.xs),
-            // A percentage only for the real upload; otherwise indeterminate.
             LinearProgressIndicator(key: const ValueKey('attachment-progress')),
           ],
           if (a.canSummarize) ...[

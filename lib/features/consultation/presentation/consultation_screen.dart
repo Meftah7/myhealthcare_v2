@@ -1,7 +1,3 @@
-/// The consultation page for one appointment. Reached from the schedule ticket
-/// sheet ("Patient arrived") or the department walk-in queue ("Start"), and
-/// re-openable to continue — the note and medications autosave to a draft in
-/// the database, so a crash, closed tab or sign-in timeout loses nothing.
 library;
 
 import 'dart:async';
@@ -50,9 +46,6 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
   bool _busy = false;
   bool _seeded = false;
 
-  /// Autosave: typing restarts a short timer; one save runs at a time and a
-  /// change made during it is saved straight after, so saves never race
-  /// each other into a false conflict.
   static const _saveDelay = Duration(milliseconds: 600);
   Timer? _saveTimer;
   bool _saving = false;
@@ -68,13 +61,11 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
   void initState() {
     super.initState();
     _controller = ref.read(consultationControllerProvider(_id));
-    // Seed the field from the working copy, then restore the saved draft.
     final draft = ref.read(consultationDraftProvider(_id));
     _note.text = draft.note;
     _seeded = true;
     _note.addListener(_flushNote);
     unawaited(_restoreDraft());
-    // Keep this encounter's context visible across the staff workspace.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(activeEncounterProvider.notifier).state = _id;
     });
@@ -82,7 +73,6 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
 
   @override
   void dispose() {
-    // Leaving mid-typing still saves what was typed.
     if (_saveTimer?.isActive ?? false) {
       _saveTimer!.cancel();
       unawaited(_controller.saveDraft(_draft));
@@ -107,8 +97,6 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
         setState(() => _restoreFailed = true);
       case Ok(:final value):
         final local = _draft;
-        // Something typed here that never reached the database wins over an
-        // empty saved copy; otherwise the saved draft is the truth.
         if (local.version == null && !local.isEmpty && value.isEmpty) {
           _schedulePersist();
           return;
@@ -143,7 +131,6 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
         final result = await _controller.saveDraft(_draft);
         if (!mounted) return;
         if (result case Ok(:final value)) {
-          // Keep anything typed since; adopt the saved version.
           ref.read(consultationDraftProvider(_id).notifier).state = _draft
               .copyWith(version: value.version);
           setState(() => _savedAt = DateTime.now());
@@ -207,8 +194,6 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
                   data: (p) => _PatientHeader(patient: p, appointment: a),
                 ),
                 const SizedBox(height: Space.md),
-                // During the visit: the patient's chart (their history) is
-                // one tap away.
                 if (a.status == AppointmentStatus.inProgress)
                   OutlinedButton.icon(
                     key: const ValueKey('consultation-open-chart'),
@@ -469,7 +454,6 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
 
   Future<void> _complete() async {
     final t = AppLocalizations.of(context)!;
-    // Sign exactly what is saved: flush a pending autosave first.
     _saveTimer?.cancel();
     await _persist();
     if (!mounted) return;
@@ -498,7 +482,6 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
     );
   }
 
-  /// Runs a controller call with the busy flag + a result SnackBar.
   Future<void> _run(
     Future<Result<Object?>> Function() action, {
     String? ok,
@@ -523,8 +506,6 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
   }
 }
 
-/// Where the draft stands: saving, saved at a time, or not saved — with a
-/// way out of each failure. The note stays on screen whatever happens.
 class _DraftStatus extends StatelessWidget {
   const _DraftStatus({
     required this.state,
@@ -688,10 +669,6 @@ class _PreVisitActions extends ConsumerWidget {
     final ramp = theme.clinicalStatus;
     final controller = ref.read(consultationControllerProvider(appointment.id));
 
-    // The doctor can page the patient as often as needed until they arrive
-    // or are marked not shown. Presses are counted in the same session log
-    // the schedule card uses, so both show "called ×N"; the database keeps
-    // the latest call time.
     final calls = ref.watch(scheduleCallLogProvider)[appointment.id];
     final callCount = calls?.count ?? (appointment.wasCalledIn ? 1 : 0);
     final lastCall = calls?.at ?? appointment.calledInAt;
@@ -720,9 +697,6 @@ class _PreVisitActions extends ConsumerWidget {
             ),
           Padding(
             padding: const EdgeInsets.only(bottom: Space.sm),
-            // Blue, tonal — same weight and colour as "Call patient" on the
-            // schedule card; "Patient arrived" below is the stronger solid
-            // action. Stays available after the first call.
             child: FilledButton.tonalIcon(
               key: const ValueKey('consultation-call-patient'),
               onPressed: busy
@@ -738,7 +712,6 @@ class _PreVisitActions extends ConsumerWidget {
               ),
             ),
           ),
-          // Solid green — matches the "Arrived" action on the schedule card.
           FilledButton.icon(
             onPressed: busy
                 ? null
@@ -754,7 +727,6 @@ class _PreVisitActions extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: Space.sm),
-          // Outlined red — matches "Not arrived" on the schedule card.
           OutlinedButton.icon(
             onPressed: busy
                 ? null
@@ -824,11 +796,6 @@ class _CompletedCard extends StatelessWidget {
   }
 }
 
-// --- sub-sheets --------------------------------------------------------
-
-/// Sick leave for this visit. The doctor requests it; an administrator
-/// approves or rejects it, and the status shows here. A new request can be
-/// made only when none is waiting or approved (e.g. after a rejection).
 class _SickLeaveSection extends ConsumerWidget {
   const _SickLeaveSection({required this.appointment, required this.busy});
 
@@ -923,7 +890,6 @@ class _SickLeaveSection extends ConsumerWidget {
 class _AddMedicationSheet extends StatefulWidget {
   const _AddMedicationSheet({this.initial});
 
-  /// The medication being edited, or null when adding a new one.
   final DraftMed? initial;
 
   @override
@@ -940,11 +906,9 @@ class _AddMedicationSheetState extends State<_AddMedicationSheet> {
 
   bool get _isEditing => widget.initial != null;
 
-  /// The quantity is optional, but when given it must be a whole number > 0.
   bool get _unitsInvalid =>
       _units.text.isNotEmpty && (int.tryParse(_units.text) ?? 0) <= 0;
 
-  /// Name, dose and frequency are all required.
   bool get _complete =>
       _name.text.trim().isNotEmpty &&
       _dose.text.trim().isNotEmpty &&
@@ -982,8 +946,6 @@ class _AddMedicationSheetState extends State<_AddMedicationSheet> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: Space.sm),
-            // Dose and frequency are required: a prescription without them
-            // can't be dispensed safely.
             TextField(
               key: const ValueKey('med-dose'),
               controller: _dose,

@@ -1,6 +1,3 @@
-// Non-clinical staff roles land on their own Today workspace (never the
-// clinical dashboard) and it lays out at phone and desktop widths, in
-// English and Arabic, at 200% text.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

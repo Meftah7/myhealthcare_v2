@@ -1,9 +1,3 @@
-// Patient <-> doctor chat is live on both sides: with a patient and their
-// doctor signed in separately on the same database (two browser tabs on the
-// web), a message from one appears on the other's open screen straight away
-// — conversation, inbox and unread count — with no refresh. On the
-// patient's Messages the Care Navigator steps aside.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/test_database.dart';
 
 const _patient = 'patient_001';
-const _doctor = 'staff_01'; // A doctor Aisha has seen.
+const _doctor = 'staff_01';
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 20; i++) {
@@ -82,7 +76,6 @@ void main() {
     final patient = await _signedIn(db, prefs, 'patient1@myhealth.demo');
     final doctor = await _signedIn(db, prefs, 'staff1@myhealth.demo');
 
-    // The doctor's tab: the inbox, then the conversation with Aisha.
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: doctor,
@@ -94,7 +87,6 @@ void main() {
     await _settle(tester);
     expect(find.text('Aisha Smith'), findsNothing);
 
-    // The patient's tab sends — the inbox lists it with no refresh.
     await _send(tester, patient, _doctor, 'Hello doctor, a quick question');
     await _settle(tester);
     expect(find.text('Aisha Smith'), findsWidgets);
@@ -106,8 +98,6 @@ void main() {
     await _settle(tester);
     expect(find.text('Hello doctor, a quick question'), findsOneWidget);
 
-    // A second message while the conversation is open appears in it, and
-    // counts as read — it is on screen.
     await _send(tester, patient, _doctor, 'Can I take it with food?');
     await _settle(tester);
     expect(find.text('Can I take it with food?'), findsOneWidget);
@@ -123,7 +113,6 @@ void main() {
     final doctor = await _signedIn(db, prefs, 'staff1@myhealth.demo');
     await _send(tester, patient, _doctor, 'Is my result back?');
 
-    // The patient's tab: the conversation with the doctor, open.
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: patient,
@@ -136,10 +125,8 @@ void main() {
         .go('${AppRoutes.patientMessages}/$_doctor?name=Dr%20Wadha%20Smith');
     await _settle(tester);
     expect(find.text('Is my result back?'), findsOneWidget);
-    // The Care Navigator steps aside so it can't cover the Send button.
     expect(find.bySemanticsLabel('Open Care Navigator'), findsNothing);
 
-    // The doctor's tab replies — it shows up for the patient straight away.
     await _send(tester, doctor, _patient, 'Yes, it is normal.');
     await _settle(tester);
     expect(find.text('Yes, it is normal.'), findsOneWidget);

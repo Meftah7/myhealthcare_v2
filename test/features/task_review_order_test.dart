@@ -1,5 +1,3 @@
-// Next review time is first-class on the board: a passed review surfaces as
-// overdue and waiting work is ordered by review time.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/domain/entities/entities.dart';
 import 'package:myhealthcare/domain/enums.dart';

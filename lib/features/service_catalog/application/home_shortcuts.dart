@@ -68,9 +68,7 @@ class HomeShortcuts extends Notifier<HomeShortcutState> {
       saved = await ref
           .read(sharedPreferencesProvider)
           .setStringList(key, saving.items.map((item) => item.id).toList());
-    } on Object {
-      // Keep the draft available so the patient can retry.
-    }
+    } on Object {}
     if (state == saving) {
       state = (items: saving.items, editing: !saved, saving: false);
     }

@@ -1,6 +1,3 @@
-/// One reusable service detail page: back, a small original icon image, the
-/// soft-blue category label, heading, short description and a bottom action
-/// area that stays visible without covering the scrolling content.
 library;
 
 import 'dart:async';
@@ -15,7 +12,6 @@ import '../../../l10n/app_localizations.dart';
 import '../application/catalog_dispatcher.dart';
 import '../domain/service_details.dart';
 
-/// Readable width on tablets and desktops.
 const double _maxWidth = 640;
 
 class ServiceDetailScreen extends StatelessWidget {
@@ -130,8 +126,6 @@ class ServiceDetailScreen extends StatelessWidget {
           ),
         ),
       ),
-      // A bottom bar, not an overlay: the list above ends where it begins,
-      // so on a short phone the action never hides content.
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
           color: palette.card,

@@ -87,7 +87,6 @@ final adminPersonSectionProvider = FutureProvider.autoDispose
       ];
     });
 
-/// Credentials, scoped permissions and temporary cover for one account.
 final adminPersonAccessProvider = FutureProvider.autoDispose.family((
   ref,
   String id,
@@ -226,8 +225,6 @@ class _ProfileState extends ConsumerState<AdminPeopleProfileScreen> {
   );
 }
 
-/// Identity, role & assignment, clinical credentials, scoped permissions and
-/// temporary cover, each in its own card.
 class _AccessSections extends ConsumerWidget {
   const _AccessSections({required this.person, required this.id});
 

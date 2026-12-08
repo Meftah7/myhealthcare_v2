@@ -1,8 +1,3 @@
-// Sick leave end to end, as the people who use it: a doctor requests it from
-// the patient's chart, an administrator confirms it, and the patient — signing
-// in afterwards on the same running app — finds the certificate in their
-// documents and a notification telling them it is ready.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
 import 'package:myhealthcare/domain/enums.dart';
@@ -23,7 +18,6 @@ void main() {
     () async {
       final (c, db) = await seededContainer();
 
-      // A real care relationship: a seeded visit between a doctor and patient.
       final visit = await (db.select(db.appointments)..limit(1)).getSingle();
       final patientId = visit.patientId;
 

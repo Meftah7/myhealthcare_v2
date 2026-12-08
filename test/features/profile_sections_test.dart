@@ -1,6 +1,3 @@
-// Profile: each section is a row that opens its own page with a back button;
-// tapping back returns to the same Profile screen.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,8 +20,6 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// The wide layout's sidebar repeats the account rows, so look inside the
-/// Profile page itself.
 Finder _inProfile(String label) =>
     find.descendant(of: find.byType(ProfileScreen), matching: find.text(label));
 
@@ -75,7 +70,6 @@ void main() {
     await openDrawerItem(tester, 'profile');
     expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
 
-    // The five section rows are all present; no form fields leak onto Profile.
     for (final label in const [
       'Personal info',
       'Health details',
@@ -87,8 +81,6 @@ void main() {
     }
     expect(find.widgetWithText(TextField, 'First name'), findsNothing);
 
-    // Open Preferences → its own page with the theme picker, a text-size
-    // slider, alert channel availability and a back button.
     await tester.ensureVisible(_inProfile('Preferences'));
     await tester.tap(_inProfile('Preferences'));
     await _settle(tester);
@@ -108,7 +100,6 @@ void main() {
     await _settle(tester);
     expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
 
-    // Health details page is an editable form.
     await tester.tap(_inProfile('Health details'));
     await _settle(tester);
     expect(find.widgetWithText(AppBar, 'Health details'), findsOneWidget);
@@ -117,7 +108,6 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await _settle(tester);
 
-    // Personal info page.
     await tester.tap(_inProfile('Personal info'));
     await _settle(tester);
     expect(find.widgetWithText(AppBar, 'Personal info'), findsOneWidget);
@@ -125,7 +115,6 @@ void main() {
     final genderField = tester.widget<DropdownButtonFormField<Gender>>(
       find.byType(DropdownButtonFormField<Gender>),
     );
-    // Check the actual choices without changing persisted profile data.
     final dropdown = tester.widget<DropdownButton<Gender>>(
       find.byType(DropdownButton<Gender>),
     );

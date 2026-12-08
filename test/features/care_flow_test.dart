@@ -1,7 +1,3 @@
-// Batch B care services end to end: seeded sick notes reach the patient and
-// build a PDF; a message thread round-trips patient <-> doctor; a home-visit
-// request is created and triaged (P10-05, P10-07, P10-08).
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -69,7 +65,6 @@ void main() {
     await _login(c, 'patient3@myhealth.demo');
     final patientId = c.read(currentUserProvider)!.id;
 
-    // Message the first doctor the patient has seen.
     final doctors = await c.read(messageableDoctorsProvider.future);
     expect(doctors, isNotEmpty);
     final staffId = doctors.first.id;
@@ -82,7 +77,6 @@ void main() {
         );
     expect(sent.isOk, isTrue);
 
-    // A patient cannot open or message a thread with an arbitrary user id.
     final spoofed = await c
         .read(messageActionsProvider)
         .sendAsCurrentUser(counterpartId: patientId, body: 'hi');
@@ -92,11 +86,9 @@ void main() {
       throwsA(isA<AuthFailure>()),
     );
 
-    // The doctor signs in and sees the thread in their inbox.
     final staffEmail = _staffEmail(staffId);
     await _login(c, staffEmail);
 
-    // The patient's message dropped a notification for the doctor.
     final staffInbox = await c
         .read(notificationRepositoryProvider)
         .forRecipient(staffId);
@@ -110,7 +102,6 @@ void main() {
     final inbox = await c.read(staffThreadsProvider.future);
     final mine = inbox.where((t) => t.patientId == patientId).toList();
     expect(mine, isNotEmpty);
-    // The doctor's own name never double-prefixes ("Dr Dr …").
     for (final t in inbox) {
       expect(t.counterpartName, isNot(startsWith('Dr Dr')));
     }
@@ -125,7 +116,6 @@ void main() {
     final thread = await c.read(staffThreadProvider(patientId).future);
     expect(thread, hasLength(greaterThanOrEqualTo(2)));
 
-    // …and the reply notified the patient (in the patient's own inbox).
     await _login(c, 'patient3@myhealth.demo');
     final patientNotes = await c
         .read(notificationRepositoryProvider)
@@ -142,15 +132,12 @@ void main() {
     final c = await _container();
     await _login(c, 'patient3@myhealth.demo');
 
-    // The patient's own appointment labels: doctors and dentists only, never
-    // the nurses, reception or pharmacy staff in the same list.
     final directory = await c.read(doctorDirectoryProvider.future);
     expect(directory['staff_01']!.name, startsWith('Dr '));
     expect(directory['staff_nurse']!.name, isNot(startsWith('Dr ')));
     for (final entry in directory.values) {
       expect(entry.name, isNot(startsWith('Dr Dr')));
     }
-    // The stored name has no honorific baked in.
     final anyStaff = await c.read(staffDirectoryProvider.future);
     expect(anyStaff.first.fullName, isNot(startsWith('Dr ')));
   });
@@ -170,7 +157,6 @@ void main() {
           );
       expect(created.isOk, isTrue);
 
-      // Admin triages the queue.
       await _login(c, 'admin@myhealth.demo');
       final queue = await c.read(
         homeVisitQueueProvider(HomeVisitStatus.requested).future,
@@ -186,7 +172,6 @@ void main() {
           );
       expect(decided.valueOrNull!.status, HomeVisitStatus.scheduled);
 
-      // The patient is notified of the decision.
       final patientId = decided.valueOrNull!.patientId;
       await _login(c, 'patient5@myhealth.demo');
       final notifications =
@@ -237,7 +222,6 @@ void main() {
   );
 }
 
-/// Seeded staff emails are `staff<n>@myhealth.demo` (no leading zero).
 String _staffEmail(String staffId) {
   final n = int.parse(staffId.substring('staff_'.length));
   return 'staff$n@myhealth.demo';

@@ -1,4 +1,3 @@
-/// Staff's own to-dos: add, edit and remove.
 library;
 
 import 'dart:async';
@@ -24,7 +23,6 @@ final ownTaskNoteProvider = FutureProvider.autoDispose.family<String, String>((
   ref,
   id,
 ) async {
-  // A saved change refreshes the note too.
   ref.watch(staffWorkProvider);
   final actor = ref.watch(currentUserProvider)!.id;
   final note = await ref
@@ -42,7 +40,6 @@ Future<void> showOwnTaskSheet(BuildContext context, {StaffTask? task}) =>
       builder: (_) => OwnTaskSheet(task: task),
     );
 
-/// Asks first, then takes the to-do off the staff member's lists.
 Future<void> removeOwnTask(
   BuildContext context,
   WidgetRef ref,
@@ -81,7 +78,6 @@ Future<void> removeOwnTask(
 class OwnTaskSheet extends ConsumerStatefulWidget {
   const OwnTaskSheet({this.task, super.key});
 
-  /// Null adds a new to-do.
   final StaffTask? task;
 
   @override
@@ -94,7 +90,6 @@ class _OwnTaskState extends ConsumerState<OwnTaskSheet> {
   late DateTime? _due = widget.task?.dueAt;
   late WorkPriority _priority = widget.task?.priority ?? WorkPriority.routine;
 
-  /// Saving waits for the old note, so an edit can't wipe it.
   late bool _loading = widget.task != null;
   bool _busy = false;
   String? _error;

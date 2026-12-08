@@ -1,4 +1,3 @@
-/// The five staff destinations and shared role labels.
 library;
 
 import 'package:flutter/material.dart';
@@ -19,7 +18,6 @@ import '../../workforce/workforce_repository.dart';
 import '../../workspace/workspace_widgets.dart' show wlabel;
 import '../application/staff_providers.dart';
 
-/// Branch order of the staff shell — also the tab order.
 abstract final class StaffTab {
   static const home = 0;
   static const schedule = 1;
@@ -28,8 +26,6 @@ abstract final class StaffTab {
   static const settings = 4;
 }
 
-/// The five staff destinations, in their fixed order. The labels are the same
-/// for every role; each tab's content is what changes with the role.
 List<AppDestination> staffDestinations(BuildContext context) => [
   AppDestination(
     icon: Icons.home_outlined,
@@ -58,9 +54,6 @@ List<AppDestination> staffDestinations(BuildContext context) => [
   ),
 ];
 
-/// "Receptionist · Reception" — the signed-in staff member's role and
-/// department, or null while the profile loads. The department name comes
-/// from the workforce home read every staff Home already makes.
 final staffRoleLineProvider = Provider<({String? role, String? department})?>((
   ref,
 ) {
@@ -82,9 +75,6 @@ String initialsOf(String name) => name
     .map((p) => p[0].toUpperCase())
     .join();
 
-/// A patient chart opened by link (or by Back history) is still role-gated:
-/// staff without chart access see why, and a way back to their own Patients
-/// tab — the repository refuses the read either way.
 class StaffChartGate extends ConsumerWidget {
   const StaffChartGate({required this.child, super.key});
 

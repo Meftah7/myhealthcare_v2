@@ -1,9 +1,3 @@
-// Gate 1 — sessions: expired, idle, deactivated and signed-out sessions are
-// refused by the repositories themselves; sensitive actions need a recent
-// password; account switching on a shared device reveals none of the
-// previous user's state; the idle warning, resume-after-timeout and
-// cross-account deep links behave in the running app.
-
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -237,7 +231,6 @@ void main() {
       );
       await signInAs(c, 'admin@myhealth.demo');
       final context = c.read(authContextProvider);
-      // Stay active past the re-authentication window.
       for (var i = 0; i < 4; i++) {
         clock.advance(const Duration(minutes: 5));
         context.touch();
@@ -285,8 +278,6 @@ void main() {
         await signInAs(c, 'patient1@myhealth.demo');
         final first = c.read(currentUserProvider)!.id;
 
-        // Leave a trail: a booking draft, a search, nutrition inputs, cached
-        // visits.
         c.read(bookingDraftProvider.notifier).state = const BookingRequestDraft(
           reason: 'Private reason',
         );
@@ -319,10 +310,8 @@ void main() {
         expect(c.read(macroTargetsProvider), isNull);
         final theirs = await c.read(patientAppointmentsProvider.future);
         expect(theirs.every((a) => a.patientId == second), isTrue);
-        // Exports are stamped with — and built from — the new account only.
         expect((await c.read(pdfIdentityProvider.future)).patientId, second);
 
-        // Body measurements left no trace on the device.
         final prefs = c.read(sharedPreferencesProvider);
         expect(
           prefs.getKeys().where((k) => k.startsWith('nutrition.')),
@@ -372,7 +361,6 @@ void main() {
       await _signInThroughUi(tester, 'patient1@myhealth.demo');
       expect(_location(c), AppRoutes.patientBookLanding);
 
-      // A different person on the same device does not inherit it.
       c.read(routerProvider).go(AppRoutes.patientAppointments);
       await _settle(tester);
       await tester.pump(kSessionIdleTimeout + const Duration(minutes: 1));

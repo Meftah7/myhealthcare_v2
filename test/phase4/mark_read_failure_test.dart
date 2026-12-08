@@ -1,6 +1,3 @@
-// Phase 4: a failed mark-read is visible, for any role's inbox. The
-// notification is still shown — the failure never pretends it was read.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,7 +39,6 @@ void main() {
     createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
   );
 
-  /// The controller the screen used — created lazily on first use.
   final made = <_FailingController>[];
 
   Future<void> pump(WidgetTester tester) async {
@@ -66,7 +62,6 @@ void main() {
             GlobalCupertinoLocalizations.delegate,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
-          // A staff inbox: no patient top bar.
           home: const NotificationsScreen(topActions: SizedBox.shrink()),
         ),
       ),

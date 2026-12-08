@@ -1,4 +1,3 @@
-/// Drift-backed [AppointmentRepository] (P1-13).
 library;
 
 import 'package:drift/drift.dart';
@@ -38,7 +37,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
 
   static const _bookScope = 'appointment.book';
 
-  /// Optimistic concurrency: refuse a change based on a stale copy.
   static void _requireVersion(AppointmentRow row, int? expected) {
     if (expected != null && row.version != expected) {
       throw ConflictFailure(
@@ -237,7 +235,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
       if (staffId != null) query.where((a) => a.staffId.equals(staffId));
       final rows = await query.get();
 
-      // Aggregate here so no individual visit leaves the data layer.
       final cells = <(int, int), List<AppointmentRow>>{};
       for (final r in rows) {
         cells
@@ -362,10 +359,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     });
   }
 
-  /// Every slot boundary [staffId]'s schedule templates generate for [day],
-  /// ignoring whether it's already booked or in the past — the raw grid, not
-  /// what's actually available. Shared by [openSlots] (which filters it) and
-  /// [_isOnScheduleGrid] (which just needs to know a boundary is legitimate).
   Future<List<OpenSlot>> _templateSlotsFor(String staffId, DateTime day) async {
     final settings = await (_db.select(
       _db.appSettings,
@@ -375,7 +368,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
               (t) => t.staffId.equals(staffId) & t.weekday.equals(day.weekday),
             ))
             .get();
-    // Nurses keep duty shifts rather than booking templates.
     if (templates.isEmpty && await _isNurse(staffId)) {
       final shifts =
           await (_db.select(_db.staffShifts)..where(
@@ -405,7 +397,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     return StaffRole.parse(profile?.jobTitle) == StaffRole.nurse;
   }
 
-  /// Puts a nurse visit on the nurse's list, with access to the patient.
   Future<void> _openNurseIntake(
     String appointmentId,
     String patientId,
@@ -439,10 +430,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
         );
   }
 
-  /// The pure slot grid for one clinician-day: clinic open days/hours clip
-  /// each template. One rule for [openSlots], booking validation and
-  /// [availabilitySummaries].
-  /// Shared pure grid for booking and clinic dashboard availability.
   static List<OpenSlot> scheduleGridFor(
     String staffId,
     DateTime day,
@@ -496,7 +483,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
       final from = _dayStart(now);
       final to = from.add(Duration(days: window));
 
-      // Four bounded queries for the whole list.
       final settings = await (_db.select(
         _db.appSettings,
       )..where((s) => s.id.equals(1))).getSingleOrNull();
@@ -558,10 +544,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     });
   }
 
-  /// True when `[start, end)` exactly matches one of [staffId]'s real
-  /// schedule-template slot boundaries — independent of whether it's booked
-  /// (that's [_hasOverlap]'s job) or in the past (checked separately), this
-  /// just asks "is this a legitimate slot on the grid at all."
   Future<bool> _isOnScheduleGrid({
     required String staffId,
     required DateTime start,
@@ -600,10 +582,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     });
   }
 
-  /// Future booked/confirmed appointments of [staffId] that the current
-  /// schedule covers but [templates] would not. Bookings that already sit
-  /// outside the current slot grid (e.g. a different visit length) are not
-  /// caused by the change, so they never block it.
   Future<List<AppointmentRow>> _uncoveredBy(
     String staffId,
     List<NewScheduleTemplate> templates,
@@ -672,7 +650,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     required List<NewScheduleTemplate> templates,
   }) {
     return Result.guardAsync(() async {
-      // A clinician edits their own schedule; an administrator anyone's.
       final actor = await _access.principal();
       if (actor != null && actor.isStaff) {
         await _access.actAsStaff(
@@ -698,9 +675,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
           );
         }
       }
-      // Two templates for the same weekday that overlap in time would make
-      // `openSlots` generate the same wall-clock slot twice from different
-      // sources — reject that combination outright.
       final byWeekday = <int, List<NewScheduleTemplate>>{};
       for (final t in templates) {
         byWeekday.putIfAbsent(t.weekday, () => []).add(t);
@@ -720,8 +694,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
         }
       }
       await _db.transaction(() async {
-        // Checked inside the transaction so a booking made meanwhile cannot
-        // slip through: every future booking must stay covered.
         final uncovered = await _uncoveredBy(staffId, templates);
         if (uncovered.isNotEmpty) {
           throw ValidationFailure(
@@ -904,7 +876,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
 
   @override
   Future<Result<Appointment>> book(BookingRequest r) async {
-    // Authorize before the transaction so a denial's audit row survives.
     final String? bookedBy;
     try {
       bookedBy = await _authorizeBooking(r.patientId);
@@ -918,9 +889,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     } on Failure catch (f) {
       return Err(f);
     }
-    // A visit for someone else must be booked on *their* record. A name
-    // stamped on the booker's own record would put the visit — and every
-    // note and invoice after it — on the wrong patient's chart.
     if (r.bookedForName != null &&
         bookedBy != null &&
         bookedBy == r.patientId) {
@@ -930,7 +898,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
         ),
       );
     }
-    // Only the front desk books a nurse visit; patients choose doctors.
     final actor = await _access.principal();
     final nurseVisit = await _isNurse(r.staffId);
     final deskBooksNurse =
@@ -938,14 +905,8 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
         actor != null &&
         actor.isStaff &&
         actor.can(Permission.bookForPatients);
-    // The whole thing — the overlap check, the ticket-count read, and the
-    // insert — runs as one transaction. SQLite serializes writers, so two
-    // concurrent bookings can no longer both pass the check (a stale read
-    // racing an insert) and no longer both land on the same ticket count.
     return Result.guardAsync(
       () => _db.transaction(() async {
-        // A retry of a booking that already committed gets that booking
-        // back — it never books (or notifies) twice.
         final prior = await _idempotency.prior(
           r.idempotencyKey,
           scope: _bookScope,
@@ -965,8 +926,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
             'That time has already passed. Choose a later slot.',
           );
         }
-        // Never book reception, pharmacy or nursing staff, even through a
-        // hand-made link: their role says they don't see patients.
         if (!deskBooksNurse && await _isNonClinicalRole(r.staffId)) {
           throw const ValidationFailure(
             'Appointments can only be booked with a doctor or dentist.',
@@ -1009,8 +968,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
 
         final id = newId('appt');
         final ticketTag = await _issueTicketTag(r.start);
-        // Every appointment gets a room. If the request didn't name a
-        // department, fall back to the doctor's own.
         final departmentId = r.departmentId ?? await _departmentOf(r.staffId);
         if (r.referralRequestId case final referralId?) {
           final referral = await (_db.select(
@@ -1078,12 +1035,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
           band: r.riskBand ?? RiskBand.low,
           enabledChannels: r.enabledReminderChannels,
         );
-        // Reminder scheduling for a fresh booking stays with the caller
-        // (`booking_providers.dart`/`quick_appointment_providers.dart`),
-        // which already calls `ReminderScheduler.scheduleFor` right after —
-        // duplicating that here would just make it run twice. `reschedule`
-        // and `cancel` below use `_rebuildReminders` directly because,
-        // unlike booking, nothing else currently handles it for them.
         final row = await (_db.select(
           _db.appointments,
         )..where((a) => a.id.equals(id))).getSingle();
@@ -1092,8 +1043,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     );
   }
 
-  /// A patient (or a proxy with a manage grant) books for that patient; an
-  /// administrator books on a patient's behalf. Returns the acting account.
   Future<String?> _authorizeBooking(String patientId) async {
     final actor = await _access.principal();
     if (actor == null) return null;
@@ -1109,7 +1058,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
       );
       return actor.accountId;
     }
-    // Front desk books on a patient's behalf; it never gains chart access.
     if (actor.isStaff && actor.can(Permission.bookForPatients)) {
       await _access.audit(
         'desk.appointment.book',
@@ -1133,9 +1081,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     return subject.actingAccountId;
   }
 
-  /// A patient-side change to an existing appointment. Authorizes against
-  /// the appointment's *stored* patient, so a caller cannot reach another
-  /// patient's visit by passing a patient ID it does control.
   Future<void> _authorizePatientChange(
     String id,
     String patientId,
@@ -1178,11 +1123,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     }
   }
 
-  /// True when [staffId] already has an active (non-cancelled) appointment
-  /// whose interval overlaps `[start, end)` — the standard
-  /// `existing.start < end && existing.end > start` test, not just an
-  /// exact-start-time match, so two differently-aligned bookings (e.g. from
-  /// two schedule templates, or a free-form admin time entry) can't overlap.
   Future<bool> _hasOverlap({
     required String staffId,
     required DateTime start,
@@ -1223,7 +1163,7 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     final channels = reminderChannelsFor(enabledChannels);
     for (final plan in reminderPlanFor(band)) {
       final at = slotStart.subtract(plan.offsetBeforeSlot);
-      if (at.isBefore(now)) continue; // no point scheduling the past
+      if (at.isBefore(now)) continue;
       for (final channel in channels) {
         await _db
             .into(_db.reminders)
@@ -1240,9 +1180,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     }
   }
 
-  /// `[hour letter]-[facility-wide count of tickets already issued for that
-  /// local hour bucket, plus one]` — a fresh count per calendar day since the
-  /// bucket is the exact hour of [slotStart] (P8-xx redesign v2).
   Future<String> _issueTicketTag(DateTime slotStart) async {
     final bucketStart = DateTime(
       slotStart.year,
@@ -1258,7 +1195,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
                   a.slotStart.isSmallerThanValue(bucketEnd),
             ))
             .get();
-    // A visit moved out of this hour keeps the numbers from being reused.
     final used = {
       for (final row
           in await (_db.select(_db.appointments)..where(
@@ -1282,8 +1218,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     return '$letter-$number';
   }
 
-  /// `[department letter]-[this doctor's 1-based position among that
-  /// department's staff, ordered by join date]`.
   Future<String?> _departmentOf(String staffId) async {
     final profile = await (_db.select(
       _db.staffProfiles,
@@ -1291,9 +1225,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     return profile?.departmentId;
   }
 
-  /// Staff whose recorded role doesn't take appointments (receptionist,
-  /// pharmacist, nurse). Only doctors and dentists can be booked; staff with
-  /// no recognised role still have to pass the schedule check.
   Future<bool> _isNonClinicalRole(String staffId) async {
     final profile = await (_db.select(
       _db.staffProfiles,
@@ -1313,9 +1244,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     )..where((p) => p.departmentId.equals(departmentId))).get();
     final ids = profiles.map((p) => p.userId).toList();
     if (ids.isEmpty) return null;
-    // `createdAt` then `id` as a stable tiebreaker — seeded demo staff all
-    // share one backdated `createdAt`, so `id` (assigned in listing order)
-    // is what actually orders them.
     final staffByJoinDate =
         await (_db.select(_db.users)
               ..where((u) => u.id.isIn(ids))
@@ -1354,9 +1282,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
           _db.appointments,
         )..where((a) => a.id.equals(id))).getSingleOrNull();
         if (row == null) throw NotFoundFailure('No appointment $id.');
-        // A caller with permission over one patient's appointments (e.g. a
-        // family "manage" link) must not be able to reach a *different*
-        // patient's appointment just by knowing/guessing its ID.
         if (row.patientId != patientId) {
           throw const AuthFailure(
             'You do not have permission to change this appointment.',
@@ -1550,7 +1475,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
             ticketTag: newTime
                 ? Value(await _issueTicketTag(start))
                 : const Value.absent(),
-            // A patient moved within the same day stays checked in.
             status:
                 newDay || newTime && row.status != AppointmentStatus.checkedIn
                 ? const Value(AppointmentStatus.booked)
@@ -1559,7 +1483,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
           ),
         );
         if (newClinician) {
-          // The nursing record follows a nurse visit to its new owner.
           if (await _isNurse(row.staffId)) {
             await (_db.delete(_db.nursingIntakes)..where(
                   (n) =>
@@ -1686,11 +1609,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     );
   }
 
-  /// Loads the appointment and verifies [staffId] matches its current
-  /// clinician — every staff-side mutation below goes through this so a
-  /// clinician can't act on a colleague's visit just by knowing its ID.
-  /// The principal must *be* [staffId] (checked before any transaction so a
-  /// denial's audit row is kept).
   Future<Failure?> _staffDenial(String id, String staffId) async {
     try {
       await _access.actAsStaff(
@@ -1742,7 +1660,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
         AppointmentStatus.noShow => false,
       };
 
-  /// A doctor can't end a visit while the patient is still with a nurse.
   Future<void> _requireBackFromNurse(String appointmentId) async {
     final waiting =
         await (_db.select(_db.nursingIntakes)..where(
@@ -1760,13 +1677,10 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
     }
   }
 
-  /// Counts days on the clinic's clock (UTC+3).
   int _clinicDayNumber(DateTime t) =>
       t.toUtc().add(const Duration(hours: 3)).millisecondsSinceEpoch ~/
       Duration.millisecondsPerDay;
 
-  /// A visit cannot start or finish before its own day (clinic time,
-  /// UTC+3).
   void _requireVisitDay(DateTime slotStart) {
     if (_clinicDayNumber(slotStart) > _clinicDayNumber(DateTime.now())) {
       throw const ValidationFailure(
@@ -1867,7 +1781,6 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
           _db.appointments,
         )..where((a) => a.id.equals(id))).getSingleOrNull();
         if (row == null) throw NotFoundFailure('No appointment $id.');
-        // A repeated tap or retry after a lost response changes nothing.
         if (row.checkedInAt != null) return;
         _requireVersion(row, expectedVersion);
         _requireTransition(row.status, AppointmentStatus.confirmed);

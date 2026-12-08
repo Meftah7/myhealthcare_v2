@@ -1,5 +1,3 @@
-/// Nutrition: Calculator → Daily targets → Foods. Saved calculator inputs
-/// feed the daily targets, alongside a searchable food database.
 library;
 
 import 'dart:async';
@@ -174,8 +172,6 @@ class _NutritionOverview extends ConsumerWidget {
   }
 }
 
-/// The day's targets split into breakfast, lunch and dinner — plus a dessert
-/// when the patient includes one — each with all six figures.
 class _MealTargetsSection extends ConsumerWidget {
   const _MealTargetsSection();
 
@@ -240,10 +236,6 @@ class _MealTargetsSection extends ConsumerWidget {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Calculator — the calorie & macro targets
-// ---------------------------------------------------------------------------
 
 class _CalculatorView extends ConsumerStatefulWidget {
   const _CalculatorView();
@@ -591,10 +583,6 @@ class _MacroCard extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Foods — the macro + micronutrient database
-// ---------------------------------------------------------------------------
-
 class _FoodsView extends ConsumerWidget {
   const _FoodsView();
 
@@ -731,7 +719,6 @@ class _FoodCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Space.sm),
-          // Six figures: calories + the five macros, three to a row.
           _PillGrid(
             pills: [
               _Pill(
@@ -748,7 +735,6 @@ class _FoodCard extends StatelessWidget {
           ),
           if (food.micros.isNotEmpty) ...[
             const SizedBox(height: Space.sm),
-            // Everything else is an extra note, not one of the six figures.
             Text.rich(
               TextSpan(
                 children: [
@@ -789,8 +775,6 @@ class _FoodCard extends StatelessWidget {
       '${v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1)} g';
 }
 
-/// Lays [pills] out three to a row (so six figures = two rows), each cell the
-/// same size.
 class _PillGrid extends StatelessWidget {
   const _PillGrid({required this.pills});
 
@@ -802,7 +786,6 @@ class _PillGrid extends StatelessWidget {
   }
 }
 
-/// One labelled figure in a food card's macro / micro grid.
 class _Pill extends StatelessWidget {
   const _Pill(this.label, this.value, {this.accent});
 

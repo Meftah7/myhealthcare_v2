@@ -1,7 +1,3 @@
-// Admin → Users: the expanding directory rows and their account actions —
-// deactivate/reactivate + reset password (existing), and, for a patient,
-// book-an-appointment and refer (new).
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,7 +63,6 @@ void main() {
       final doctors = await container.read(
         adminDepartmentDoctorsProvider(depts.first.id).future,
       );
-      // Next clinic-hours slot: 10:00 two days out.
       final now = DateTime.now();
       var start = DateTime(now.year, now.month, now.day + 2, 10);
       while (start.weekday == DateTime.friday ||
@@ -99,7 +94,6 @@ void main() {
       expect(appt.status, AppointmentStatus.booked);
       expect(appt.staffId, doctors.first.id);
 
-      // The patient's inbox is theirs alone — check it as the patient.
       await signInAs(container, 'patient4@myhealth.demo');
       final notes = await container
           .read(notificationRepositoryProvider)
@@ -120,7 +114,6 @@ void main() {
       const patientId = 'patient_006';
       final depts = await container.read(departmentsProvider.future);
 
-      // Internal referral.
       final r1 = await container
           .read(adminActionsProvider)
           .referPatient(
@@ -131,7 +124,6 @@ void main() {
           );
       expect(r1.isOk, isTrue, reason: r1.toString());
 
-      // External referral.
       final r2 = await container
           .read(adminActionsProvider)
           .referPatient(
@@ -142,8 +134,6 @@ void main() {
           );
       expect(r2.isOk, isTrue, reason: r2.toString());
 
-      // Administrators have no clinical access; the patient sees the
-      // referral letters in their own history.
       await signInAs(container, 'patient6@myhealth.demo');
       final timeline = await container
           .read(recordRepositoryProvider)
@@ -152,8 +142,6 @@ void main() {
           .where((rec) => rec.recordType == RecordType.referral)
           .toList();
       expect(referrals.length, greaterThanOrEqualTo(2));
-      // The external referral names the hospital in the title + sourceFacility;
-      // its body is the clinical reason (so the letter PDF can use them apart).
       final external = referrals.firstWhere(
         (rec) => rec.sourceFacility == 'Salmaniya Medical Complex',
       );
@@ -227,7 +215,6 @@ void main() {
     await tester.tap(find.text('Users').last);
     await _settle(tester);
 
-    // Patients tab is first. Collapsed rows hide the actions.
     expect(find.text('Reset password'), findsNothing);
 
     await tester.tap(find.byType(ExpansionTile).first);
@@ -235,7 +222,6 @@ void main() {
 
     expect(find.text('Reset password'), findsOneWidget);
     expect(find.text('Deactivate'), findsOneWidget);
-    // Patient-only actions.
     expect(find.text('Book appointment'), findsOneWidget);
     expect(find.text('Refer'), findsOneWidget);
 

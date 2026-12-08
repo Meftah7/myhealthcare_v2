@@ -1,6 +1,3 @@
-/// Shared-server appointments, messages and desk billing views. Every action
-/// is a server call; nothing is written locally or shown as done before the
-/// server confirms it. Errors keep the user's input.
 library;
 
 import 'dart:async';
@@ -19,8 +16,6 @@ String _error(Object e) => e is Failure ? e.message : '$e';
 
 DateTime _local(Object? iso) => DateTime.parse('$iso').toLocal();
 
-/// Appointments: patients see and cancel their own; the front desk books
-/// for the selected patient and checks arrivals in; clinicians see theirs.
 class SharedAppointmentsView extends StatefulWidget {
   const SharedAppointmentsView({
     required this.repository,
@@ -100,7 +95,6 @@ class _AppointmentsState extends State<SharedAppointmentsView> {
       builder: (_) => _BookDialog(clinicians: clinicians, tr: widget.tr),
     );
     if (picked == null) return;
-    // One key per confirmed request: a retry after a lost reply books once.
     final key = const Uuid().v4();
     await _act(
       () => widget.repository.book(
@@ -314,8 +308,6 @@ class _BookDialogState extends State<_BookDialog> {
   }
 }
 
-/// Secure messages between a patient and a clinician with a care
-/// relationship. A message shows as sent only after the server stores it.
 class SharedMessagesView extends StatefulWidget {
   const SharedMessagesView({
     required this.repository,
@@ -373,8 +365,6 @@ class _MessagesState extends State<SharedMessagesView> {
     final c = _counterpart;
     if (text.isEmpty || c == null || _sending) return;
     final (p, s) = _pair(c);
-    // The same key is reused until the server confirms, so a retry after a
-    // failure never sends a duplicate.
     _pendingKey ??= const Uuid().v4();
     setState(() {
       _sending = true;
@@ -391,7 +381,6 @@ class _MessagesState extends State<SharedMessagesView> {
       _pendingKey = null;
       _open(c);
     } catch (e) {
-      // Draft kept; nothing is shown as sent.
       _error_ = _error(e);
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -483,7 +472,6 @@ class _MessagesState extends State<SharedMessagesView> {
   }
 }
 
-/// Invoices and desk payment records (integer fils, three-decimal BHD).
 class SharedBillingView extends StatefulWidget {
   const SharedBillingView({
     required this.repository,

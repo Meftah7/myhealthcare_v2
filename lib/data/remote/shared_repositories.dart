@@ -1,9 +1,3 @@
-/// Shared-server implementations of the app's repository interfaces.
-///
-/// The full app runs on these when built with `SHARED_API_ORIGIN`. Every
-/// method either calls the server (which re-authorizes it) or, through
-/// [SharedUnavailable], fails with [SharedModeUnavailableFailure]. Nothing
-/// falls back to the local database.
 library;
 
 import 'dart:async';
@@ -26,8 +20,6 @@ import '../../domain/repositories/scoped_grant_repository.dart';
 import '../../services/auth/auth_context.dart';
 import 'shared_client.dart';
 
-/// Any member without a server adapter fails visibly; it never touches
-/// local data. Futures resolve to an [Err]; streams emit the failure.
 abstract class SharedUnavailable {
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -38,7 +30,6 @@ abstract class SharedUnavailable {
   }
 }
 
-/// Repositories with no shared adapter yet: every call fails visibly.
 class UnavailableRecordActivityRepository extends SharedUnavailable
     implements RecordActivityRepository {}
 
@@ -354,7 +345,6 @@ class UnavailableSettingsRepository extends SharedUnavailable
 class UnavailableFeedbackRepository extends SharedUnavailable
     implements FeedbackRepository {}
 
-/// The same feedback store backs submission and administrator handling.
 class RemoteFeedbackRepository implements FeedbackRepository {
   RemoteFeedbackRepository(this.client);
   final SharedClient client;
@@ -502,10 +492,6 @@ Future<Map<String, dynamic>> _post(
     (await client.request(path, method: 'POST', body: body))
         as Map<String, dynamic>;
 
-// ---------------------------------------------------------------------------
-// Accounts
-// ---------------------------------------------------------------------------
-
 class RemoteAuthRepository extends SharedUnavailable implements AuthRepository {
   RemoteAuthRepository(this.client, this.context);
 
@@ -524,7 +510,6 @@ class RemoteAuthRepository extends SharedUnavailable implements AuthRepository {
       Principal(
         accountId: user.id,
         role: user.role,
-        // The same role table the server applies; the server re-checks.
         permissions: RolePermissions.forRole(
           user.role,
           staffRole: StaffRole.parse(json['job'] as String?),
@@ -541,12 +526,9 @@ class RemoteAuthRepository extends SharedUnavailable implements AuthRepository {
     context.clear();
     try {
       await client.logout();
-    } on Failure {
-      // The server session expires on its own; the device is signed out.
-    }
+    } on Failure {}
   }
 
-  /// The shared server issues no temporary desk passwords.
   @override
   Future<Result<bool>> requiresPasswordChange(String userId) async =>
       const Ok(false);
@@ -609,8 +591,6 @@ class RemoteUserRepository extends SharedUnavailable implements UserRepository {
   @override
   Stream<User?> watchById(String id) => Stream<User?>.multi((c) {
     final me = client.user;
-    // The signed-in account: the server re-checks it on every request; a
-    // revoked session surfaces as SessionExpiredFailure there.
     c.add(me != null && me['id'] == id ? userFromJson(me) : null);
   });
 
@@ -685,10 +665,6 @@ class RemoteDepartmentRepository extends SharedUnavailable
     );
   });
 }
-
-// ---------------------------------------------------------------------------
-// Appointments and consultations
-// ---------------------------------------------------------------------------
 
 class RemoteAppointmentRepository extends SharedUnavailable
     implements AppointmentRepository {
@@ -829,7 +805,6 @@ class RemoteAppointmentRepository extends SharedUnavailable
     );
   });
 
-  /// The shared server changes only the time; the desk reschedules there.
   @override
   Future<Result<Appointment>> deskEdit({
     required String id,
@@ -870,7 +845,6 @@ class RemoteAppointmentRepository extends SharedUnavailable
     });
   });
 
-  /// "Patient arrived" starts the visit on the server.
   @override
   Future<Result<void>> markArrived(
     String id, {
@@ -1009,10 +983,6 @@ class RemoteEncounterRepository extends SharedUnavailable
               );
       });
 }
-
-// ---------------------------------------------------------------------------
-// Messages, billing, tasks, medications
-// ---------------------------------------------------------------------------
 
 class RemoteCareMessageRepository extends SharedUnavailable
     implements CareMessageRepository {
@@ -1273,10 +1243,6 @@ class RemoteMedicationRepository extends SharedUnavailable
   );
 }
 
-// ---------------------------------------------------------------------------
-// Dental and pharmacy
-// ---------------------------------------------------------------------------
-
 class RemoteDentalChartRepository implements DentalChartRepository {
   RemoteDentalChartRepository(this.client);
 
@@ -1404,8 +1370,6 @@ class RemotePharmacyRepository implements PharmacyRepository {
   );
 }
 
-/// Polls [load] every 20 s while listened to: the shared server has no push
-/// channel yet. Errors surface as stream errors, never as empty lists.
 Stream<List<T>> _poll<T>(Future<Result<List<T>>> Function() load) =>
     Stream<List<T>>.multi((c) {
       Timer? timer;

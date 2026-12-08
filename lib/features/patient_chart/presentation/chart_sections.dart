@@ -97,13 +97,10 @@ class ChartSectionContent extends ConsumerWidget {
   const ChartSectionContent(this.patient, {this.routeBase, super.key});
   final String patient;
 
-  /// The chart's route; see [PatientChartScreen.routeBase].
   final String? routeBase;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final section = ref.watch(chartSectionProvider(patient));
-    // The chart's only way to the documents page, so it is offered in every
-    // mode.
     if (section == ChartSection.documents) {
       return OutlinedButton.icon(
         onPressed: () => context.push(
@@ -115,7 +112,6 @@ class ChartSectionContent extends ConsumerWidget {
         ),
       );
     }
-    // Reads the device database: no server data in shared mode.
     if (ref.watch(sharedModeProvider)) {
       return const PatientStateView(
         kind: PatientStateKind.unavailable,
@@ -136,7 +132,6 @@ class ChartSectionContent extends ConsumerWidget {
             ],
           ),
           data: (data) {
-            // People are named; internal account ids are never shown.
             String staffName(String id) =>
                 data.staffNames[id] ??
                 workText(context, 'Unknown staff member', 'موظف غير معروف');

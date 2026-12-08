@@ -140,7 +140,6 @@ void main() {
           ),
         );
     final bundle = await c.read(appointmentRecordsProvider(visit.id).future);
-    // The seeder bills every completed visit.
     expect(bundle.invoices, isNotEmpty);
     expect(bundle.invoices.every((i) => i.appointmentId == visit.id), isTrue);
     expect(bundle.sickLeave.map((s) => s.id), ['sick_visit_test']);

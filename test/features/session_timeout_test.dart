@@ -1,6 +1,3 @@
-// Idle auto-sign-out: after kSessionIdleTimeout with no interaction the
-// session ends and the app returns to sign-in with a notice.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,8 +20,6 @@ void main() {
   testWidgets('the session ends after the idle timeout', (tester) async {
     final db = newTestDatabase();
     await Seeder(db).run();
-    // Pre-seed onboarding as already seen so it doesn't sit on top of the
-    // login screen and swallow the tap meant for "Sign in".
     SharedPreferences.setMockInitialValues({'ui.hasSeenOnboarding': true});
     final prefs = await SharedPreferences.getInstance();
     final container = ProviderContainer(
@@ -60,7 +55,6 @@ void main() {
 
     expect(container.read(sessionProvider).isAuthenticated, isTrue);
 
-    // Idle past the timeout without any pointer/key events.
     await tester.pump(kSessionIdleTimeout + const Duration(minutes: 1));
     await _settle(tester);
 
@@ -68,7 +62,6 @@ void main() {
     expect(container.read(sessionProvider).endedByInactivity, isTrue);
     expect(find.textContaining('session ended after'), findsOneWidget);
 
-    // Signing back in clears the notice.
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Email'),
       'patient1@myhealth.demo',

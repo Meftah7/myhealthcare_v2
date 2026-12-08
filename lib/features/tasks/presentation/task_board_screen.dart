@@ -1,6 +1,3 @@
-/// Staff task board (P5-11) with per-task rationale and the AI-prioritise
-/// action (P5-10). Rule score is always shown; the AI score is layered on when
-/// present and the two are blended by [StaffTask.effectivePriority].
 library;
 
 import 'dart:async';
@@ -73,7 +70,6 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
         loading: () => const SkeletonList(),
         error: (e, _) => ErrorStateView(
           message: t.couldNotLoadTasks,
-          // Refresh the list actually shown (Team work has its own query).
           onRetry: () => _view == StaffWorkView.team
               ? ref.invalidate(teamWorkProvider)
               : ref.invalidate(staffWorkProvider),
@@ -113,7 +109,6 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                   Space.xxl,
                 ),
                 children: [
-                  // The shared server has no way to store these yet.
                   if (!ref.watch(sharedModeProvider)) ...[
                     FilledButton.icon(
                       key: const ValueKey('task-add'),
@@ -216,7 +211,6 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                       padding: const EdgeInsets.all(Space.md),
                       child: Text(
                         list.isEmpty
-                            // The shared server has no Add task button.
                             ? ref.watch(sharedModeProvider)
                                   ? s('No tasks yet.', 'لا توجد مهام بعد.')
                                   : s(
@@ -359,7 +353,6 @@ class _TaskCardState extends ConsumerState<_TaskCard> {
         ref.watch(staffDirectoryProvider).valueOrNull ?? const <Staff>[];
     String name(String id) => staffNameOf(directory, id);
 
-    // Only the person who added a to-do may change it.
     final editable =
         task.isOwn &&
         task.staffId == ref.watch(currentUserProvider)?.id &&
@@ -451,8 +444,6 @@ class _TaskCardState extends ConsumerState<_TaskCard> {
                 ? (ar ? 'لا يوجد موعد نهائي' : 'No deadline recorded')
                 : '${ar ? 'الموعد النهائي' : 'Deadline'}: ${fmtDateTime(task.dueAt!)}',
           ),
-          // Distinct from the original deadline: when waiting/blocked work
-          // must be looked at again.
           if (task.nextReviewAt != null)
             Text(
               '${ar ? 'المراجعة التالية' : 'Next review'}: ${fmtDateTime(task.nextReviewAt!)}',
@@ -575,7 +566,6 @@ class _TaskCardState extends ConsumerState<_TaskCard> {
                 ),
               ),
             ),
-          // Ranking explanations are for work the system raised.
           if (!task.isOwn)
             ExpansionTile(
               key: PageStorageKey('task-rationale-${task.id}'),

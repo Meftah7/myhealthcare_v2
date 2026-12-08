@@ -1,4 +1,3 @@
-/// Stable rule/source identities shared by detection and legacy migration.
 library;
 
 import 'entities/medication.dart';
@@ -29,8 +28,6 @@ abstract final class RiskSources {
     'Asthma',
   }.contains(condition);
 
-  /// Untreated disease is one episode until a relevant treatment course
-  /// changes. Unrelated prescriptions never create a new medication-gap task.
   static String medicationCourse(String condition, Iterable<Medication> meds) {
     final relevant =
         meds.where((m) => medicationMatches(condition, m.name)).toList()

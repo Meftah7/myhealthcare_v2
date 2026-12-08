@@ -1,7 +1,3 @@
-// Phase 5 gate: an invoice is paid only by a settled payment; interrupted
-// payments reconcile without double-charging; refunds and financial
-// transitions are authorized and bounded.
-
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,7 +51,6 @@ class _Env {
     db.paymentTransactions,
   )..where((t) => t.invoiceId.equals(invoiceId))).get();
 
-  /// Captures the provider recorded for this invoice's attempts.
   Future<int> captures(String invoiceId) async {
     final refs = [for (final t in await txns(invoiceId)) t.requestReference];
     final rows =
@@ -131,7 +126,6 @@ void main() {
           ),
           _fails<ValidationFailure>(),
         );
-        // …and the database refuses backwards moves whatever code tries.
         final paidRow =
             await (env.db.select(env.db.invoices)
                   ..where((i) => i.status.equalsValue(InvoiceStatus.paid))
@@ -238,8 +232,6 @@ void main() {
         idempotencyKey: key,
       );
       expect(first, _fails<PaymentPendingFailure>());
-      // The provider took the money, but the app must not claim "paid" on a
-      // lost answer.
       expect((await env.invoiceRow(invoice.id)).status, InvoiceStatus.pending);
 
       final retry = await env.billing.pay(
@@ -270,7 +262,6 @@ void main() {
         idempotencyKey: IdempotencyKey.generate(),
       );
 
-      // The app restarts: a new repository and gateway over the same data.
       final restarted = BillingRepositoryImpl(env.db);
       expect(await restarted.reconcilePending(), 1);
       expect((await env.invoiceRow(invoice.id)).status, InvoiceStatus.paid);
@@ -290,8 +281,6 @@ void main() {
       );
       expect(lost, _fails<PaymentPendingFailure>());
 
-      // While it is unconfirmed, no other payment can be started for the
-      // bill — by card or wallet.
       expect(
         await env.billing.payWithWallet(
           invoiceId: invoice.id,
@@ -299,7 +288,6 @@ void main() {
         ),
         _fails<PaymentPendingFailure>(),
       );
-      // Too early to call it lost: still pending.
       expect(
         (await env.billing.reconcile(patientId: _patientId)).valueOrNull,
         0,
@@ -428,7 +416,6 @@ void main() {
       );
       expect(rest.isOk, isTrue);
       expect((await env.invoiceRow(invoice.id)).status, InvoiceStatus.refunded);
-      // A refund is not itself refundable.
       expect(
         await env.billing.refund(
           transactionId: rest.valueOrNull!.id,

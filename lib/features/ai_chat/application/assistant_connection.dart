@@ -1,11 +1,3 @@
-/// Whether the live AI service is usable right now — checked, not assumed.
-///
-/// Build settings only say a gateway is configured; this asks it (an
-/// authenticated readiness call with a time limit) and reports one of
-/// [GatewayReadiness]. A live request that fails because the service went
-/// away updates it, and [AssistantConnection.recheck] asks again. Readiness
-/// is not proof that a provider call will succeed — that is what a live
-/// smoke test is for.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +14,6 @@ class AssistantConnection extends AsyncNotifier<GatewayReadiness> {
     return client.checkReadiness();
   }
 
-  /// Asks the gateway again (shown as "checking" meanwhile).
   Future<void> recheck() async {
     final client = ref.read(reportAiClientProvider);
     if (!client.isConfigured) {
@@ -33,7 +24,6 @@ class AssistantConnection extends AsyncNotifier<GatewayReadiness> {
     state = AsyncData(await client.checkReadiness());
   }
 
-  /// A live request failed in a way that says the service is not usable.
   void reportFailure(ReportAiFailureKind kind) {
     final next = switch (kind) {
       ReportAiFailureKind.network => GatewayReadiness.unreachable,
@@ -46,7 +36,6 @@ class AssistantConnection extends AsyncNotifier<GatewayReadiness> {
     if (next != null) state = AsyncData(next);
   }
 
-  /// The current status, waiting for a check in progress.
   Future<GatewayReadiness> current() => future;
 }
 
@@ -55,7 +44,6 @@ final assistantConnectionProvider =
       AssistantConnection.new,
     );
 
-/// The status for display: [GatewayReadiness.checking] while a check runs.
 final assistantReadinessProvider = Provider<GatewayReadiness>((ref) {
   final async = ref.watch(assistantConnectionProvider);
   return async.isLoading

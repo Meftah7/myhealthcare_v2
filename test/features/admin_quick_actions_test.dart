@@ -1,6 +1,3 @@
-// Admin dashboard rebuild: the Quick actions grid — broadcast, create invoice,
-// billing overview, all-appointments.
-
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -135,9 +132,6 @@ void main() {
     await _settle(tester);
     expect(find.textContaining('Sent to'), findsOneWidget);
 
-    // A seeded patient now has the notification. (Inboxes are private to
-    // their owner, so the admin can't read it through the repository — check
-    // the stored row.)
     final db = container.read(appDatabaseProvider);
     final delivered =
         await (db.select(db.notifications)..where(
@@ -147,7 +141,6 @@ void main() {
             ))
             .get();
     expect(delivered, isNotEmpty);
-    // …and the admin's own session never touched it.
     expect(
       await container
           .read(notificationRepositoryProvider)
@@ -241,8 +234,6 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Billing'), findsOneWidget);
     expect(find.textContaining('BHD '), findsWidgets);
 
-    // Filter to pending invoices and record a desk payment for the first
-    // one — with its receipt number (there is no "mark paid").
     await tester.tap(find.widgetWithText(FilterChip, 'Pending'));
     await _settle(tester);
     expect(find.widgetWithText(FilledButton, 'Mark paid'), findsNothing);

@@ -1,4 +1,3 @@
-/// Appointment entity (P1-09).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -24,30 +23,18 @@ abstract class Appointment with _$Appointment {
     double? noShowRisk,
     RiskBand? riskBand,
 
-    /// When the doctor pressed "Call patient" on the schedule ticket.
     DateTime? calledInAt,
 
-    /// When the doctor pressed "Patient arrived" — the visit is `inProgress`.
     DateTime? checkedInAt,
 
-    /// The doctor's closing summary, written at "Complete consultation".
     String? outcomeNote,
 
-    /// `[Hour letter A-X]-[facility-wide ticket number for that hour today]`,
-    /// assigned once at booking time from [slotStart] (redesign v2 patient
-    /// dashboard spec).
     String? ticketTag,
 
-    /// `[Department letter]-[doctor's sequence within that department]`,
-    /// assigned once at booking time (redesign v2 patient dashboard spec).
     String? roomNumber,
 
-    /// The linked family member this visit was booked for, or null for the
-    /// account holder's own visit.
     String? bookedForName,
 
-    /// Optimistic-concurrency version; pass it back as `expectedVersion`
-    /// when changing this appointment.
     @Default(1) int version,
   }) = _Appointment;
 
@@ -64,7 +51,6 @@ abstract class Appointment with _$Appointment {
       (status != AppointmentStatus.inProgress &&
           slotEnd.isBefore(DateTime.now()));
 
-  /// The patient is in the room — the consultation page is live.
   bool get isInProgress => status == AppointmentStatus.inProgress;
 
   bool get wasCalledIn => calledInAt != null;

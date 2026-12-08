@@ -1000,7 +1000,6 @@ void main() {
         verificationCode: 'ABC23-DEF45',
       ),
     );
-    // The shared clinic blocks appear on both.
     for (final block in [
       'Jane Synthetic',
       'Issued by',
@@ -1009,12 +1008,10 @@ void main() {
       'ABC23-DEF45',
       'Dr Sam Synthetic',
     ]) {
-      // Section headings print in capitals: compare case-insensitively.
       final lower = block.toLowerCase();
       expect(visit, contains(lower), reason: 'visit report: $block');
       expect(sickLeave, contains(lower), reason: 'sick leave: $block');
     }
-    // The visit's own content, with dates printed like other documents.
     expect(visit, contains('viral urti. supportive care.'));
     expect(visit, contains('general medicine'));
     expect(visit, contains('8 oct 2026, 10:00'));

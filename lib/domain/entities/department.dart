@@ -1,4 +1,3 @@
-/// Clinical department (P1-08).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';

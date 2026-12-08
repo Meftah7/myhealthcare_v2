@@ -1,10 +1,3 @@
-/// Patient document plumbing (P10-01, Phase 5): the identity block every
-/// generated PDF carries, plus one-call builders the screens hand to a
-/// download button.
-///
-/// Every builder first asks the export repository to authorize and audit the
-/// export — a denial means nothing is built — and produces the document in
-/// the app's language (Arabic documents are right-to-left).
 library;
 
 import 'dart:typed_data';
@@ -29,11 +22,8 @@ import 'patient_data_providers.dart';
 
 bool get _ar => Intl.getCurrentLocale().startsWith('ar');
 
-/// The signed-in patient's identity, shaped for [ClinicPdf].
 final pdfIdentityProvider = FutureProvider<PdfIdentity>((ref) async {
   final p = await ref.watch(patientProfileProvider.future);
-  // Medications are context, not the document's subject — a failed read
-  // must not stop the export.
   final meds = await ref
       .watch(patientMedicationsProvider.future)
       .catchError((Object _) => <Medication>[]);
@@ -51,7 +41,6 @@ final pdfIdentityProvider = FutureProvider<PdfIdentity>((ref) async {
   );
 });
 
-/// Resolve the actual document subject through authorized repositories.
 final pdfIdentityForPatientProvider =
     FutureProvider.family<PdfIdentity, String>((ref, id) async {
       final result = await ref.watch(patientRepositoryProvider).byId(id);
@@ -77,8 +66,6 @@ final pdfIdentityForPatientProvider =
       );
     });
 
-/// Registers an issued document and returns its printed verification code.
-/// A failure leaves the code off rather than blocking the patient's export.
 Future<String?> _verificationCode(
   WidgetRef ref, {
   required ExportDocument document,
@@ -99,7 +86,6 @@ Future<String?> _verificationCode(
   return r.valueOrNull;
 }
 
-/// A clinician's licence number, or null when unknown or unreadable.
 Future<String?> _licence(WidgetRef ref, String? staffId) async {
   if (staffId == null) return null;
   final r = await ref.read(userRepositoryProvider).staffById(staffId);
@@ -127,7 +113,6 @@ Future<Map<String, PreviousLab>> _previousLabs(
   return comparableLabHistory(record, history);
 }
 
-/// The document identity must match the authorized record subject.
 void _samePatient(PdfIdentity identity, String patientId) {
   if (identity.patientId != patientId) {
     throw const AccessDeniedFailure(
@@ -136,7 +121,6 @@ void _samePatient(PdfIdentity identity, String patientId) {
   }
 }
 
-/// Authorize and audit before building anything; throws the denial.
 Future<void> _authorize(
   WidgetRef ref,
   String patientId,
@@ -153,7 +137,6 @@ Future<void> _authorize(
   if (r case Err(:final failure)) throw failure;
 }
 
-/// Builds the patient's vital-signs report from live data.
 Future<Uint8List> buildVitalsReport(WidgetRef ref) async {
   final identity = await ref.read(pdfIdentityProvider.future);
   await _authorize(ref, identity.patientId, ExportDocument.vitalsReport);
@@ -165,8 +148,6 @@ Future<Uint8List> buildVitalsReport(WidgetRef ref) async {
   );
 }
 
-/// The same vital-signs report for a patient in a staff member's care; the
-/// repositories refuse anyone outside that care.
 Future<Uint8List> buildVitalsReportFor(WidgetRef ref, String patientId) async {
   await _authorize(ref, patientId, ExportDocument.vitalsReport);
   ref
@@ -184,7 +165,6 @@ Future<Uint8List> buildVitalsReportFor(WidgetRef ref, String patientId) async {
   );
 }
 
-/// Builds a radiology report for one imaging [record].
 Future<Uint8List> buildRadiologyReport(
   WidgetRef ref,
   MedicalRecord record,
@@ -216,9 +196,6 @@ Future<Uint8List> buildRadiologyReport(
   );
 }
 
-/// Builds a referral letter from an external `referral` record — the one the
-/// admin created when referring the patient to another hospital
-/// (`sourceFacility` = the hospital, `body` = the reason).
 Future<Uint8List> buildReferralLetter(
   WidgetRef ref,
   MedicalRecord record,
@@ -274,13 +251,10 @@ Future<Uint8List> buildReferralLetter(
   );
 }
 
-/// Builds a sick-leave certificate PDF.
 Future<Uint8List> buildSickLeave(
   WidgetRef ref,
   SickLeaveCertificate certificate,
 ) async {
-  // Issued copies are immutable artifacts. Never regenerate one using today's
-  // name, locale, template or qualifications.
   final db = ref.read(appDatabaseProvider);
   final official = await (db.select(
     db.issuedDocumentVersions,
@@ -347,8 +321,6 @@ Future<Uint8List> buildSickLeave(
   );
 }
 
-/// Builds a summary of any stored record — including a patient import, with
-/// its issuer, original file fingerprint and review status.
 Future<Uint8List> buildRecordSummary(
   WidgetRef ref,
   MedicalRecord record, {
@@ -383,7 +355,6 @@ Future<Uint8List> buildRecordSummary(
   );
 }
 
-/// The original file behind an imported record, exactly as imported.
 Future<Uint8List> openOriginalFile(WidgetRef ref, MedicalRecord record) async {
   await _authorize(
     ref,
@@ -398,8 +369,6 @@ Future<Uint8List> openOriginalFile(WidgetRef ref, MedicalRecord record) async {
   };
 }
 
-/// Builds a summary of one completed [appointment]: vitals, notes, results
-/// and medications linked to it, plus the next booked visit.
 Future<Uint8List> buildVisitSummary(
   WidgetRef ref,
   Appointment appointment,
@@ -474,8 +443,6 @@ Future<Uint8List> _checkedPdf(
   final bytes = await document;
   final policy = ref.read(accessPolicyProvider);
   await policy.readPatient(patientId, entityType: 'export');
-  // The fingerprint MyHealth AI checks an attached copy against: only a file
-  // this app built (unchanged) is explained (document_verifier.dart).
   if (type != null && entityId != null) {
     await recordExportFingerprint(
       policy,

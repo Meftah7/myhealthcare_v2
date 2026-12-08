@@ -1,23 +1,3 @@
-/// Typed feedback for reads and mutations (Phase 6).
-///
-/// One place turns a [Failure] into what the person should read and the one
-/// recovery action that can help:
-///
-/// | Failure                  | Says                              | Action        |
-/// |--------------------------|-----------------------------------|---------------|
-/// | access denied            | the boundary                      | none          |
-/// | session expired          | sign in again                     | Sign in       |
-/// | re-authentication needed | confirm your password             | none (prompt) |
-/// | conflict                 | someone changed it first          | Reload        |
-/// | payment pending          | not confirmed, not charged twice  | Check status  |
-/// | offline / network        | could not reach                   | Try again     |
-/// | validation, not found,   | the repository's specific message | none          |
-/// | declined, file           |                                   |               |
-/// | anything else            | generic, localized                | Try again     |
-///
-/// Screens call [showMutationFeedback] after a write and [AsyncDataView] (in
-/// `data_state_view.dart`) for a read, instead of printing
-/// `failure.message` with a hand-picked action.
 library;
 
 import 'package:flutter/material.dart';
@@ -30,8 +10,6 @@ import '../failures.dart';
 import '../observability/operational_metrics.dart';
 import '../result.dart';
 
-/// The app's metrics sink, or null outside a provider scope (isolated
-/// widget tests).
 OperationalMetrics? operationalMetricsOf(BuildContext context) {
   try {
     return ProviderScope.containerOf(
@@ -43,8 +21,6 @@ OperationalMetrics? operationalMetricsOf(BuildContext context) {
   }
 }
 
-/// A pending payment is an uncertain outcome, not a failed save. The reason
-/// is the recovery action only — never the failure message.
 void _recordMutationFailure(BuildContext context, RecoveryAction action) {
   final metrics = operationalMetricsOf(context);
   if (metrics == null) return;
@@ -60,7 +36,6 @@ void _recordMutationFailure(BuildContext context, RecoveryAction action) {
 
 enum RecoveryAction { none, retry, reload, signIn, checkStatus }
 
-/// What to tell the person about [error], and what they can do next.
 @immutable
 class FailureFeedback {
   const FailureFeedback(this.message, this.action);
@@ -99,7 +74,6 @@ FailureFeedback describeFailure(AppLocalizations t, Object error) {
       t.feedbackOffline,
       RecoveryAction.retry,
     ),
-    // Specific, actionable messages written by the repository.
     ValidationFailure(:final message) ||
     SharedModeUnavailableFailure(:final message) ||
     NotFoundFailure(:final message) ||
@@ -107,8 +81,6 @@ FailureFeedback describeFailure(AppLocalizations t, Object error) {
     FileFailure(
       :final message,
     ) => FailureFeedback(message, RecoveryAction.none),
-    // Every typed failure message is sanitised at the repository boundary.
-    // Keep that useful detail while still assigning recovery consistently.
     Failure(:final message) => FailureFeedback(message, RecoveryAction.retry),
     _ => FailureFeedback(t.feedbackUnexpected, RecoveryAction.retry),
   };
@@ -123,10 +95,6 @@ String recoveryLabel(AppLocalizations t, RecoveryAction action) =>
       RecoveryAction.none => '',
     };
 
-/// Shows the outcome of a write: [success] on Ok (nothing if null), or the
-/// failure's message with its recovery action wired to the matching
-/// callback. An action with no callback is left out rather than offered and
-/// ignored.
 void showMutationFeedback(
   BuildContext context,
   Result<Object?> result, {

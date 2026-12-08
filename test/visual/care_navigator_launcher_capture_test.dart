@@ -1,11 +1,3 @@
-// Visual capture of the Care Navigator launcher on the patient dashboard — the
-// floating mascot button, the head docked on the right and on the left, and a
-// frame of the dock slide — with the real fonts and artwork, on a phone-sized
-// view with notch and home-indicator insets. Writes PNGs only when the
-// CAPTURE_DIR environment variable is set; otherwise skipped.
-//
-//   CAPTURE_DIR=/tmp/shots flutter test test/visual/care_navigator_launcher_capture_test.dart
-
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -51,7 +43,6 @@ Future<void> _loadFonts() async {
   await loadMaterialIcons();
 }
 
-/// Pumps frames, letting real asset loads and image decodes finish between.
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 12; i++) {
     await tester.pump(const Duration(milliseconds: 80));
@@ -124,13 +115,11 @@ void main() {
 
     await _shot(tester, 'launcher_1_floating_right');
 
-    // Scrolled to the end: the last row of the dashboard clears the button.
     final page = tester
         .stateList<ScrollableState>(find.byType(Scrollable))
         .map((s) => s.position)
         .where((p) => p.axis == Axis.vertical)
         .reduce((a, b) => a.maxScrollExtent >= b.maxScrollExtent ? a : b);
-    // The list builds lazily, so its extent grows as it is scrolled.
     for (var i = 0; i < 10 && page.pixels < page.maxScrollExtent; i++) {
       page.jumpTo(page.maxScrollExtent);
       await tester.pump();
@@ -140,7 +129,6 @@ void main() {
     page.jumpTo(0);
     await _settle(tester);
 
-    // Mid-slide frame of docking, then the docked head on the right.
     await tester.tap(find.byKey(dock));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
@@ -148,17 +136,14 @@ void main() {
     await _settle(tester);
     await _shot(tester, 'launcher_3_docked_right');
 
-    // Drag the head across: docks on the left.
     await tester.drag(find.byKey(head), const Offset(-300, 0));
     await _settle(tester);
     await _shot(tester, 'launcher_4_docked_left');
 
-    // Restore from the left: the button comes back on the left.
     await tester.tap(find.byKey(head));
     await _settle(tester);
     await _shot(tester, 'launcher_5_floating_left');
 
-    // Chat opens from the button.
     await tester.tap(find.byKey(fab));
     await _settle(tester);
     await _shot(tester, 'launcher_6_chat_open');
@@ -170,7 +155,6 @@ void main() {
     c.read(careNavigatorViewProvider.notifier).state = CareNavView.fab;
     await _settle(tester);
 
-    // Dark theme, floating and docked.
     await c.read(themeModeProvider.notifier).set(ThemeMode.dark);
     await _settle(tester);
     await tester.drag(find.byKey(fab), const Offset(400, 0));

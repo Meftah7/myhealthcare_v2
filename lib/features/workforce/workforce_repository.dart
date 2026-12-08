@@ -42,7 +42,6 @@ const _stockAlertsSql =
 const _openTasksSql =
     "SELECT COUNT(*) FROM staff_tasks WHERE staff_id=? AND status IN ('open','inProgress','waiting','blocked')";
 
-/// Local and shared work use one contract. Shared failures never read scratch data.
 class WorkforceRepository {
   WorkforceRepository({
     required this.db,
@@ -329,8 +328,6 @@ class WorkforceRepository {
     return data;
   }
 
-  /// A nurse's or pharmacist's own work over the last [days] days, plus
-  /// what is waiting right now.
   Future<WorkspaceData> _statistics(String id, StaffRole role, int days) async {
     final now = DateTime.now();
     final from =
@@ -357,7 +354,6 @@ class WorkforceRepository {
         mine,
       );
       stats['waiting'] = await _count(_pendingOrdersSql);
-      // The same limit as Home: 30 days after today ends.
       stats['stockAlerts'] = await _count(_stockAlertsSql, [
         clinicStart(
               clinicDay(),
@@ -834,7 +830,6 @@ class WorkforceRepository {
     });
   }
 
-  /// The desk has booked the doctor a nurse asked for.
   Future<void> markNurseReferralBooked(String nurseVisitId) async {
     final (_, role) = await _staff();
     if (role != StaffRole.receptionist) {
@@ -851,8 +846,6 @@ class WorkforceRepository {
     );
   }
 
-  /// The visit's own doctor sends the patient to [nurseId] with a request,
-  /// and cannot end the visit until the nurse sends them back.
   Future<void> sendToNurse(
     String appointmentId,
     String nurseId,
@@ -919,7 +912,6 @@ class WorkforceRepository {
               ),
             );
       } else {
-        // The same nurse again: earlier notes stay above the new request.
         await (db!.update(
           db!.nursingIntakes,
         )..where((n) => n.id.equals(key))).write(
@@ -958,7 +950,6 @@ class WorkforceRepository {
     });
   }
 
-  /// The visit's doctor takes back a request the nurse hasn't answered.
   Future<void> cancelNurseRequest(String intakeId) async {
     if (client != null) {
       throw const ValidationFailure(
@@ -990,7 +981,6 @@ class WorkforceRepository {
           db!.nursingIntakes,
         )..where((n) => n.id.equals(intakeId))).go();
       } else {
-        // Back to the observations recorded before this request.
         await one.write(
           NursingIntakesCompanion(
             status: const Value('completed'),

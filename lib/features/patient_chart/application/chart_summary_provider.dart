@@ -1,7 +1,3 @@
-/// Staff-facing AI patient summary (Tier B) — the same summariser the patient
-/// sees on their own record (P3-09), but keyed by an explicit patient id so a
-/// clinician can run it from the chart. Cache-or-generate, Gemini when a key is
-/// configured, deterministic mock otherwise.
 library;
 
 import 'dart:async';
@@ -21,8 +17,6 @@ import '../../../services/ai/patient_context_builder.dart';
 import '../../admin/application/settings_providers.dart';
 import 'chart_providers.dart';
 
-/// The [AiService] for a chart summary of [patientId] — live when a key is
-/// configured and AI is on, always wrapped so a failure drops to the mock.
 final _chartAiServiceProvider = FutureProvider.family<AiService, String>((
   ref,
   patientId,
@@ -55,7 +49,6 @@ final _chartAiServiceProvider = FutureProvider.family<AiService, String>((
       : const UnavailableAiService();
 });
 
-/// The cached-or-generated AI summary for a patient, from the staff chart.
 final chartPatientSummaryProvider = FutureProvider.family<AiSummary, String>((
   ref,
   patientId,

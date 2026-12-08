@@ -34,7 +34,6 @@ void main() {
       final data = await repo.read('intakes');
       return Map<String, dynamic>.from((data['rows'] as List).first as Map);
     }))!;
-    // The seeded demo patient has already reached the nurse.
     expect(intake['checked_in_at'], isNotNull);
 
     await tester.pumpWidget(

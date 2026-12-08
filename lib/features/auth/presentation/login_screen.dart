@@ -1,4 +1,3 @@
-/// Sign-in screen (P2-02, redesign v2).
 library;
 
 import 'dart:async';
@@ -74,7 +73,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ).message,
       );
     }
-    // On success the router redirect takes over.
   }
 
   @override
@@ -199,7 +197,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             onPressed: _busy
                 ? null
                 : () {
-                    // Keep a guest's sign-in intent through registration.
                     final from = GoRouterState.of(
                       context,
                     ).uri.queryParameters['from'];
@@ -214,7 +211,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   },
             child: Text(t.createPatientAccount),
           ),
-          // Demo credentials belong to the explicit demo runtime only.
           if (ref.watch(appModeProvider).isDemo) ...[
             const SizedBox(height: Space.lg),
             _DemoQuickActions(
@@ -335,9 +331,6 @@ class _DemoQuickActions extends ConsumerWidget {
                     onTap: enabled ? () => onSelect(email) : null,
                   ),
               ];
-              // Size columns for the actual translated labels and text scale.
-              // The account list can grow without squeezing every tile into
-              // one row. Labels may wrap when even one column is narrow.
               var minimumWidth = 96.0;
               for (final (label, _, _) in accounts) {
                 final text = TextPainter(

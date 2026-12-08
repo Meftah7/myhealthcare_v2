@@ -1,8 +1,3 @@
-// Arabic regressions: (1) the role shells' navigation labels follow the
-// locale, (2) the patient-home ticket carousel doesn't overflow when Arabic
-// falls back to platform Arabic fonts (taller line metrics than the bundled
-// Latin fonts), and (3) the staff patient list is fully Arabic.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,20 +72,14 @@ void main() {
 
     final ar = lookupAppLocalizations(const Locale('ar'));
 
-    // Before: the (hardcoded) English labels are visible.
     expect(await compactNavigationLabels(tester), contains('Home'));
 
-    // Switch to Arabic.
     await container.read(localeProvider.notifier).set(const Locale('ar'));
     await _settle(tester);
 
-    // Issue 1 — the bottom navigation bar follows the locale.
     expect(await compactNavigationLabels(tester), contains(ar.navHome));
     expect(await compactNavigationLabels(tester), isNot(contains('Home')));
 
-    // Issue 2 — nothing overflows on the Arabic home screen: the carousel
-    // card height must account for Arabic fallback font metrics. Drain the
-    // auto-advance timer too, so every card lays out.
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
@@ -112,10 +101,8 @@ void main() {
     await container.read(localeProvider.notifier).set(const Locale('ar'));
     await _settle(tester);
 
-    // Issue 1 — the staff rail follows the locale too.
     expect(await compactNavigationLabels(tester), contains(ar.navPatients));
 
-    // Issue 3 — the staff Patients screen is Arabic.
     container.read(routerProvider).go(AppRoutes.staffPatients);
     await _settle(tester);
 

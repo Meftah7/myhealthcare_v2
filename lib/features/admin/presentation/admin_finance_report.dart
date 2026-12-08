@@ -145,7 +145,6 @@ class AdminFinanceReportScreen extends ConsumerWidget {
                         );
                       }
                     } catch (e) {
-                      // Permission or read failure: say so; nothing was copied.
                       if (c.mounted) {
                         ScaffoldMessenger.of(c).showSnackBar(
                           SnackBar(

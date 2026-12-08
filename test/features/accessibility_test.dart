@@ -1,6 +1,3 @@
-// Accessibility checks (P6-09): contrast, tap-target size, semantic labels,
-// and large-text-scale layout, on the key screens.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,18 +12,12 @@ import '../support/navigation.dart';
 import '../support/test_database.dart';
 
 Future<void> _pump(WidgetTester tester) async {
-  // Long enough for the opening splash overlay to finish and clear — it holds
-  // for kSplashDuration, and until it does it covers the screen the contrast
-  // guidelines are measuring.
   for (var i = 0; i < 44; i++) {
     await tester.pump(const Duration(milliseconds: 80));
   }
 }
 
 Future<Widget> _app(AppDatabase db) async {
-  // This suite exercises existing screens, not the onboarding carousel —
-  // pre-seed it as already seen so it doesn't sit on top of the login
-  // screen and swallow the taps `_login` sends to "Sign in".
   SharedPreferences.setMockInitialValues({'ui.hasSeenOnboarding': true});
   final prefs = await SharedPreferences.getInstance();
   return ProviderScope(
@@ -134,7 +125,6 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     handle.dispose();
-    // Tear the tree down so the home carousel cancels its auto-advance timer.
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
@@ -154,7 +144,6 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     handle.dispose();
-    // Tear the tree down so the home carousel cancels its auto-advance timer.
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
@@ -162,9 +151,6 @@ void main() {
   testWidgets(
     'admin departments screen meets contrast guidelines in light mode',
     (tester) async {
-      // A compact (phone) width — the reported issue is on an iPhone, and the
-      // bottom `NavigationBar` (vs. a `NavigationRail` at wider test default
-      // sizes) is what actually ships to a phone.
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -178,7 +164,6 @@ void main() {
       await _pump(tester);
       await _login(tester, 'admin@myhealth.demo');
 
-      // Departments is reached from Settings → Clinic services and schedules.
       await selectCompactDestination(tester, 'Settings');
       await _pump(tester);
       final clinic = find.text('Clinic services and schedules');
@@ -206,9 +191,6 @@ void main() {
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
       handle.dispose();
-      // Tear the tree down so any dashboard-driven timer (e.g. the home
-      // carousel's auto-advance) cancels instead of tripping the
-      // pending-timer assertion.
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
     },
@@ -222,9 +204,6 @@ void main() {
 
     await tester.pumpWidget(
       MediaQuery(
-        // From the view, then overridden — a bare `MediaQueryData` defaults
-        // its size to zero, which made this assertion vacuous: nothing can
-        // overflow a window with no width.
         data: MediaQueryData.fromView(
           tester.view,
         ).copyWith(textScaler: const TextScaler.linear(2)),

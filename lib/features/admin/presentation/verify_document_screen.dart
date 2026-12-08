@@ -1,5 +1,3 @@
-/// Staff/admin check of a printed certificate or referral letter: enter the
-/// verification code and see what the genuine document states.
 library;
 
 import 'package:file_picker/file_picker.dart';
@@ -18,7 +16,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../../services/qr/qr_image_decoder.dart';
 import 'qr_scan_screen.dart';
 
-/// Opens the verify screen as a full-screen page.
 Future<void> openVerifyDocument(BuildContext context) => Navigator.of(
   context,
 ).push(MaterialPageRoute<void>(builder: (_) => const VerifyDocumentScreen()));
@@ -35,7 +32,6 @@ class _VerifyDocumentScreenState extends ConsumerState<VerifyDocumentScreen> {
   final _code = TextEditingController();
   bool _busy = false;
 
-  /// null = not checked yet; `(found: false)` = no such code.
   ({bool found, DocumentVerification? doc, String? error})? _result;
 
   @override
@@ -44,7 +40,6 @@ class _VerifyDocumentScreenState extends ConsumerState<VerifyDocumentScreen> {
     super.dispose();
   }
 
-  /// Read the QR from a screenshot or photo, then check it.
   Future<void> _fromPicture() async {
     final t = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
@@ -62,7 +57,6 @@ class _VerifyDocumentScreenState extends ConsumerState<VerifyDocumentScreen> {
     await _verify();
   }
 
-  /// Scan the document's QR, then check it straight away.
   Future<void> _scan() async {
     final value = await scanQrCode(context);
     if (value == null || !mounted) return;
@@ -132,8 +126,6 @@ class _VerifyDocumentScreenState extends ConsumerState<VerifyDocumentScreen> {
             label: Text(t.verifyAction),
           ),
           const SizedBox(height: Space.xs),
-          // Works everywhere, including laptops whose webcam can't see a QR
-          // shown on their own screen: a screenshot or photo of the QR.
           OutlinedButton.icon(
             onPressed: _busy ? null : _fromPicture,
             icon: const Icon(Icons.image_search_outlined),

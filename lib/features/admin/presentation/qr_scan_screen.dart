@@ -1,8 +1,3 @@
-/// Camera QR scanner for document verification codes.
-///
-/// Returns the scanned text (e.g. `MHC-VERIFY:ABCDE-FGHJK`), or null if the
-/// user backs out. Android, iOS, macOS and the web only — on other desktops
-/// [qrScanSupported] is false and the code is typed instead.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -36,9 +31,6 @@ class _QrScanScreenState extends State<QrScanScreen> {
   void initState() {
     super.initState();
     if (kIsWeb) {
-      // The bundled library exposes ZXing, not ZXingWASM. Select its matching
-      // backend explicitly; the plugin's automatic WASM fallback otherwise
-      // loads this file but cannot decode frames. Keep scanning local for CSP.
       MobileScannerPlatform.instance.setWebBarcodeReader(
         WebBarcodeReader.zxingJs,
       );
@@ -91,7 +83,6 @@ class _QrScanScreenState extends State<QrScanScreen> {
               ),
             ),
           ),
-          // A target frame and a hint over the camera view.
           IgnorePointer(
             child: Center(
               child: Container(

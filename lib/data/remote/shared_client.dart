@@ -5,12 +5,7 @@ import 'package:dio/dio.dart';
 
 import '../../core/failures.dart';
 
-/// Online-only transport. No tokens or patient data are persisted on the device.
-/// Every repository reads from the server, whose authorization is authoritative.
 class SharedClient {
-  /// [endSessionOnForbidden]: the pilot workspace treats any 403 as revoked
-  /// access and signs out; the full app keeps the session and reports
-  /// "access denied" for that one action.
   SharedClient(String origin, {Dio? dio, this.endSessionOnForbidden = true})
     : _dio = dio ?? Dio() {
     final uri = Uri.parse(origin);
@@ -97,7 +92,6 @@ class SharedClient {
           headers: {if (_token != null) 'Authorization': 'Bearer $_token'},
         ),
       );
-      // Account switches discard already-running replies, even successful ones.
       if (generation != _generation) throw const SessionExpiredFailure();
       final status = response.statusCode!;
       if (status == 401) {
@@ -129,8 +123,6 @@ class SharedClient {
         );
       }
       if (status >= 500) {
-        // Server messages explain what stopped it (a renderer or payment
-        // provider that is unavailable) and what is safe to retry.
         throw NetworkFailure(
           serverMessage() ??
               'The server could not complete this operation. Retry after checking its status.',
@@ -173,7 +165,6 @@ class SharedClient {
   }
 }
 
-/// Explicit adapters keep HTTP and version handling out of presentation code.
 class SharedWorkspaceRepository {
   const SharedWorkspaceRepository(this.client);
   final SharedClient client;
@@ -198,10 +189,6 @@ class SharedWorkspaceRepository {
   Future<Map<String, dynamic>> health() async =>
       await client.request('/api/health') as Map<String, dynamic>;
 
-  // --- Appointments, messages and desk billing (shared server v2) ---------
-
-  /// Own appointments (patient/clinician), a patient's (desk), or a time
-  /// range for the front desk.
   Future<List<Map<String, dynamic>>> appointments({
     String? patientId,
     DateTime? from,
@@ -212,8 +199,6 @@ class SharedWorkspaceRepository {
     'to': ?to?.toUtc().toIso8601String(),
   });
 
-  /// Books one visit; the same [idempotencyKey] never books twice. A taken
-  /// slot is a 409 from the server, never a local success.
   Future<Map<String, dynamic>> book({
     required String patientId,
     required String staffId,
@@ -283,8 +268,6 @@ class SharedWorkspaceRepository {
   Future<List<Map<String, dynamic>>> invoices([String? patientId]) =>
       _list('/api/invoices', {'patientId': ?patientId});
 
-  /// Records a desk payment in integer fils. No card gateway is connected:
-  /// the server stores a record only and says so (`recordedOnly`).
   Future<Map<String, dynamic>> recordDeskPayment(
     String invoiceId, {
     required int amountFils,

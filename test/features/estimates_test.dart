@@ -1,12 +1,9 @@
-// Health estimates: formulas against hand-checked values from the cited
-// sources, and refusal of invalid input (no stale/extrapolated results).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/features/health_tools/domain/estimates.dart';
 
 void main() {
   group('ideal weight (Devine)', () {
     test('matches the published formula', () {
-      // 180 cm = 70.866 in → 10.866 in over 5 ft.
       final m = idealWeight(sex: Sex.male, heightCm: 180)!;
       expect(m.devineKg, closeTo(50 + 2.3 * 10.866, 0.01));
       final f = idealWeight(sex: Sex.female, heightCm: 165)!;
@@ -24,7 +21,6 @@ void main() {
 
   group('body fat (U.S. Navy)', () {
     test('male reference case', () {
-      // 495/(1.0324 − 0.19077·log10(47) + 0.15456·log10(180)) − 450 = 16.10
       expect(
         navyBodyFat(sex: Sex.male, heightCm: 180, neckCm: 38, waistCm: 85),
         closeTo(16.10, 0.02),
@@ -44,7 +40,7 @@ void main() {
           waistCm: 75,
           hipCm: 100,
         ),
-        closeTo(29.43, 0.02), // denominator 1.03247
+        closeTo(29.43, 0.02),
       );
     });
 
@@ -77,7 +73,7 @@ void main() {
 
     test('crosses a leap day correctly', () {
       final e = dueDate(lmp: DateTime(2027, 5, 26), today: DateTime(2027, 6))!;
-      expect(e.dueDate, DateTime(2028, 3, 1)); // 2028-02-29 exists
+      expect(e.dueDate, DateTime(2028, 3, 1));
     });
 
     test('rejects future LMP, very old LMP and irregular cycles', () {

@@ -1,9 +1,3 @@
-/// Quick appointment — "Urgent" flow (redesign v2 patient dashboard).
-///
-/// Skips doctor selection entirely and auto-routes the ticket to the nearest
-/// available doctor: "nearest" is interpreted as soonest-available in time,
-/// across any department (not restricted to a single urgent-care/general
-/// department).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +16,6 @@ class QuickAppointmentController {
   QuickAppointmentController(this._ref);
   final Ref _ref;
 
-  /// How far ahead to search for the first staff member with any opening.
   static const _maxDaysAhead = 14;
 
   Future<Result<Appointment>> bookUrgent() {
@@ -85,7 +78,6 @@ class QuickAppointmentController {
     });
   }
 
-  /// The soonest open slot for [staffId] within [_maxDaysAhead] days, or null.
   Future<OpenSlot?> _earliestSlot(
     AppointmentRepository repo,
     String staffId,
@@ -96,7 +88,7 @@ class QuickAppointmentController {
       final day = dayStart.add(Duration(days: i));
       final result = await repo.openSlots(staffId, day);
       if (result case Ok(:final value) when value.isNotEmpty) {
-        return value.first; // openSlots() returns slots sorted ascending.
+        return value.first;
       }
     }
     return null;

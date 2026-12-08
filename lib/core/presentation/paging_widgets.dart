@@ -1,6 +1,3 @@
-/// Shared widgets for paged lists and live queues (Phase 2): a "Load more"
-/// footer so long lists never stop silently at a cap, and a freshness line
-/// so a queue shows how current it is and can be refreshed on demand.
 library;
 
 import 'package:flutter/material.dart';
@@ -30,9 +27,6 @@ class LoadMoreFooter extends StatelessWidget {
   }
 }
 
-/// [FreshnessBar] for any async queue: remembers when [value] last finished
-/// loading successfully. Refresh reloads the data only — selection, filters
-/// and scroll position stay where they are.
 class QueueFreshness extends StatefulWidget {
   const QueueFreshness({
     required this.value,
@@ -72,8 +66,6 @@ class _QueueFreshnessState extends State<QueueFreshness> {
       FreshnessBar(fetchedAt: _fetchedAt, onRefresh: widget.onRefresh);
 }
 
-/// "Updated 10:42" plus a refresh button. Refreshing keeps whatever the
-/// user had selected — only the data reloads.
 class FreshnessBar extends StatelessWidget {
   const FreshnessBar({
     required this.fetchedAt,

@@ -1,13 +1,3 @@
-/// Patient Home (approved blue rebuild). Required order:
-///   1. header (guest sign-in pill, or greeting + account actions)
-///   2. compact care alerts / upcoming appointments (signed in only)
-///   3. the assistance / report hero card
-///   4. Services heading + View All + horizontal service cards
-///   5. editable quick tools
-///   6. Quick Access — every relocated patient feature, in this same scroll.
-///
-/// Home is a signed-in patient page (guest browsing is future work); the
-/// router never builds it without a patient session.
 library;
 
 import 'package:flutter/material.dart';
@@ -47,7 +37,6 @@ class _PatientHomeScreenState extends ConsumerState<PatientHomeScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Re-tapping the Home tab scrolls back to the top (shell signal).
     final signal = ScrollToTopSignal.maybeOf(context);
     if (identical(signal, _signal)) return;
     _signal?.removeListener(_toTop);
@@ -87,15 +76,12 @@ class _PatientHomeScreenState extends ConsumerState<PatientHomeScreen> {
       },
       header: const _HomeHeader(),
       children: [
-        // 2. Care alerts.
         const _AllergyAlert(),
         const _UpcomingAppointments(),
 
-        // 3. Hero: the report explanation (core).
         const SizedBox(height: Space.md),
         const _HeroCard(),
 
-        // 4. Services.
         SectionHeading(
           t.paServices,
           actionLabel: t.paViewAll,
@@ -103,11 +89,9 @@ class _PatientHomeScreenState extends ConsumerState<PatientHomeScreen> {
         ),
         ServiceCarousel(items: PatientCatalog.promotions),
 
-        // 5. Quick tools.
         const SizedBox(height: Space.lg),
         const QuickToolsPager(),
 
-        // 6. Quick Access.
         const SizedBox(height: Space.sm),
         const QuickAccessSection(),
       ],
@@ -115,8 +99,6 @@ class _PatientHomeScreenState extends ConsumerState<PatientHomeScreen> {
   }
 }
 
-/// Drawer menu, greeting/identity and notifications. Theme, language and
-/// other settings live in the drawer's Preferences.
 class _HomeHeader extends ConsumerWidget {
   const _HomeHeader();
 
@@ -189,8 +171,6 @@ class _HomeHeader extends ConsumerWidget {
   }
 }
 
-/// The white hero card: the PDF report explanation. Specialty guidance is a
-/// separate (future work) entry — report chat is never symptom diagnosis.
 class _HeroCard extends ConsumerWidget {
   const _HeroCard();
 
@@ -246,7 +226,6 @@ class _HeroCard extends ConsumerWidget {
   }
 }
 
-/// Original vector illustration: layered soft-blue shapes around a glyph.
 class _HeroArt extends StatelessWidget {
   const _HeroArt({required this.icon});
 
@@ -289,7 +268,6 @@ class _HeroArt extends StatelessWidget {
   }
 }
 
-/// A compact allergy strip, shown only when allergies are on file.
 class _AllergyAlert extends ConsumerWidget {
   const _AllergyAlert();
 
@@ -340,8 +318,6 @@ class _AllergyAlert extends ConsumerWidget {
   }
 }
 
-/// Upcoming appointments, shown only when there are any (Quick Access and
-/// the Appointments tab cover the empty case).
 class _UpcomingAppointments extends ConsumerWidget {
   const _UpcomingAppointments();
 

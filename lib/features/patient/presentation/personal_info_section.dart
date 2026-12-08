@@ -1,9 +1,3 @@
-/// Editable personal-info form (redesign v2 patient dashboard).
-///
-/// First/last name, CPR (national id, live-validated as exactly 9 digits),
-/// date of birth (typed DD/MM/YYYY, validated as a real non-future date),
-/// gender, phone, email. Save/Cancel stay disabled until something actually
-/// changed. Rendered bare — the caller supplies the surrounding page.
 library;
 
 import 'package:flutter/material.dart';

@@ -1,6 +1,3 @@
-/// Public health tools: calculators (BMI, body surface area) and unit
-/// converters. Deterministic formulas only; inputs are validated and results
-/// are labelled as general information, not a diagnosis.
 library;
 
 import 'dart:math' as math;
@@ -14,7 +11,6 @@ import '../../../core/ui/patient/patient_components.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/lab_conversion.dart';
 
-/// Parses a positive number within [min]..[max]; null when invalid.
 double? parseInRange(String raw, double min, double max) {
   final v = parseLocalizedNumber(raw);
   if (v == null || v.isNaN || v < min || v > max) return null;
@@ -26,7 +22,6 @@ double bmi(double weightKg, double heightCm) {
   return weightKg / (m * m);
 }
 
-/// Mosteller body surface area, m².
 double bodySurfaceArea(double weightKg, double heightCm) =>
     math.sqrt(weightKg * heightCm / 3600);
 
@@ -179,7 +174,6 @@ class _HealthConvertersScreenState extends State<GeneralConvertersScreen> {
     super.dispose();
   }
 
-  /// (from unit, to unit, convert, min, max).
   (String, String, double Function(double), double, double) _spec() => switch ((
     _kind,
     _reverse,

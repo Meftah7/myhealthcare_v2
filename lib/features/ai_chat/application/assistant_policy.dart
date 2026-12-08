@@ -1,26 +1,10 @@
-/// The assistant's fixed replies and how it recognises a request, decided on
-/// the device — so emergencies, medical questions and "where do I…?"
-/// questions are answered the same way with or without a document or the
-/// AI service.
-///
-/// The assistant answers no medical questions. [isMedicalQuestion] is a
-/// conservative, layered check (vocabulary in English and Arabic, misspelling
-/// tolerance, interpretation / advice / definition phrasing, follow-ups to an
-/// earlier medical question). It is the same rule the gateway applies on the
-/// server (services/report_ai/medical_policy.mjs) — both are checked against
-/// services/report_ai/eval/medical_questions.json — and the gateway adds
-/// provider flagging and output checks. No keyword list is perfect, which is
-/// why the server enforces the rule too.
 library;
 
 import 'assistant_actions.dart';
 
-/// Replies in Arabic when the patient writes Arabic.
 bool isArabicText(String text) => RegExp(r'[؀-ۿ]').hasMatch(text);
 
 RegExp _re(String pattern) => RegExp(pattern, caseSensitive: false);
-
-// --- Emergencies --------------------------------------------------------------
 
 final _emergency = [
   _re(
@@ -42,58 +26,229 @@ final _emergency = [
   ),
 ];
 
-/// The patient says plainly that this is an emergency. Not an assessment:
-/// only an explicit statement triggers the fixed emergency message.
 bool isEmergencyStatement(String text) =>
     _emergency.any((r) => r.hasMatch(text));
 
-// --- Medical questions ----------------------------------------------------------
-
 const _stems = [
-  'symptom', 'pain', 'ache', 'aching', 'hurt', 'fever', 'cough', 'rash', //
-  'itch', 'dizz', 'nause', 'vomit', 'diarrh', 'constipat', 'headache',
-  'migrain', 'bleed', 'swell', 'swollen', 'fatigue', 'faint', 'infect',
-  'virus', 'viral', 'bacteri', 'covid', 'influenza', 'disease', 'illness',
-  'diagnos', 'cancer', 'tumor', 'tumour', 'diabet', 'anemi', 'anaemi',
-  'hypertens', 'hypotens', 'asthma', 'arthrit', 'depress', 'anxiety',
-  'thyroid', 'kidney', 'liver', 'obes', 'pregnan', 'menstru', 'fertil',
-  'contracept', 'treatment', 'treating', 'therap', 'surgery', 'drug',
-  'capsule', 'dosage', 'antibiot', 'paracetamol', 'acetaminophen',
-  'ibuprofen', 'aspirin', 'insulin', 'metformin', 'statin', 'side effect',
-  'interaction', 'calori', 'weight loss', 'lose weight', 'exercis', 'workout',
-  'alcohol', 'smok', 'prognos', 'life expectancy', 'healthy', 'unhealthy',
-  'supplement', 'vitamin', 'cholesterol', 'glucose', 'blood sugar',
-  'blood pressure', 'hba1c', 'hemoglobin', 'haemoglobin', 'creatinin',
-  'ferritin', 'platelet', 'triglycerid', 'bilirubin', 'tsh', 'ldl', 'hdl',
-  'crp', 'egfr', 'medic', 'prescri', 'allerg', 'vaccin', 'syndrome',
-  'disorder', 'stomach', 'injur', 'wound', 'fracture', 'sprain', 'breathing',
+  'symptom',
+  'pain',
+  'ache',
+  'aching',
+  'hurt',
+  'fever',
+  'cough',
+  'rash',
+  'itch',
+  'dizz',
+  'nause',
+  'vomit',
+  'diarrh',
+  'constipat',
+  'headache',
+  'migrain',
+  'bleed',
+  'swell',
+  'swollen',
+  'fatigue',
+  'faint',
+  'infect',
+  'virus',
+  'viral',
+  'bacteri',
+  'covid',
+  'influenza',
+  'disease',
+  'illness',
+  'diagnos',
+  'cancer',
+  'tumor',
+  'tumour',
+  'diabet',
+  'anemi',
+  'anaemi',
+  'hypertens',
+  'hypotens',
+  'asthma',
+  'arthrit',
+  'depress',
+  'anxiety',
+  'thyroid',
+  'kidney',
+  'liver',
+  'obes',
+  'pregnan',
+  'menstru',
+  'fertil',
+  'contracept',
+  'treatment',
+  'treating',
+  'therap',
+  'surgery',
+  'drug',
+  'capsule',
+  'dosage',
+  'antibiot',
+  'paracetamol',
+  'acetaminophen',
+  'ibuprofen',
+  'aspirin',
+  'insulin',
+  'metformin',
+  'statin',
+  'side effect',
+  'interaction',
+  'calori',
+  'weight loss',
+  'lose weight',
+  'exercis',
+  'workout',
+  'alcohol',
+  'smok',
+  'prognos',
+  'life expectancy',
+  'healthy',
+  'unhealthy',
+  'supplement',
+  'vitamin',
+  'cholesterol',
+  'glucose',
+  'blood sugar',
+  'blood pressure',
+  'hba1c',
+  'hemoglobin',
+  'haemoglobin',
+  'creatinin',
+  'ferritin',
+  'platelet',
+  'triglycerid',
+  'bilirubin',
+  'tsh',
+  'ldl',
+  'hdl',
+  'crp',
+  'egfr',
+  'medic',
+  'prescri',
+  'allerg',
+  'vaccin',
+  'syndrome',
+  'disorder',
+  'stomach',
+  'injur',
+  'wound',
+  'fracture',
+  'sprain',
+  'breathing',
 ];
 
 const _words = {
-  'flu', 'ill', 'sick', 'heart', 'chest', 'pill', 'pills', 'tablets', 'cure', //
-  'cures', 'hurt', 'hurts', 'ache', 'aches', 'diet', 'dose', 'doses', 'treat',
-  'sore', 'cold', 'lump', 'mole',
+  'flu',
+  'ill',
+  'sick',
+  'heart',
+  'chest',
+  'pill',
+  'pills',
+  'tablets',
+  'cure',
+  'cures',
+  'hurt',
+  'hurts',
+  'ache',
+  'aches',
+  'diet',
+  'dose',
+  'doses',
+  'treat',
+  'sore',
+  'cold',
+  'lump',
+  'mole',
 };
 
 const _fuzzyWords = [
-  'symptoms', 'symptom', 'diabetes', 'medicine', 'medicines', 'medication', //
-  'medications', 'prescription', 'headache', 'diagnosis', 'diagnose',
-  'infection', 'pregnant', 'pregnancy', 'antibiotic', 'antibiotics',
-  'cholesterol', 'treatment', 'dizziness', 'nausea', 'cancer', 'insulin',
-  'paracetamol', 'ibuprofen', 'hypertension', 'migraine', 'asthma', 'allergy',
-  'anemia', 'anaemia', 'disease', 'illness', 'vitamin', 'dosage', 'glucose',
-  'hemoglobin', 'haemoglobin', 'creatinine', 'diarrhea', 'diarrhoea', 'fever',
+  'symptoms',
+  'symptom',
+  'diabetes',
+  'medicine',
+  'medicines',
+  'medication',
+  'medications',
+  'prescription',
+  'headache',
+  'diagnosis',
+  'diagnose',
+  'infection',
+  'pregnant',
+  'pregnancy',
+  'antibiotic',
+  'antibiotics',
+  'cholesterol',
+  'treatment',
+  'dizziness',
+  'nausea',
+  'cancer',
+  'insulin',
+  'paracetamol',
+  'ibuprofen',
+  'hypertension',
+  'migraine',
+  'asthma',
+  'allergy',
+  'anemia',
+  'anaemia',
+  'disease',
+  'illness',
+  'vitamin',
+  'dosage',
+  'glucose',
+  'hemoglobin',
+  'haemoglobin',
+  'creatinine',
+  'diarrhea',
+  'diarrhoea',
+  'fever',
   'cough',
 ];
 
 const _notFuzzy = {
-  'cancel', 'cancels', 'canceled', 'cancelled', 'cancelling', 'answer', //
-  'answers', 'message', 'messages', 'records', 'record', 'reports', 'report',
-  'upload', 'uploads', 'document', 'documents', 'doctor', 'doctors',
-  'appointment', 'appointments', 'summary', 'summarize', 'service',
-  'services', 'profile', 'settings', 'language', 'arabic', 'english',
-  'password', 'account', 'notification', 'notifications', 'download',
-  'question', 'questions',
+  'cancel',
+  'cancels',
+  'canceled',
+  'cancelled',
+  'cancelling',
+  'answer',
+  'answers',
+  'message',
+  'messages',
+  'records',
+  'record',
+  'reports',
+  'report',
+  'upload',
+  'uploads',
+  'document',
+  'documents',
+  'doctor',
+  'doctors',
+  'appointment',
+  'appointments',
+  'summary',
+  'summarize',
+  'service',
+  'services',
+  'profile',
+  'settings',
+  'language',
+  'arabic',
+  'english',
+  'password',
+  'account',
+  'notification',
+  'notifications',
+  'download',
+  'question',
+  'questions',
 };
 
 final _appNounPhrase = _re(
@@ -129,14 +284,76 @@ final _adviceContext = _re(
 final _pronoun = _re(r'\b(it|that|this|those|them|one)\b');
 
 const _arTerms = {
-  'اعراض', 'عرضي', 'الم', 'الام', 'وجع', 'يؤلمني', 'يوجعني', 'حمي', 'حراره', //
-  'سعال', 'كحه', 'صداع', 'دوخه', 'دوار', 'غثيان', 'استفراغ', 'تقيؤ', 'اسهال',
-  'امساك', 'نزيف', 'تورم', 'تعب', 'ارهاق', 'مرض', 'امراض', 'سكري', 'سكر',
-  'سرطان', 'ورم', 'انيميا', 'ربو', 'حساسيه', 'اكتئاب', 'تشخيص', 'علاج', 'دواء',
-  'ادويه', 'حبوب', 'جرعه', 'جرعات', 'مضاد', 'انسولين', 'حامل', 'رجيم', 'حميه',
-  'سعرات', 'رياضه', 'وزن', 'تدخين', 'كحول', 'شفاء', 'التهاب', 'عدوي', 'فيروس',
-  'جرثومه', 'ضغط', 'كوليسترول', 'هيموجلوبين', 'جلوكوز', 'فيتامين', 'الغده',
-  'الكلي', 'الكبد', 'قلب', 'صدر', 'معده', 'كسر', 'جرح', 'مكملات', 'اعراضي',
+  'اعراض',
+  'عرضي',
+  'الم',
+  'الام',
+  'وجع',
+  'يؤلمني',
+  'يوجعني',
+  'حمي',
+  'حراره',
+  'سعال',
+  'كحه',
+  'صداع',
+  'دوخه',
+  'دوار',
+  'غثيان',
+  'استفراغ',
+  'تقيؤ',
+  'اسهال',
+  'امساك',
+  'نزيف',
+  'تورم',
+  'تعب',
+  'ارهاق',
+  'مرض',
+  'امراض',
+  'سكري',
+  'سكر',
+  'سرطان',
+  'ورم',
+  'انيميا',
+  'ربو',
+  'حساسيه',
+  'اكتئاب',
+  'تشخيص',
+  'علاج',
+  'دواء',
+  'ادويه',
+  'حبوب',
+  'جرعه',
+  'جرعات',
+  'مضاد',
+  'انسولين',
+  'حامل',
+  'رجيم',
+  'حميه',
+  'سعرات',
+  'رياضه',
+  'وزن',
+  'تدخين',
+  'كحول',
+  'شفاء',
+  'التهاب',
+  'عدوي',
+  'فيروس',
+  'جرثومه',
+  'ضغط',
+  'كوليسترول',
+  'هيموجلوبين',
+  'جلوكوز',
+  'فيتامين',
+  'الغده',
+  'الكلي',
+  'الكبد',
+  'قلب',
+  'صدر',
+  'معده',
+  'كسر',
+  'جرح',
+  'مكملات',
+  'اعراضي',
 };
 final _arInterpret = RegExp(
   'معنى|يعني|تعني|طبيعي|طبيعيه|خطير|خطيره|خطر|مقلق|اقلق|أقلق|مرتفع|منخفض|عالي|سيء|جيد ل',
@@ -159,8 +376,17 @@ final _arScreen = RegExp(
 );
 
 const _screenStems = {
-  'medic', 'prescri', 'allerg', 'vaccin', 'medications', 'medication', //
-  'medicine', 'medicines', 'prescription', 'ادويه', 'دواء',
+  'medic',
+  'prescri',
+  'allerg',
+  'vaccin',
+  'medications',
+  'medication',
+  'medicine',
+  'medicines',
+  'prescription',
+  'ادويه',
+  'دواء',
 };
 
 String _normaliseArabic(String token) {
@@ -204,7 +430,6 @@ int _levenshtein(String a, String b, int max) {
   return prev[b.length];
 }
 
-/// The medical words in [text] (English stems, misspellings, Arabic).
 Set<String> medicalTerms(String text) {
   final found = <String>{};
   final lower = text
@@ -238,13 +463,8 @@ Set<String> medicalTerms(String text) {
   return found;
 }
 
-/// A previous turn of the conversation, for follow-up detection.
 typedef PolicyTurn = ({bool fromPatient, String text});
 
-/// Whether [text] is (or could be) a medical question — refused with the
-/// fixed reply. [history] are earlier turns: a follow-up to a medical
-/// question counts too. With [hasDocument], factual lookups of what the
-/// attached document lists stay allowed.
 bool isMedicalQuestion(
   String text, {
   List<PolicyTurn> history = const [],
@@ -302,8 +522,6 @@ bool isMedicalQuestion(
   return medical;
 }
 
-// --- Navigation -------------------------------------------------------------------
-
 final _aboutThisReport = _re(
   r'\b(this|the|in the|in this) (report|pdf|document)\b|هذا التقرير|في التقرير',
 );
@@ -342,9 +560,6 @@ final _paymentsIntent = _re(
 );
 final _nutritionIntent = _re(r'\bnutrition\b|التغذية');
 
-/// The screens a message asks to go to, in a stable order. Inside a document
-/// conversation only an explicit "where / how do I / open…" question that is
-/// not about the document itself counts as navigation.
 List<AssistantAction> navigationRequests(
   String text, {
   required bool aboutReport,
@@ -380,10 +595,8 @@ final _smallTalk = _re(
   r'|^\s*(مرحبا|مرحبًا|اهلا|أهلا|السلام عليكم|شكرا|شكرًا|تمام|حسنا|حسنًا)[\s!.,؟]*$',
 );
 
-/// A greeting or thanks — nothing to look up.
 bool isSmallTalk(String text) => _smallTalk.hasMatch(text);
 
-/// Asks for a document summary or about "my report" with none attached.
 bool isSummaryRequest(String text) => _summaryRequest.hasMatch(text);
 
 final _documentPurpose = _re(
@@ -401,15 +614,11 @@ final _personalUrgency = _re(
   '|هل أنا في خطر|هل (هذا|هذه) (طارئ|طارئة|عاجل|عاجلة)',
 );
 
-/// "What is this report for?" — answerable from the document itself.
 bool asksDocumentPurpose(String text) => _documentPurpose.hasMatch(text);
 
-/// "Am I in danger?", "Is this urgent?" — worth pointing to urgent help.
 bool mentionsUrgency(String text) =>
     _urgency.hasMatch(text) || _personalUrgency.hasMatch(text);
 
-/// A question about the patient's own data that the app answers on this
-/// device (never sent to the AI service).
 enum PersonalQuestion { nextAppointment, unreadMessages, notifications }
 
 final _nextAppointmentQuestion = _re(
@@ -437,7 +646,6 @@ PersonalQuestion? personalQuestion(String text) =>
     ? PersonalQuestion.notifications
     : null;
 
-/// The assistant's fixed messages.
 abstract final class AssistantText {
   static String emergency(bool ar) => ar
       ? 'إذا كانت هذه حالة طارئة، اتصل برقم الطوارئ المحلي الآن (999 في '
@@ -447,8 +655,6 @@ abstract final class AssistantText {
             'in Bahrain) or go to the nearest emergency department. This '
             'assistant cannot help in an emergency.';
 
-  /// The fixed reply to any medical question (the same wording as the
-  /// gateway's, services/report_ai/in_app_assistant.mjs).
   static String medical(bool ar) => ar
       ? 'يمكنني مساعدتك في فهم ما هو مكتوب في تقريرك الطبي، لكن لا يمكنني '
             'تقديم نصيحة طبية. يرجى التواصل مع مختص رعاية صحية لمزيد من '
@@ -457,8 +663,6 @@ abstract final class AssistantText {
             'but I cannot provide medical advice. Please contact a healthcare '
             'professional for further assistance.';
 
-  /// The guide's reply when nothing else matched and the AI service is not
-  /// available.
   static String fallback(bool ar) => ar
       ? 'يمكنني مساعدتك في حجز المواعيد وإدارتها، والعثور على سجلاتك '
             'ومستنداتك، ومراسلة طبيبك، وتغيير الإعدادات، أو تلخيص مستند ترفقه. '
@@ -467,7 +671,6 @@ abstract final class AssistantText {
             'documents, message your doctor, change settings, or summarize a '
             'document you attach. What would you like to do?';
 
-  /// Staff and administrators, when the AI service is not available.
   static String workspaceOffline(bool ar, {required bool matched}) => matched
       ? (ar ? 'هذه الصفحات قد تساعدك:' : 'These pages may help:')
       : (ar
@@ -476,7 +679,6 @@ abstract final class AssistantText {
             : "The AI service isn't available right now. Name the page you "
                   'need, for example Schedule, Patients or Settings.');
 
-  /// Answers about the patient's own data, made on this device.
   static String nextAppointment(bool ar, String? when) => when == null
       ? (ar
             ? 'ليس لديك مواعيد قادمة. يمكنك حجز موعد الآن.'
@@ -507,8 +709,6 @@ abstract final class AssistantText {
       : "I couldn't check that right now. You can open the page to check "
             'yourself.';
 
-  /// Under a medical refusal when the person sounds worried about danger or
-  /// urgency: where urgent help is.
   static String urgentHelp(bool ar) => ar
       ? 'إذا كنت تشعر بتعب شديد أو تعتقد أن الحالة طارئة، اتصل بالرقم 999 أو '
             'توجّه إلى أقرب قسم طوارئ الآن. ولأي سؤال عن تقريرك، راسل طبيبك.'
@@ -516,12 +716,9 @@ abstract final class AssistantText {
             'or go to the nearest emergency department now. For questions about '
             'your report, message your doctor.';
 
-  /// Under a medical refusal when the person also asked what the document
-  /// is: what it says it is.
   static String documentIs(bool ar, String what) =>
       ar ? 'عن هذا المستند: $what' : 'About this document: $what';
 
-  /// When the patient has no doctor they can message yet.
   static String messagingEligibility(bool ar) => ar
       ? 'تتاح المراسلة بعد زيارة مكتملة مع طبيب، ويمكنك حجز موعد الآن.'
       : 'Messaging opens after a completed visit with a doctor. You can book '
@@ -594,7 +791,6 @@ abstract final class AssistantText {
                 'preferences.',
   };
 
-  /// Inside a document conversation, for a greeting or thanks.
   static String reportHint(bool ar) => ar
       ? 'اسألني عمّا يذكره هذا المستند، مثل: «ما النتائج الموصوفة بأنها '
             'مرتفعة؟» أو «ما الخلاصة المذكورة؟»، أو اسألني أين تجد شيئًا في '
@@ -603,7 +799,6 @@ abstract final class AssistantText {
             'labelled High?" or "What conclusion does it state?" — or ask me '
             'where to find something in the app.';
 
-  /// The offline guide when nothing else matched, in Arabic.
   static const fallbackArabic =
       'يمكنني نقلك إلى المواعيد أو السجلات أو الرسائل أو الأدوية، أو تلخيص '
       'مستند ترفقه. ماذا تريد؟';

@@ -1,9 +1,3 @@
-/// Staff patient search + list (P5-06).
-///
-/// From `expanded` up this is a list-detail screen: the panel stays on the left
-/// and the selected patient's chart fills the pane beside it, so a clinician
-/// can move down a list of patients without losing their place. On a phone it
-/// is the list alone, and a tap pushes the chart as its own screen.
 library;
 
 import 'package:flutter/material.dart';
@@ -31,8 +25,6 @@ import '../../workspace/workspace_repository.dart';
 import 'staff_home.dart';
 import 'staff_top_actions.dart';
 
-/// The patient selected in the wide list-detail layout. Null until one is
-/// picked, and irrelevant on narrow windows, where selection is a route.
 final selectedPatientIdProvider = StateProvider<String?>((ref) => null);
 
 class StaffPatientsScreen extends ConsumerWidget {
@@ -151,22 +143,14 @@ class StaffPatientsScreen extends ConsumerWidget {
   }
 }
 
-/// The selected patient stays visible while the clinician moves between the
-/// chart, inbox, tasks and schedule branches.
 class StaffPatientContextHeader extends ConsumerWidget {
   const StaffPatientContextHeader({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // An open encounter takes precedence: its patient, visit and note stage
-    // stay visible on every staff screen until it is completed or closed.
     final encounter = ref.watch(activeEncounterProvider);
     if (encounter != null) return EncounterContextBar(appointmentId: encounter);
     final id = ref.watch(selectedPatientIdProvider);
-    // Before selection, reserve the strip only where selecting happens in
-    // place — a clinician's wide list-detail layout — so choosing a patient
-    // never moves the list. Phones (selection is a new page) and roles
-    // without chart access give the space back to the page.
     if (id == null) {
       final reserve =
           ref.watch(canProvider(Permission.readPatientChart)) &&
@@ -211,9 +195,6 @@ class StaffPatientContextHeader extends ConsumerWidget {
   }
 }
 
-/// The four figures for the patients this clinician has seen (completed
-/// visits they owned or personally took part in — the existing history
-/// relationship). Tapping Critical / Follow-ups filters the list.
 class _ClinicalPatientFigures extends ConsumerWidget {
   const _ClinicalPatientFigures();
 
@@ -319,8 +300,6 @@ class _PatientRow extends ConsumerWidget {
     return AppCard(
       padding: const EdgeInsets.all(Space.sm),
       onTap: onTap,
-      // The selected row picks up the same tint as the navigation indicator,
-      // so "where I am" reads identically in the rail and in the list.
       color: selected ? scheme.secondaryContainer : null,
       borderColor: selected ? scheme.secondary.withValues(alpha: 0.35) : null,
       child: Row(

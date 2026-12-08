@@ -14,9 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Invoice {
 
- String get id; String get patientId; double get subtotal;/// Percent, e.g. `10` for 10%.
- double get taxRate; double get taxAmount; double get totalAmount; InvoiceStatus get status; DateTime get issuedAt; String? get appointmentId; DateTime? get dueDate; DateTime? get paidAt;/// Masked descriptor only — never a full card number (e.g. "Card ····4242").
- String? get paymentMethod; String? get notes; int get version;
+ String get id; String get patientId; double get subtotal; double get taxRate; double get taxAmount; double get totalAmount; InvoiceStatus get status; DateTime get issuedAt; String? get appointmentId; DateTime? get dueDate; DateTime? get paidAt; String? get paymentMethod; String? get notes; int get version;
 /// Create a copy of Invoice
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -227,7 +225,6 @@ class _Invoice extends Invoice {
 @override final  String id;
 @override final  String patientId;
 @override final  double subtotal;
-/// Percent, e.g. `10` for 10%.
 @override final  double taxRate;
 @override final  double taxAmount;
 @override final  double totalAmount;
@@ -236,7 +233,6 @@ class _Invoice extends Invoice {
 @override final  String? appointmentId;
 @override final  DateTime? dueDate;
 @override final  DateTime? paidAt;
-/// Masked descriptor only — never a full card number (e.g. "Card ····4242").
 @override final  String? paymentMethod;
 @override final  String? notes;
 @override@JsonKey() final  int version;

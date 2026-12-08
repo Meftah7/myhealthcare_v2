@@ -1,10 +1,3 @@
-// The responsive contract (DESIGN.md §6.4) and the reduce-motion guarantee
-// (§7), asserted on the real app rather than on a widget in isolation.
-//
-// One widget tree, re-flowed by window size class: a bottom NavigationBar on
-// compact, an icon NavigationRail on medium, an extended rail from expanded up,
-// and dashboard bento rows that split once there is room for them.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +19,6 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Signs a patient in at [size] and leaves the app on the patient home screen.
 Future<void> _signInPatient(
   WidgetTester tester, {
   required Size size,
@@ -57,19 +49,11 @@ Future<void> _signIn(
 
   final db = newTestDatabase();
   await Seeder(db).run();
-  // Pre-seed onboarding as already seen: otherwise it pops in mid-test once
-  // its own splash-length timer fires (independent of `_settle`'s pump
-  // count), mounting/unmounting a heavy subtree while the app is also
-  // navigating post-login — which is what was tripping the "deactivated
-  // widget" errors below, not the screens actually under test here.
   SharedPreferences.setMockInitialValues({'ui.hasSeenOnboarding': true});
   final prefs = await SharedPreferences.getInstance();
 
   await tester.pumpWidget(
     MediaQuery(
-      // Built *from the view*, then overridden: a bare `MediaQueryData()`
-      // defaults its size to zero, which would silently make every one of
-      // these tests measure a 0dp-wide window.
       data: MediaQueryData.fromView(tester.view).copyWith(
         textScaler: TextScaler.linear(textScale),
         disableAnimations: reduceMotion,
@@ -99,7 +83,6 @@ Future<void> _signIn(
   await _settle(tester);
 }
 
-/// Tears the tree down so the home carousel cancels its auto-advance timer.
 Future<void> _teardown(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(seconds: 1));
@@ -212,7 +195,6 @@ void main() {
 
       final services = tester.getTopLeft(find.text('Services').first);
       final quick = tester.getTopLeft(find.text('Quick Access'));
-      // One column: same start edge, Quick Access directly after Services.
       expect(quick.dx, services.dx);
       expect(quick.dy, greaterThan(services.dy));
 
@@ -227,8 +209,6 @@ void main() {
         email: 'staff1@myhealth.demo',
         size: const Size(1200, 1600),
       );
-      // Like patient Home: one capped column beside the sidebar, the work
-      // card first and the four figures sharing one row.
       expect(find.byType(StaffDashboardScreen), findsOneWidget);
       final card = tester.getRect(
         find.byKey(const ValueKey('staff-work-card')),
@@ -252,8 +232,6 @@ void main() {
       testWidgets('$label has no overflow at 2x text scale', (tester) async {
         await _signInPatient(tester, size: size, textScale: 2);
 
-        // Any RenderFlex overflow is reported as a framework exception, so an
-        // empty exception slot is the assertion.
         expect(tester.takeException(), isNull);
 
         await _teardown(tester);
@@ -268,7 +246,6 @@ void main() {
         email: 'staff1@myhealth.demo',
         size: const Size(400, 900),
       );
-      // Staff use the patient bar: every tab is one tap away.
       expect(find.byType(CompactNavigation), findsNothing);
       await tester.tap(
         find.descendant(
@@ -279,7 +256,6 @@ void main() {
       await _settle(tester);
 
       expect(find.byType(TwoPane), findsOneWidget);
-      // No detail pane, so no placeholder and no second toolbar.
       expect(
         find.descendant(
           of: find.byType(TwoPane),
@@ -300,16 +276,12 @@ void main() {
         email: 'staff1@myhealth.demo',
         size: const Size(1300, 1400),
       );
-      // The sidebar precedes the page, so .first is the navigation entry
-      // (the dashboard's side panels also link to Patients).
       await tester.tap(find.text('Patients').first);
       await _settle(tester);
 
       expect(find.byType(TwoPane), findsOneWidget);
-      // Nothing selected yet: the detail pane invites a choice.
       expect(find.text('Pick a patient to open their chart.'), findsOneWidget);
 
-      // Choosing a patient fills the pane in place, and the list stays put.
       final listRect = tester.getRect(find.byType(SearchBar));
       await tester.tap(
         find
@@ -338,8 +310,6 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    // The home carousel must not have started its auto-advance timer; if it
-    // had, tearing the tree down here would fail with a pending timer.
     await _teardown(tester);
     expect(tester.takeException(), isNull);
   });

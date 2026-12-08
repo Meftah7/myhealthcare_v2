@@ -1,5 +1,3 @@
-// Care-services repositories on an in-memory database (P10 Batch B).
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/domain/entities/staff.dart';
 import 'package:drift/drift.dart' show Value;
@@ -76,7 +74,6 @@ void main() {
       expect(requested.valueOrNull!.days, 4);
       expect(requested.valueOrNull!.status, SickLeaveStatus.requested);
 
-      // Waiting: the admin sees it, the patient doesn't.
       expect((await sick.requests()).valueOrNull!.map((c) => c.id), [id]);
       expect((await sick.forPatient(patientId)).valueOrNull, isEmpty);
       expect((await sick.issuedBy(staffId)).valueOrNull, isEmpty);
@@ -89,7 +86,6 @@ void main() {
       expect((await sick.issuedBy(staffId)).valueOrNull, hasLength(1));
       expect((await sick.requests()).valueOrNull, isEmpty);
 
-      // The patient is told (queued for delivery with the decision).
       final queued = await db.select(db.outboxEvents).get();
       expect(
         queued.map((e) => e.payload),
@@ -108,10 +104,8 @@ void main() {
       expect(rejected.valueOrNull!.decisionNote, 'Not supported by notes');
       expect((await sick.forPatient(patientId)).valueOrNull, isEmpty);
 
-      // Decided once only.
       expect((await sick.approve(id)).isErr, isTrue);
 
-      // The doctor is told why (queued for delivery with the decision).
       final queued = await db.select(db.outboxEvents).get();
       expect(
         queued.map((e) => e.payload),
@@ -183,13 +177,13 @@ void main() {
         staffId: staffId,
       )).valueOrNull!;
       expect(thread, hasLength(2));
-      expect(thread.first.body, 'Quick question'); // oldest first
+      expect(thread.first.body, 'Quick question');
 
       final forPatient = (await messages.threadsForPatient(
         patientId,
       )).valueOrNull!;
       expect(forPatient, hasLength(1));
-      expect(forPatient.single.unreadForPatient, 1); // the doctor's reply
+      expect(forPatient.single.unreadForPatient, 1);
       expect(forPatient.single.counterpartName, contains('Dr'));
 
       await messages.markRead(

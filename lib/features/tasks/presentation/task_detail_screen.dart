@@ -26,8 +26,6 @@ import 'own_task_sheet.dart';
 String workText(BuildContext c, String en, String ar) =>
     Localizations.localeOf(c).languageCode == 'ar' ? ar : en;
 
-/// The pop result precedes the closing animation. Keep form controllers alive
-/// until the route has removed its widgets before the caller disposes them.
 Future<T?> showWorkDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -41,7 +39,6 @@ Future<T?> showWorkDialog<T>(
 final taskContextProvider = FutureProvider.autoDispose
     .family<TaskContext, String>((ref, id) async {
       final actor = ref.watch(currentUserProvider)!.id;
-      // Scope changes invalidate even an already-open detail screen.
       ref.watch(staffWorkProvider);
       return ref.watch(taskWorkflowProvider).context(id, actor);
     });

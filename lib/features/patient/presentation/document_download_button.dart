@@ -1,9 +1,3 @@
-/// One button for "turn this into a PDF and hand it to me" (P10-01).
-///
-/// Owns the busy state and the failure SnackBar so every document screen —
-/// vitals, radiology, sick leave — gets the same behaviour for free. A
-/// failure says what stopped it (no access, a missing original, or the
-/// document could not be built) and offers "Try again" when that can help.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -31,7 +25,6 @@ class DocumentDownloadButton extends StatefulWidget {
   final Future<Uint8List> Function() build;
   final IconData icon;
 
-  /// Render as a compact icon button (list rows) rather than a full button.
   final bool dense;
   final bool asQuickAction;
 
@@ -62,8 +55,6 @@ class _DocumentDownloadButtonState extends State<DocumentDownloadButton> {
       debugPrint('Document "${widget.filename}" failed: $error\n$stack');
       if (mounted) {
         final t = AppLocalizations.of(context)!;
-        // Say which boundary stopped it; offer a retry only when one could
-        // succeed.
         final denied = error is AccessDeniedFailure;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -114,8 +105,6 @@ class _DocumentDownloadButtonState extends State<DocumentDownloadButton> {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : Icon(widget.icon, size: 18),
-      // Wraps rather than clips so this reads the same as the plain
-      // OutlinedButton.icon shortcuts it sits beside, even in a half-width cell.
       label: Text(
         widget.label,
         maxLines: 2,
@@ -126,10 +115,6 @@ class _DocumentDownloadButtonState extends State<DocumentDownloadButton> {
   }
 }
 
-/// Shows a generated PDF in-app, with share / save and print actions.
-///
-/// Works the same on mobile, desktop and web — unlike the bare print
-/// dialog, which on desktop shows no preview and saves nothing.
 class DocumentPreviewScreen extends StatelessWidget {
   const DocumentPreviewScreen({
     required this.bytes,
@@ -154,7 +139,6 @@ class DocumentPreviewScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(title),
         actions: [
-          // Always a way out, even if page rendering is unavailable.
           IconButton(
             tooltip: t.sharePdfAction,
             onPressed: _share,
@@ -190,8 +174,6 @@ class DocumentPreviewScreen extends StatelessWidget {
   }
 }
 
-/// On the web: the document is ready — open it in the browser's viewer or
-/// download it. Both are taps, so the browser never blocks them.
 class _WebDocumentReady extends StatelessWidget {
   const _WebDocumentReady({
     required this.title,

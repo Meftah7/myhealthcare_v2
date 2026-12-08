@@ -27,8 +27,6 @@ pickAssistantDocument() {
   input.addEventListener('change', change);
   input.addEventListener('cancel', cancel);
   try {
-    // Keep the input attached until selection or cancellation. The OS file
-    // provider can return focus before it delivers the user's file.
     web.document.body!.append(input);
     input.click();
   } on Object catch (error, stackTrace) {

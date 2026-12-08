@@ -1,4 +1,3 @@
-/// Drift-backed [FamilyLinkRepository].
 library;
 
 import 'package:drift/drift.dart';
@@ -21,8 +20,6 @@ class FamilyLinkRepositoryImpl implements FamilyLinkRepository {
   final AppDatabase _db;
   final AccessPolicy _access;
 
-  /// Every call names the account it is made for; it must be the signed-in
-  /// patient's own.
   Future<void> _asSelf(String accountId, {String? entityId}) async {
     final p = await _access.assertActor(
       accountId,
@@ -130,8 +127,6 @@ class FamilyLinkRepositoryImpl implements FamilyLinkRepository {
       if (ownerPatientId == viewerPatientId) {
         throw const ValidationFailure("You can't link to your own account.");
       }
-      // A dependent has no login to accept with; their guardian's grant is
-      // created when the dependent is added, not requested.
       final owner = await (_db.select(
         _db.users,
       )..where((u) => u.id.equals(ownerPatientId))).getSingleOrNull();
@@ -153,8 +148,6 @@ class FamilyLinkRepositoryImpl implements FamilyLinkRepository {
         );
       }
 
-      // Anti-spam: cap how many requests one account can send per day
-      // (SEC-PAT-11). Durable per-device throttling needs a backend.
       final since = DateTime.now().subtract(const Duration(days: 1));
       final recent = _db.familyLinks.id.count();
       final sentToday =
@@ -278,8 +271,6 @@ class FamilyLinkRepositoryImpl implements FamilyLinkRepository {
       await (_db.delete(
         _db.familyLinks,
       )..where((l) => l.id.equals(linkId))).go();
-      // Revocation takes effect on the next repository call: every read and
-      // write re-checks the grant.
       await _access.audit(
         'proxy.grant.revoked',
         entityType: 'family_link',

@@ -1,8 +1,3 @@
-/// Shared clinical-bento surface components (DESIGN.md §5.2, redesign v5).
-///
-/// [AppCard] is the one card the whole app uses: quiet, rounded, with optional
-/// extra lift and press feedback. [MetricTile] is the honest
-/// "one number + label + trend" used on every dashboard.
 library;
 
 import 'dart:convert';
@@ -15,17 +10,8 @@ import '../../l10n/app_localizations.dart';
 import '../utils/format.dart';
 import 'readable_label.dart';
 
-/// One size for every "this row opens something" chevron. Picked once here
-/// because the app previously drew them at 17, 18 and 24 on rows that sit a few
-/// pixels apart, which reads as sloppiness long before anyone can name it.
 const double kTrailingChevronSize = 20;
 
-/// The app's single card. Every card receives the low bento shadow; pass
-/// [elevated] for the stronger raised state and [onTap] for press feedback.
-///
-/// The card colour comes one step above the page (white on the tinted light
-/// page, lifted slate in dark), so the hairline is a definition line rather
-/// than the only thing separating card from background.
 class AppCard extends StatelessWidget {
   const AppCard({
     required this.child,
@@ -43,8 +29,6 @@ class AppCard extends StatelessWidget {
   final bool elevated;
   final Color? color;
 
-  /// Overrides the hairline — e.g. a tinted card that wants its own accent
-  /// edge instead of the neutral one.
   final Color? borderColor;
 
   @override
@@ -59,9 +43,6 @@ class AppCard extends StatelessWidget {
             ? scheme.surfaceContainerLowest
             : scheme.surfaceContainerHigh);
 
-    // A solid plane and one low, vertical shadow make neighbouring cards read
-    // as a composed grid. Floating navigation keeps the stronger paired clay
-    // light; content cards deliberately do not compete with it.
     Widget surface = DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
@@ -83,10 +64,6 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// A labelled dashboard module. The title lives inside the surface so the
-/// heading and its data remain one visual object when bento rows re-flow.
-/// The small icon tab is the shared identifying detail across patient, staff,
-/// and admin dashboards.
 class BentoPanel extends StatelessWidget {
   const BentoPanel({
     required this.title,
@@ -161,8 +138,6 @@ class BentoPanel extends StatelessWidget {
                     ),
                     const SizedBox(width: Space.sm),
                     Expanded(
-                      // Same treatment as SectionHeader: sentence case, and
-                      // never clipped at enlarged text sizes.
                       child: ReadableLabel(
                         title,
                         style: theme.textTheme.titleSmall?.copyWith(
@@ -195,12 +170,6 @@ class BentoPanel extends StatelessWidget {
   }
 }
 
-/// The one saturated surface a screen is allowed (DESIGN.md §1): a brand
-/// gradient card carrying an icon, a title, a supporting line and a chevron.
-///
-/// Everything on it is white-on-gradient, so it needs no colour-scheme roles —
-/// which also means it looks identical in light and dark, deliberately: it is
-/// the screen's anchor, not part of the neutral field.
 class GradientHeroCard extends StatelessWidget {
   const GradientHeroCard({
     required this.icon,
@@ -229,8 +198,6 @@ class GradientHeroCard extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            // A soft highlight bloom in the top-right corner keeps the gradient
-            // from reading as a flat two-stop fill.
             Positioned(
               right: -40,
               top: -60,
@@ -294,9 +261,6 @@ class GradientHeroCard extends StatelessWidget {
                           shape: BoxShape.circle,
                           color: Colors.white.withValues(alpha: 0.18),
                         ),
-                        // The same chevron every other tappable row uses — an
-                        // arrow here would make the hero look like a different
-                        // kind of control than the cards under it.
                         child: const Icon(
                           Icons.chevron_right,
                           size: kTrailingChevronSize,
@@ -311,8 +275,6 @@ class GradientHeroCard extends StatelessWidget {
       ),
     );
 
-    // Shadow outside the clip, gradient inside it — a ClipRRect wrapping the
-    // shadow would eat the bloom.
     final lifted = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: Radii.card,
@@ -327,8 +289,6 @@ class GradientHeroCard extends StatelessWidget {
   }
 }
 
-/// A restrained ECG trace gives the single saturated tile a healthcare-native
-/// signature without adding another colour or an ambient animation.
 class _PulseTracePainter extends CustomPainter {
   const _PulseTracePainter();
 
@@ -361,16 +321,6 @@ class _PulseTracePainter extends CustomPainter {
   bool shouldRepaint(_PulseTracePainter oldDelegate) => false;
 }
 
-/// Heading for a group of content, with an optional trailing action.
-///
-/// Two looks: a clean small title (forms, detail screens — the default) and an
-/// [overline] caps label (dashboards, at-a-glance sections).
-///
-/// The leading gap is **built in** (`Space.lg` above, `Space.xs` below). Callers
-/// used to add their own `SizedBox(height: Space.lg)` before every header on top
-/// of this padding, which is why the dashboards' sections sat 40dp apart
-/// instead of 24. Pass [first] for the header that opens a screen, where there
-/// is nothing above to separate from.
 class SectionHeader extends StatelessWidget {
   const SectionHeader(
     this.title, {
@@ -387,10 +337,8 @@ class SectionHeader extends StatelessWidget {
   final VoidCallback? onAction;
   final bool overline;
 
-  /// Drops the top gap — for the first header on a screen.
   final bool first;
 
-  /// Overrides the built-in gap entirely. Rarely needed.
   final EdgeInsetsGeometry? padding;
 
   @override
@@ -426,13 +374,6 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// A tappable row that opens something else — the shape behind the patient
-/// quick actions, the profile hub rows, the "urgent or normal?" sheet choices
-/// and the staff/admin shortcut tiles, all of which were separate private
-/// widgets drawing the same thing at four different icon sizes.
-///
-/// [subtitle] is optional: with it the row is a two-line list item, without it
-/// a compact single-line shortcut.
 class NavRow extends StatelessWidget {
   const NavRow({
     required this.icon,
@@ -450,15 +391,10 @@ class NavRow extends StatelessWidget {
   final String? subtitle;
   final VoidCallback onTap;
 
-  /// Seats the icon in a filled primary medallion instead of leaving it a bare
-  /// glyph — for grids of shortcuts, where the medallion is what makes the tile
-  /// read as an object you can press.
   final bool tinted;
 
   final Widget? trailing;
 
-  /// Uses a quiet inset plane instead of another full card. Dashboard bento
-  /// panels use this for their internal action grids.
   final bool embedded;
 
   @override
@@ -533,11 +469,6 @@ class NavRow extends StatelessWidget {
   }
 }
 
-/// A big two-up entry button — an icon over a title over a supporting line,
-/// either filled (the primary way in) or bordered (the alternative).
-///
-/// Used for the Appointments screen's "Book now" / "Schedule" pair and
-/// anywhere else a screen opens with a choice between two routes.
 class EntryCard extends StatelessWidget {
   const EntryCard({
     required this.icon,
@@ -611,11 +542,6 @@ class EntryCard extends StatelessWidget {
   }
 }
 
-/// A card that holds a list of rows separated by hairlines, with a friendly
-/// single-row empty state when there is nothing to show.
-///
-/// The dashboards each had their own private copy of this; it is the shape of
-/// every "today's queue / open flags / recent activity" block in the app.
 class ListCard extends StatelessWidget {
   const ListCard({
     required this.children,
@@ -673,8 +599,6 @@ class ListCard extends StatelessWidget {
   }
 }
 
-/// A stored avatar is either a local file path (native platforms) or a
-/// base64 data URI (web, which has no file system to point a path at).
 ImageProvider<Object>? _avatarImage(String? avatarPath) {
   if (avatarPath == null) return null;
   try {
@@ -689,7 +613,6 @@ ImageProvider<Object>? _avatarImage(String? avatarPath) {
   }
 }
 
-/// Profile identity with a photo or monogram and an accessible edit action.
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
     required this.name,
@@ -708,14 +631,10 @@ class ProfileHeader extends StatelessWidget {
   final String? role;
   final String? phone;
 
-  /// Local file path to the account's photo, or null for the generated
-  /// monogram.
   final String? avatarPath;
   final double avatarSize;
   final bool elevated;
 
-  /// When set, a small tappable badge overlaps the avatar's bottom-right
-  /// corner — the profile screen's "edit" affordance on the identity photo.
   final VoidCallback? onEditAvatar;
 
   @override
@@ -830,8 +749,6 @@ class ProfileHeader extends StatelessWidget {
   }
 }
 
-/// A one-line inline message strip — for form errors, notices, empty hints
-/// inside a section. Filled container + icon + text, WCAG-safe pairs.
 class InlineBanner extends StatelessWidget {
   const InlineBanner._({
     required this.message,
@@ -894,7 +811,6 @@ class InlineBanner extends StatelessWidget {
   }
 }
 
-/// A small caption above a [PillSegmented] control — e.g. "Language", "Theme".
 class PillLabel extends StatelessWidget {
   const PillLabel(this.text, {super.key});
 
@@ -912,10 +828,6 @@ class PillLabel extends StatelessWidget {
   }
 }
 
-/// A rounded pill-track segmented control: every option in one row inside a
-/// filled track, the selected one a solid pill, everything else transparent.
-/// The house look for a small mutually-exclusive choice (theme mode,
-/// language) — in place of Material's boxier [SegmentedButton].
 class PillSegmented<T> extends StatelessWidget {
   const PillSegmented({
     required this.segments,
@@ -929,7 +841,6 @@ class PillSegmented<T> extends StatelessWidget {
   final T selected;
   final ValueChanged<T> onChanged;
 
-  /// Pinned screen filters use a menu when enlarged labels cannot share a row.
   final bool compact;
 
   @override
@@ -1035,11 +946,8 @@ class PillSegmented<T> extends StatelessWidget {
 
 enum BannerTone { neutral, error }
 
-/// Direction of a metric's change, for [MetricTile].
 enum TrendDirection { up, down, flat }
 
-/// One number, its label, and an optional trend chip. The honest dashboard
-/// primitive — real counts, never a fabricated composite score.
 class MetricTile extends StatelessWidget {
   const MetricTile({
     required this.value,
@@ -1060,8 +968,6 @@ class MetricTile extends StatelessWidget {
   final TrendDirection? trend;
   final String? trendLabel;
 
-  /// When set, colours the trend chip green (good) / amber (bad) instead of
-  /// neutral. Leave null for a neutral chip.
   final bool? trendIsGood;
   final IconData? icon;
   final VoidCallback? onTap;
@@ -1087,8 +993,6 @@ class MetricTile extends StatelessWidget {
             ),
             if (icon != null) ...[
               const SizedBox(width: Space.xxs),
-              // A seated chip, not a floating glyph — it keeps the tile's
-              // top row weighted at both ends.
               Container(
                 width: 26,
                 height: 26,
@@ -1102,9 +1006,6 @@ class MetricTile extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Space.xs),
-        // A plain count rolls up to its figure; anything else (a date, a
-        // percentage, an em dash) is written straight out. headlineSmall, not
-        // Medium: these tiles sit three-up on a 360dp phone.
         Builder(
           builder: (context) {
             final style = theme.textTheme.headlineSmall;

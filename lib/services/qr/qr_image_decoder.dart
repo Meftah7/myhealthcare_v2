@@ -1,7 +1,3 @@
-/// Reads a QR code from a picture (a screenshot or a photo of a document),
-/// in pure Dart — so it works on every platform, including desktops without
-/// camera scanning and laptops that can't point a webcam at their own
-/// screen.
 library;
 
 import 'dart:typed_data';
@@ -10,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:zxing2/qrcode.dart';
 
-/// The QR's text, or null when the picture holds no readable QR code.
 Future<String?> decodeQrFromImage(Uint8List bytes) =>
     compute(decodeQrFromImageSync, bytes);
 
@@ -19,16 +14,14 @@ String? decodeQrFromImageSync(Uint8List bytes) {
   try {
     image = img.decodeImage(bytes);
   } on Object {
-    return null; // Not a picture this decoder understands.
+    return null;
   }
   if (image == null) return null;
-  // Phone photos are large; a QR needs far fewer pixels than that.
   if (image.width > 1200 || image.height > 1200) {
     image = image.width >= image.height
         ? img.copyResize(image, width: 1200)
         : img.copyResize(image, height: 1200);
   }
-  // A tight crop loses the white "quiet zone" a reader needs — add one.
   final padded = img.Image(
     width: image.width + 40,
     height: image.height + 40,
@@ -49,9 +42,7 @@ String? decodeQrFromImageSync(Uint8List bytes) {
   ]) {
     try {
       return QRCodeReader().decode(bitmap).text;
-    } on Object {
-      // Try the next binarizer.
-    }
+    } on Object {}
   }
   return null;
 }

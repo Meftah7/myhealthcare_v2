@@ -1,7 +1,3 @@
-/// The consultation flow: a draft persisted to the database as the clinician
-/// types (so it survives a crash, a closed tab or re-authentication), and the
-/// controller that walks an appointment call → arrive → (notes / meds /
-/// referral request) → complete.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,8 +14,6 @@ import '../../auth/application/session.dart';
 import '../../patient_chart/application/chart_providers.dart';
 import '../../patient/application/patient_data_providers.dart';
 import '../../staff_dashboard/application/staff_providers.dart';
-
-// --- draft (mirrors the saved draft, keyed by appointment id) ------------
 
 class DraftMed {
   const DraftMed({
@@ -46,7 +40,6 @@ class ConsultationDraft {
   final String note;
   final List<DraftMed> meds;
 
-  /// True once the doctor has submitted a referral request from this page.
   final bool referralRequested;
   final int? version;
 
@@ -65,12 +58,8 @@ class ConsultationDraft {
   );
 }
 
-/// Where the draft stands against the saved copy. There is no "offline"
-/// state: the store is on this device (see release scope).
 enum DraftSaveState { idle, saving, saved, failed, conflict }
 
-/// The working copy on screen. The database holds the authoritative draft;
-/// [ConsultationController.loadDraft] restores it after a restart.
 final consultationDraftProvider =
     StateProvider.family<ConsultationDraft, String>(
       (ref, _) => const ConsultationDraft(),
@@ -80,8 +69,6 @@ final consultationDraftSaveStateProvider =
     StateProvider.family<DraftSaveState, String>(
       (ref, _) => DraftSaveState.idle,
     );
-
-// --- reads --------------------------------------------------------------
 
 final consultationAppointmentProvider =
     FutureProvider.family<Appointment, String>((ref, appointmentId) async {
@@ -98,7 +85,6 @@ final consultationAppointmentProvider =
       return appointment;
     });
 
-/// The patient of the appointment under consultation.
 final consultationPatientProvider = FutureProvider.family<Patient, String>((
   ref,
   appointmentId,
@@ -109,7 +95,6 @@ final consultationPatientProvider = FutureProvider.family<Patient, String>((
   return ref.watch(chartPatientProvider(appt.patientId).future);
 });
 
-/// The pending referral request tied to this appointment, if any.
 final consultationReferralProvider =
     FutureProvider.family<ReferralRequest?, String>((ref, appointmentId) async {
       return _unwrap(
@@ -119,8 +104,6 @@ final consultationReferralProvider =
       );
     });
 
-/// Sick leave requested from this visit, newest first, whatever its status —
-/// waiting for an administrator, approved, or rejected.
 final consultationSickLeaveProvider =
     FutureProvider.family<List<SickLeaveCertificate>, String>((
       ref,
@@ -132,8 +115,6 @@ final consultationSickLeaveProvider =
             .forAppointment(appointmentId),
       );
     });
-
-// --- controller --------------------------------------------------------
 
 class ConsultationController {
   ConsultationController(this._ref, this.appointmentId);
@@ -232,7 +213,6 @@ class ConsultationController {
         );
   }
 
-  /// "Call patient" — stamps the time and pings the patient's notifications.
   Future<Result<void>> callPatient() async {
     final appt = await _ref.read(
       consultationAppointmentProvider(appointmentId).future,
@@ -243,7 +223,6 @@ class ConsultationController {
           appointmentId,
           staffId: _doctorId,
           at: DateTime.now(),
-          // Recorded with the call-in, delivered through the outbox.
           notify: [
             NewNotification(
               recipientId: appt.patientId,
@@ -263,10 +242,6 @@ class ConsultationController {
     return r;
   }
 
-  /// "Patient arrived" — stamps the check-in time and moves the visit to
-  /// `inProgress`. [fromNoShow] is set when this is correcting an earlier
-  /// "Patient not arrived": the visit was `noShow` and is being reinstated, so
-  /// the audit trail records the reversal rather than a plain arrival.
   Future<Result<void>> markArrived({bool fromNoShow = false}) async {
     final r = await _ref
         .read(appointmentRepositoryProvider)
@@ -295,7 +270,6 @@ class ConsultationController {
     return r;
   }
 
-  /// Ask the admin to refer this patient out. The admin decides where.
   Future<Result<ReferralRequest>> requestReferral(String reason) async {
     final appt = await _ref.read(
       consultationAppointmentProvider(appointmentId).future,
@@ -314,20 +288,11 @@ class ConsultationController {
       await _audit('referral.request', detail: value.id);
       _ref
         ..invalidate(consultationReferralProvider(appointmentId))
-        ..invalidate(
-          consultationDraftProvider(appointmentId),
-        ); // caller also flips the flag
+        ..invalidate(consultationDraftProvider(appointmentId));
     }
     return r;
   }
 
-  /// "Complete consultation" — sign the note and close the visit.
-  ///
-  /// The draft is saved first so what is signed is exactly what is on file,
-  /// then the encounter repository finalizes everything in one transaction.
-  /// Finalizing is at most once per appointment: a retry after a failure or
-  /// a lost response returns the note already signed and writes nothing
-  /// twice.
   Future<Result<SignedNote>> complete(
     ConsultationDraft draft, {
     String? outcomeNote,
@@ -370,16 +335,12 @@ class ConsultationController {
   }
 }
 
-/// One idempotency key per appointment for this session's finalize attempts,
-/// so a retry after a lost response is recognised as the same request.
 final _finalizeKeyProvider = Provider.family<IdempotencyKey, String>(
   (ref, _) => IdempotencyKey.generate(),
 );
 
 final consultationControllerProvider =
     Provider.family<ConsultationController, String>(ConsultationController.new);
-
-// --- helpers ----------------------------------------------------------
 
 T _unwrap<T>(Result<T> r) => switch (r) {
   Ok(:final value) => value,

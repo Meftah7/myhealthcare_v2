@@ -1,5 +1,3 @@
-// FallbackAiService + GeminiAiService error handling (P3-05).
-
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/failures.dart';
@@ -51,7 +49,6 @@ void main() {
   test(
     'GeminiAiService returns Err (not throw) on a transport failure',
     () async {
-      // No network / bad host → DioException → NetworkFailure, never an exception.
       final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:1'));
       final svc = GeminiAiService(apiKey: 'x', dio: dio);
       final r = await svc.summarizeRecords(_ctx);
@@ -60,7 +57,6 @@ void main() {
   );
 
   test('GeminiAiService maps a connect timeout to Err', () async {
-    // Non-routable address + tiny timeout → DioExceptionType.connectionTimeout.
     final dio = Dio(
       BaseOptions(
         baseUrl: 'http://10.255.255.1:81',

@@ -1,22 +1,3 @@
-/// Only documents MyHealth issued are explained (MyHealth AI document
-/// analysis). The app keeps its clinical data on this device, so this device's
-/// database is the trusted source:
-///
-///   • an attached file is accepted only when its exact SHA-256 fingerprint is
-///     one MyHealth recorded — the stored file of an issued document, or a PDF
-///     this app exported (its fingerprint is written to the audit log when the
-///     PDF is built: [recordExportFingerprint]). A logo, letterhead, doctor
-///     name or printed code on its own is never proof, and any edit, re-save
-///     or scan changes the fingerprint;
-///   • the signed-in person must be allowed to read that patient's data (the
-///     patient, or a family member with an active grant) — checked now;
-///   • an issued version must still be valid (superseded and revoked versions
-///     are refused);
-///   • the explanation is built from the database record, never from the
-///     file's text, so text added to a file can never be explained.
-///
-/// What leaves the device is [RecordFacts]: the document type, its language
-/// and the record's facts — no name, ID, verification code or clinician.
 library;
 
 import 'dart:convert';
@@ -35,27 +16,20 @@ import '../../../services/ai/report_ai_client.dart';
 import '../../../services/auth/access_policy.dart';
 import '../../auth/application/session.dart';
 
-/// Why a document was or was not accepted.
 enum DocumentCheck {
   verified,
 
-  /// No document MyHealth issued has this exact file.
   unknown,
 
-  /// A file the patient uploaded from elsewhere (another hospital, clinic…).
   external,
 
-  /// MyHealth issued it, but not for an account this person may read.
   notAuthorized,
 
-  /// MyHealth issued a newer version.
   superseded,
 
-  /// The clinic withdrew it.
   revoked,
 }
 
-/// A verified document: the facts MyHealth AI may explain, and its title.
 class VerifiedDocument {
   const VerifiedDocument(this.facts, this.title);
   final RecordFacts facts;
@@ -67,14 +41,11 @@ typedef DocumentVerification = ({
   VerifiedDocument? document,
 });
 
-/// The audit action that records an exported PDF's fingerprint.
 const exportFingerprintAction = 'document.export.fingerprint';
 
 String documentFingerprint(Uint8List bytes) =>
     crypto.sha256.convert(bytes).toString();
 
-/// Records that this app built [bytes] as [document] for [entityId]: the
-/// fingerprint an attached copy is later checked against.
 Future<void> recordExportFingerprint(
   AccessPolicy policy, {
   required Uint8List bytes,
@@ -108,7 +79,6 @@ class DocumentVerifier {
     document: null,
   );
 
-  /// Checks an attached file against the documents MyHealth issued here.
   Future<DocumentVerification> verifyFile(Uint8List bytes) async {
     final sha = documentFingerprint(bytes);
     final artifact =
@@ -130,8 +100,6 @@ class DocumentVerifier {
     return _unknown;
   }
 
-  /// A record already in the app (the Explain button in Records): clinic
-  /// records are MyHealth's own; files a patient uploaded are not.
   Future<DocumentVerification> verifyRecord(
     MedicalRecord record, {
     required String language,
@@ -154,8 +122,6 @@ class DocumentVerifier {
             document: VerifiedDocument(facts, record.title),
           );
   }
-
-  // --- Issued documents ------------------------------------------------------
 
   Future<DocumentVerification> _issued(String versionId) async {
     final v = await (_db.select(
@@ -252,7 +218,6 @@ class DocumentVerifier {
           'balance': _name(invoice.status) == 'paid' ? '0.000' : amount,
         });
       default:
-        // Referral, prescription, lab and imaging copies come from a record.
         final source = await _ref
             .read(recordRepositoryProvider)
             .byId('${c['sourceId']}');
@@ -269,8 +234,6 @@ class DocumentVerifier {
               );
     }
   }
-
-  // --- PDFs this app exported -----------------------------------------------
 
   Future<DocumentVerification> _export(AuditLogRow row) async {
     final patientId = row.subjectPatientId;
@@ -372,24 +335,17 @@ class DocumentVerifier {
     );
   }
 
-  // --- Access -----------------------------------------------------------------
-
   Future<bool> _canRead(
     String patientId, {
     PatientDataScope scope = PatientDataScope.clinical,
   }) => _ref.read(accessPolicyProvider).canRead(patientId, scope: scope);
 
-  /// The document is a family member's (opened through a family grant).
   bool _family(String patientId) {
     final me = _ref.read(currentUserProvider)?.id;
     return me != null && me != patientId;
   }
 }
 
-// --- A clinic record as document facts ------------------------------------------
-
-/// The facts of [record] in the shape MyHealth AI explains; null when the
-/// record has nothing to explain.
 RecordFacts? recordFacts(
   MedicalRecord record, {
   required String language,
@@ -464,8 +420,6 @@ RecordFacts? recordFacts(
   );
 }
 
-/// "Department: General practice" lines and "Title\ntext" blocks, as the
-/// visit report prints them.
 List<Map<String, String>> _sections(String sourceText) => [
   for (final block in sourceText.split(RegExp(r'\n\s*\n')))
     if (block.trim().isNotEmpty)

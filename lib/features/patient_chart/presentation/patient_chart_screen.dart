@@ -1,5 +1,3 @@
-/// Staff patient chart (P5-07) — reuses the Phase 2 record/vitals shapes, adds
-/// clinical-note (P5-08), prescription and lab-entry (P5-09) actions.
 library;
 
 import 'dart:async';
@@ -39,17 +37,8 @@ class PatientChartScreen extends ConsumerWidget {
 
   final String patientId;
 
-  /// Where this chart lives; its documents, summary and dental pages are
-  /// pushed below it. Defaults to the Patients tab's chart. A consultation
-  /// opens the chart on its own full-screen route instead, because pushing
-  /// a page of the staff shell over the full-screen consultation (with the
-  /// shell already beneath it) would put the shell in the stack twice.
   final String? routeBase;
 
-  /// True when this chart is the detail pane of a list-detail layout rather
-  /// than a pushed screen. The pane keeps its own toolbar — it names the
-  /// selected patient and carries the chart actions — but drops the back
-  /// button, because there is nothing to go back to: the list is right there.
   final bool embedded;
 
   @override
@@ -198,7 +187,6 @@ class _FlagsCard extends ConsumerWidget {
     final flags = ref.watch(chartFlagsProvider(patientId));
     return flags.when(
       loading: () => const LoadingSkeleton(height: 40),
-      // A failed read must not look like "no risks" — say so and offer retry.
       error: (e, _) => AppCard(
         padding: EdgeInsets.zero,
         child: ListTile(
@@ -422,8 +410,6 @@ class _ChartFab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
-    // Offer only what this clinician's role allows (the repositories still
-    // enforce it).
     final canPrescribe = ref.watch(canProvider(Permission.prescribe));
     final canCertify = ref.watch(canProvider(Permission.issueSickLeave));
     final canScribe = ref.watch(canProvider(Permission.useClinicalScribe));

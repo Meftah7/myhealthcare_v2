@@ -1,6 +1,3 @@
-/// Admin → AI usage log (ported from the FirstSemMyHealth admin "AI Logs"
-/// view): every time an AI surface answered, which one, and whether the live
-/// model or the offline fallback served it.
 library;
 
 import 'package:flutter/material.dart';

@@ -1,9 +1,3 @@
-/// Icon-only language switch for a top bar — the [LocaleController] sibling of
-/// [ThemeModeIconToggle]. Only English and Arabic are supported (no "system"
-/// option here — [PreferencesSection] still owns the full picker with its
-/// translation note, "system default" included, for anyone who wants that);
-/// this is a one-tap flip between the two for screens that only have room for
-/// an icon. The label shows the language a tap switches *to*.
 library;
 
 import 'package:flutter/material.dart';
@@ -20,8 +14,6 @@ class LanguageIconToggle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    // The resolved locale (not the raw provider value) so a device set to
-    // Arabic — provider still `null`, "system" — still flips to English.
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final next = isArabic ? const Locale('en') : const Locale('ar');
 

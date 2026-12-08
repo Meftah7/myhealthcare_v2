@@ -1,4 +1,3 @@
-/// Shared status label + chip for home-visit requests (P10-08).
 library;
 
 import 'package:flutter/material.dart';

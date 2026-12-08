@@ -1,6 +1,3 @@
-// "Need help choosing a clinic?" → "Yes, Please" opens the Specialty guide,
-// whose "How to book an appointment" video can be played, paused, stopped
-// and opened full screen. A fake player stands in for the platform's.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -99,7 +96,6 @@ void main() {
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
-      // Tall enough for the "Need help?" sheet in the test font.
       tester.view.physicalSize = const Size(390, 1000);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
@@ -146,7 +142,6 @@ void main() {
       expect(find.byType(SpecialtyGuideScreen), findsOneWidget);
       expect(find.byType(HowToBookVideoCard), findsOneWidget);
       expect(find.text(t.paHowToBookVideoTitle), findsOneWidget);
-      // Nothing is loaded until the patient asks for it.
       expect(player.assets, isEmpty);
 
       await tester.tap(find.byKey(const ValueKey('how-to-book-video-play')));
@@ -178,7 +173,6 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
-      // Leaving the page releases the player.
       await tester.runAsync(
         () => player.disposed.future.timeout(const Duration(seconds: 5)),
       );

@@ -1,6 +1,3 @@
-/// A link between two real patient accounts: the [viewerPatientId] account
-/// gets [permission] over the [ownerPatientId] account's data, once the
-/// owner accepts.
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -14,10 +11,8 @@ abstract class FamilyLink with _$FamilyLink {
   const factory FamilyLink({
     required String id,
 
-    /// The account whose data is being shared.
     required String ownerPatientId,
 
-    /// The account being granted access.
     required String viewerPatientId,
     required FamilyLinkPermission permission,
     required FamilyLinkStatus status,

@@ -1,6 +1,3 @@
-// Notifications: a patient reads their feed, marks messages read, and cannot
-// touch anyone else's.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
@@ -43,8 +40,6 @@ void main() {
           );
       expect(login.isOk, isTrue);
 
-      // Keep the stream provider alive for the whole test so its value tracks
-      // writes (a StreamProvider's `.future` only ever yields the first event).
       final sub = container.listen(myNotificationsProvider, (_, _) {});
       addTearDown(sub.close);
 
@@ -70,12 +65,10 @@ void main() {
 
       final feed = await settledList(myNotificationsProvider);
       expect(feed, isNotEmpty);
-      // Newest first.
       for (var i = 1; i < feed.length; i++) {
         expect(feed[i - 1].createdAt.isBefore(feed[i].createdAt), isFalse);
       }
 
-      // Seed leaves the two most recent unread.
       final unreadBefore = feed.where((n) => !n.isRead).length;
       expect(unreadBefore, greaterThan(0));
       expect(container.read(unreadNotificationCountProvider), unreadBefore);
@@ -86,10 +79,8 @@ void main() {
           .markRead(target.id);
       expect(marked.isOk, isTrue);
 
-      // The live stream updates the count without a manual refresh.
       expect(await settledUnread(unreadBefore - 1), unreadBefore - 1);
 
-      // Mark-all clears the rest.
       await container.read(notificationControllerProvider).markAllRead();
       expect(await settledUnread(0), 0);
     },
@@ -111,14 +102,12 @@ void main() {
     final victimFeed = (await repo.forRecipient(patients.first)).valueOrNull!;
     final victimUnread = victimFeed.firstWhere((n) => !n.isRead);
 
-    // Another patient tries to mark it read.
     final result = await repo.markRead(
       id: victimUnread.id,
       recipientId: patients[1],
     );
-    expect(result.isOk, isTrue); // no error...
+    expect(result.isOk, isTrue);
 
-    // ...but the notification is untouched.
     final after = (await repo.forRecipient(patients.first)).valueOrNull!;
     expect(after.firstWhere((n) => n.id == victimUnread.id).isRead, isFalse);
   });
@@ -150,6 +139,6 @@ void main() {
 
     final after = (await repo.forRecipient(patient.id)).valueOrNull!;
     expect(after.length, before + 1);
-    expect(after.first.title, 'From reception'); // newest first
+    expect(after.first.title, 'From reception');
   });
 }

@@ -1,10 +1,5 @@
-/// Deterministic unit conversion only; no interpretation or persisted history.
 library;
 
-/// Glucose keeps MyHealth's existing molecular-weight factor. Lipid factors
-/// follow Labcorp's SI Unit Conversion Table (checked 11 October 2026):
-/// https://www.labcorp.com/test-menu/resources/si-unit-conversion-table
-/// Reverse conversion uses the exact reciprocal, avoiding rounded-factor drift.
 enum LabAnalyte {
   glucose(1 / 18.016),
   cholesterol(0.0259),
@@ -29,8 +24,6 @@ enum LabAnalyte {
   }
 }
 
-/// Accepts Latin, Arabic-Indic and Persian digits and locale decimal marks.
-/// A comma is a decimal separator (the existing tool behavior), never grouping.
 double? parseLocalizedNumber(String raw) {
   final normalized =
       String.fromCharCodes(

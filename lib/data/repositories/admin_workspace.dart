@@ -41,7 +41,6 @@ class AdminWork {
   final String sourceId, route, nextAction, state;
   final String? owner;
 
-  /// Who the work is about: the patient, or the person who sent feedback.
   final String? personId;
   final DateTime created;
   final DateTime? due;
@@ -64,7 +63,6 @@ final adminWorkspaceProvider = Provider(
   ),
 );
 
-/// Administrative metadata only. Clinical decisions stay in source repositories.
 class AdminWorkspace {
   AdminWorkspace(this.db, this.access);
   final AppDatabase db;
@@ -138,7 +136,6 @@ class AdminWorkspace {
     }
     if (actor.permissions.contains(Permission.manageCareTeams)) {
       final reviews = await db.select(db.resultReviews).get();
-      // A review points at a record; the record names the patient.
       final reviewed = {
         for (final record
             in await (db.select(db.medicalRecords)..where(
@@ -193,7 +190,6 @@ class AdminWorkspace {
       }
     }
     if (actor.permissions.contains(Permission.manageSettings)) {
-      // Filter in SQL, not by loading every request ever made.
       for (final r
           in await (db.select(db.documentRequests)..where(
                 (d) => d.status.isIn(const ['draft', 'submitted', 'approved']),

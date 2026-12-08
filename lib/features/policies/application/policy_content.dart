@@ -1,8 +1,3 @@
-/// MyHealth Terms and Privacy Policy content, loaded from
-/// `assets/policies/policies.json` so the owner can replace the documents and
-/// mark them approved without code changes. While `status` is not
-/// "approved", the screen shows a prominent draft banner and the list of
-/// unresolved facts — draft text is never presented as published policy.
 library;
 
 import 'dart:convert';
@@ -33,17 +28,13 @@ class PolicyDocument {
   final String title;
   final List<PolicyBlock> blocks;
 
-  /// True only when the owner set `"status": "approved"`.
   final bool approved;
   final String version;
   final String lastUpdated;
 
-  /// Facts the owner still has to supply (shown on drafts).
   final List<String> unresolved;
 }
 
-/// Parses the small Markdown subset the policy files use: `#`/`##`
-/// headings, `- ` bullets and blank-line separated paragraphs.
 ({String title, List<PolicyBlock> blocks}) parsePolicyMarkdown(String source) {
   var title = '';
   final blocks = <PolicyBlock>[];
@@ -79,7 +70,6 @@ class PolicyDocument {
   return (title: title, blocks: blocks);
 }
 
-/// Loads a policy for a language (falls back to English).
 Future<PolicyDocument> loadPolicy(
   AssetBundle bundle,
   PolicyKind kind,

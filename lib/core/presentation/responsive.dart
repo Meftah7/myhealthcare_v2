@@ -1,9 +1,3 @@
-/// Layout primitives that re-flow with the window size class (DESIGN.md §6.4).
-///
-/// One widget tree, re-flowed — never a separate phone build and desktop build.
-/// Dashboards use unequal bento rows, long collections use columns, and compact
-/// actions use a grid whose row height is driven by text instead of a fixed
-/// pixel height.
 library;
 
 import 'dart:math' as math;
@@ -12,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/theme.dart';
 
-/// Keeps filters reachable without letting enlarged text consume the body.
 class ScrollableHeaderBody extends StatelessWidget {
   const ScrollableHeaderBody({
     required this.header,
@@ -37,8 +30,6 @@ class ScrollableHeaderBody extends StatelessWidget {
   );
 }
 
-/// One cell in a [BentoRow]. [flex] is its share of the row on wide windows;
-/// compact layouts ignore it and preserve the source order.
 class BentoCell {
   const BentoCell({required this.child, this.flex = 1}) : assert(flex > 0);
 
@@ -46,9 +37,6 @@ class BentoCell {
   final int flex;
 }
 
-/// A dashboard made from deliberately asymmetric rows rather than two endless
-/// columns. Each row owns a meaningful group (hero + summary, actions + queue),
-/// while [BentoRow] handles the responsive re-flow.
 class BentoGrid extends StatelessWidget {
   const BentoGrid({required this.rows, this.gap = Space.sm, super.key});
 
@@ -67,13 +55,6 @@ class BentoGrid extends StatelessWidget {
   );
 }
 
-/// One horizontal bento band. Modules keep their natural heights: forcing equal
-/// heights makes shrink-wrapped grids and pagers report unreliable intrinsic
-/// sizes, and can leave visible controls outside their hit-test bounds.
-///
-/// The row stacks when its actual content pane is narrow (rather than relying
-/// only on the full-window size class) and when text is enlarged. That keeps
-/// the bento composition useful without making 200% text compete for width.
 class BentoRow extends StatelessWidget {
   const BentoRow({
     required this.cells,
@@ -85,9 +66,6 @@ class BentoRow extends StatelessWidget {
 
   final List<BentoCell> cells;
 
-  /// Optional compact composition when the wide cells contain nested groups.
-  /// This lets a phone preserve the true priority order without forcing the
-  /// desktop row to use the same grouping.
   final List<Widget>? stackedChildren;
   final double gap;
   final double minWideWidth;
@@ -131,17 +109,6 @@ class BentoRow extends StatelessWidget {
   }
 }
 
-/// Splits a screen's sections into two columns once the window is `expanded`
-/// or wider, and stacks them in one column below that.
-///
-/// On a narrow window the output is exactly `[...primary, ...secondary]`, so
-/// the compact reading order is whatever the caller wrote — which is why the
-/// lists are ordered rather than slotted.
-///
-/// Both lists should begin with a [SectionHeader]; the header supplies its own
-/// leading gap, so two columns that each start with one line up at the top.
-/// Anything that must sit above the split (a hero card) belongs in the parent's
-/// child list, not in here.
 class SectionColumns extends StatelessWidget {
   const SectionColumns({
     required this.primary,
@@ -150,10 +117,8 @@ class SectionColumns extends StatelessWidget {
     super.key,
   });
 
-  /// The left column on wide windows, the top block on narrow ones.
   final List<Widget> primary;
 
-  /// The right column on wide windows, the bottom block on narrow ones.
   final List<Widget> secondary;
 
   final double gap;
@@ -190,16 +155,6 @@ class SectionColumns extends StatelessWidget {
   }
 }
 
-/// A list of variable-height cards that flows into columns on wide windows.
-///
-/// Cards are dealt round-robin, so the first row reads left-to-right and each
-/// column stays roughly the same length without measuring anything — the
-/// dependency-free version of a masonry grid. On a narrow window it is just a
-/// stack, in the original order.
-///
-/// Use it wherever a screen is a list of self-contained cards (appointments,
-/// records, notifications): a single 1120dp-wide column of cards on a desktop
-/// is mostly empty card.
 class CardColumns extends StatelessWidget {
   const CardColumns({required this.children, this.gap = Space.sm, super.key});
 
@@ -249,24 +204,13 @@ class CardColumns extends StatelessWidget {
   }
 }
 
-/// A grid of short tiles — quick actions, shortcuts — whose row height is
-/// measured from the current text scale instead of pinned to an aspect ratio.
-///
-/// The old `childAspectRatio: 2.6` was the source of a whole class of bugs: at
-/// the OS's 2× text setting the label needs roughly twice the height, the tile
-/// doesn't grow, and the row overflows. [rowHeight] asks the text scaler how
-/// tall a line actually is and sizes the row to fit it.
 class TileGrid extends StatelessWidget {
   const TileGrid({required this.children, this.minTileWidth = 168, super.key});
 
   final List<Widget> children;
 
-  /// Below this the grid drops a column rather than squeezing labels.
   final double minTileWidth;
 
-  /// Height of one [NavRow]-shaped tile at the current text scale: the card's
-  /// vertical padding, plus whichever is taller — the icon medallion or a line
-  /// of `titleSmall` — plus a little slack.
   static double rowHeight(BuildContext context) {
     const verticalPadding = Space.sm * 2;
     const medallion = 34.0;
@@ -285,8 +229,6 @@ class TileGrid extends StatelessWidget {
   }
 }
 
-/// A row of [MetricTile]s that stays readable at every width: evenly divided,
-/// but capped so three figures don't stretch to 370dp each on a desktop.
 class MetricRow extends StatelessWidget {
   const MetricRow({
     required this.children,
@@ -309,8 +251,6 @@ class MetricRow extends StatelessWidget {
   }
 }
 
-/// Content-height columns: narrow windows and enlarged text reduce the column
-/// count. Unlike aspect-ratio grids, cards grow to fit their actual contents.
 class AdaptiveColumns extends StatelessWidget {
   const AdaptiveColumns({
     required this.children,
@@ -348,7 +288,6 @@ class AdaptiveColumns extends StatelessWidget {
   );
 }
 
-/// Equal-width controls reflow into full-width rows before labels are cramped.
 class AdaptiveFormRow extends StatelessWidget {
   const AdaptiveFormRow({
     required this.children,

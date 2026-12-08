@@ -1,14 +1,3 @@
-/// Shared PDF chrome for every patient-facing document (P10-01, Phase 5).
-///
-/// One letterhead, one patient strip, one provenance block, one footer — so a
-/// vitals report, an imaging result and a sick-leave note all read as
-/// documents from the same clinic and all say who issued them, where the
-/// content came from, its date and its status.
-///
-/// Documents are real text (not images), so they can be selected, searched
-/// and read by screen readers. Arabic documents are laid out right-to-left
-/// with an embedded Arabic font; names and clinical free text are printed as
-/// recorded.
 library;
 
 import 'dart:typed_data';
@@ -24,7 +13,6 @@ import '../../core/app_environment.dart';
 
 import 'pdf_strings.dart';
 
-/// The patient identity block printed at the top of every document.
 class PdfIdentity {
   const PdfIdentity({
     required this.name,
@@ -42,15 +30,11 @@ class PdfIdentity {
   final DateTime? dob;
   final List<String> allergies;
 
-  /// Long-term conditions, printed so any reader sees the context.
   final List<String> conditions;
 
-  /// Active medications, one line each ("Metformin 500 mg · twice daily").
   final List<String> medications;
 }
 
-/// Who issued a document, where its content came from, when, and in what
-/// state — printed on every export so a reader never has to guess.
 class DocumentProvenance {
   const DocumentProvenance({
     required this.issuer,
@@ -67,16 +51,12 @@ class DocumentProvenance {
   final DateTime documentDate;
   final String status;
 
-  /// A stable reference for the underlying record or certificate.
   final String reference;
 
-  /// For an imported record: the original file's name and fingerprint.
   final String? originalFile;
   final String? sha256;
 }
 
-/// Brand colours, kept in step with `AppColors` but declared here so the PDF
-/// layer has no dependency on the Flutter theme.
 const _ink = PdfColor.fromInt(0xFF001233);
 const _muted = PdfColor.fromInt(0xFF5C677D);
 const _brand = PdfColor.fromInt(0xFF0466C8);
@@ -85,8 +65,6 @@ const _alertBg = PdfColor.fromInt(0xFFFDECEC);
 const _alertInk = PdfColor.fromInt(0xFFB3261E);
 const _panel = PdfColor.fromInt(0xFFF0F3F8);
 
-/// Dates in documents. English spells the month; Arabic uses an unambiguous
-/// numeric form that needs no locale data.
 String pdfDate(DateTime d, {bool arabic = false}) => arabic
     ? DateFormat('d/M/yyyy').format(d)
     : DateFormat('d MMMM yyyy').format(d);
@@ -104,8 +82,6 @@ class ClinicPdf {
 
   static const clinicName = 'myhealth';
 
-  /// Builds a finished PDF. [title] is the document name; [subtitle] an
-  /// optional line under it (a date range, say).
   static Future<Uint8List> build({
     required String title,
     required PdfIdentity patient,
@@ -146,8 +122,6 @@ class ClinicPdf {
     );
     return doc.save();
   }
-
-  // --- chrome ---------------------------------------------------------------
 
   static pw.Widget _letterhead(
     pw.ImageProvider? logo,
@@ -385,7 +359,6 @@ class ClinicPdf {
           pdfKeyValue(s.reference, p.reference),
           if (p.originalFile != null)
             pdfKeyValue(s.originalFile, p.originalFile!),
-          // Small enough to stay on one line, so it can be copied whole.
           if (p.sha256 != null)
             pdfKeyValue(
               s.fingerprint,
@@ -444,21 +417,11 @@ class ClinicPdf {
     );
   }
 
-  // --- helpers -------------------------------------------------------------
-
   static Future<pw.ImageProvider?> _logo() => BrandPdf.logo();
 
   static pw.ThemeData? _cachedTheme;
   static bool _themeTried = false;
 
-  /// The bundled app font (Inter) with Noto Naskh Arabic as fallback, so a
-  /// document can mix Arabic and Latin text — the pdf package's built-in
-  /// Helvetica is ASCII-only. Falls back to Helvetica if the assets can't be
-  /// read (e.g. in some test hosts).
-  ///
-  /// Loads the static Regular/SemiBold instances of Inter, not the
-  /// variable-font source — the `pdf` package embeds a font's glyphs as-is
-  /// with no weight interpolation.
   static Future<pw.ThemeData?> _theme() async {
     if (_themeTried) return _cachedTheme;
     _themeTried = true;
@@ -486,9 +449,6 @@ class ClinicPdf {
       id.length <= 12 ? id : '${id.substring(0, 12)}...';
 }
 
-// --- reusable body blocks the reports share --------------------------------
-
-/// A titled section with a hairline rule under the heading.
 pw.Widget pdfSection(String heading, pw.Widget child) =>
     _PdfSection(heading, child);
 
@@ -520,10 +480,6 @@ class _PdfSection extends pw.StatelessWidget {
   );
 }
 
-/// Lays a document body out as separate page-flow items. A table nested in a
-/// section's column cannot break across pages — a long reading history would
-/// make the page builder give up after 20 pages — so sections and their
-/// columns are unpacked and every table sits directly in the flow.
 List<pw.Widget> _flatten(pw.Widget w) => switch (w) {
   _PdfSection(:final child) => [
     ...w._head,
@@ -534,7 +490,6 @@ List<pw.Widget> _flatten(pw.Widget w) => switch (w) {
   _ => [w],
 };
 
-/// A key/value row, used for summary blocks.
 pw.Widget pdfKeyValue(String key, String value, {pw.TextStyle? valueStyle}) {
   return pw.Padding(
     padding: const pw.EdgeInsets.only(bottom: 4),
@@ -560,7 +515,6 @@ pw.Widget pdfKeyValue(String key, String value, {pw.TextStyle? valueStyle}) {
   );
 }
 
-/// Shared palette, re-exported for the report builders in `reports.dart`.
 const pdfInk = _ink;
 const pdfMuted = _muted;
 const pdfHairline = _hairline;
@@ -568,14 +522,12 @@ const pdfHeaderFill = PdfColor.fromInt(0xFFF2F2F7);
 const pdfAlertInk = _alertInk;
 const pdfAlertBg = _alertBg;
 
-/// Style for a value outside its range: bold, in the alert colour.
 const pdfOutOfRange = pw.TextStyle(
   fontSize: 10.5,
   color: _alertInk,
   fontWeight: pw.FontWeight.bold,
 );
 
-/// A shaded note box — used for "what this means" explanations.
 pw.Widget pdfNote(String text, {bool alert = false}) {
   return pw.Container(
     width: double.infinity,

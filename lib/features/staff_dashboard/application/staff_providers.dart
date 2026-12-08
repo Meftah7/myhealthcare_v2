@@ -1,5 +1,3 @@
-/// Staff-scoped providers: today's schedule, the patient panel, open risk
-/// flags, the task list, and the rules pipeline that fills them (P5-01…P5-11).
 library;
 
 import 'dart:async';
@@ -44,13 +42,11 @@ final taskGeneratorProvider = Provider<TaskGenerator>(
   ),
 );
 
-/// The signed-in staff member's own profile record (P8-07).
 final staffProfileProvider = FutureProvider<Staff>((ref) async {
   final id = _staffId(ref);
   return _unwrap(await ref.watch(userRepositoryProvider).staffById(id));
 });
 
-/// Human-readable name of a department by id, or `null` if unset / unknown.
 final departmentNameProvider = FutureProvider.family<String?, String?>((
   ref,
   departmentId,
@@ -63,7 +59,6 @@ final departmentNameProvider = FutureProvider.family<String?, String?>((
   return null;
 });
 
-/// Today's appointments for the signed-in staff member (P5-05, P5-12).
 final staffTodayProvider = FutureProvider<List<Appointment>>((ref) async {
   ref.watch(workspaceChangesProvider);
   final id = _staffId(ref);
@@ -78,9 +73,6 @@ final staffTodayProvider = FutureProvider<List<Appointment>>((ref) async {
   );
 });
 
-/// Today's queue — the actionable slice of [staffTodayProvider]: still-open
-/// visits (booked / confirmed), soonest first. Mirrors the FirstSemMyHealth
-/// doctor "Today's Patients" list.
 final staffQueueProvider = FutureProvider<List<Appointment>>((ref) async {
   final today = await ref.watch(staffTodayProvider.future);
   final open =
@@ -96,13 +88,10 @@ final staffQueueProvider = FutureProvider<List<Appointment>>((ref) async {
   return open;
 });
 
-/// Every staff member, for the staff directory + transfer picker.
 final staffDirectoryProvider = FutureProvider<List<Staff>>((ref) async {
   return _unwrap(await ref.watch(userRepositoryProvider).allStaff());
 });
 
-/// A staff member's display name; the id shows only if they are no longer in
-/// the directory.
 String staffNameOf(List<Staff> directory, String id) {
   for (final staff in directory) {
     if (staff.id == id) {
@@ -112,8 +101,6 @@ String staffNameOf(List<Staff> directory, String id) {
   return id;
 }
 
-/// Patient id → full name, for screens that list records/appointments across
-/// many patients (staff activity, transfer picker).
 final patientNameLookupProvider = FutureProvider<Map<String, String>>((
   ref,
 ) async {
@@ -121,7 +108,6 @@ final patientNameLookupProvider = FutureProvider<Map<String, String>>((
   return {for (final p in patients) p.id: p.fullName};
 });
 
-/// Records the signed-in staff member authored (staff "Activity" view).
 final staffRecordsAuthoredProvider = FutureProvider<List<MedicalRecord>>((
   ref,
 ) async {
@@ -129,7 +115,6 @@ final staffRecordsAuthoredProvider = FutureProvider<List<MedicalRecord>>((
   return _unwrap(await ref.watch(recordRepositoryProvider).authoredBy(id));
 });
 
-/// Medications the signed-in staff member prescribed (staff "Activity" view).
 final staffPrescriptionsIssuedProvider = FutureProvider<List<Medication>>((
   ref,
 ) async {
@@ -139,7 +124,6 @@ final staffPrescriptionsIssuedProvider = FutureProvider<List<Medication>>((
   );
 });
 
-/// Only patients whose charts the signed-in clinician may access (P5-06).
 final staffPanelProvider = FutureProvider<List<Patient>>((ref) async {
   _staffId(ref);
   final visible = await ref
@@ -150,17 +134,13 @@ final staffPanelProvider = FutureProvider<List<Patient>>((ref) async {
   return [for (final id in visible) _unwrap(await repo.byId(id))];
 });
 
-/// Free-text patient search backing the staff patient list (P5-06).
 final patientSearchQueryProvider = StateProvider<String>((ref) => '');
 
-/// How many pages of the directory are shown; back to one on a new search.
 final patientSearchPagesProvider = StateProvider<int>((ref) {
   ref.watch(patientSearchQueryProvider);
   return 1;
 });
 
-/// The directory (or search results), paged — the list says when more
-/// exist and offers "Load more" instead of silently stopping at a cap.
 final patientHistoryFilterProvider = StateProvider<String>((ref) => 'all');
 final historyRowsPageProvider = FutureProvider<Page<WorkspaceData>>((
   ref,
@@ -209,12 +189,8 @@ final patientSearchResultsProvider = FutureProvider<List<Patient>>(
   (ref) async => (await ref.watch(patientSearchPageProvider.future)).items,
 );
 
-/// Patient lookup for the quick-action pickers (note / prescribe / lab /
-/// transfer). Keyed on the raw query so each picker dialog owns its own state.
 final patientPickerResultsProvider =
     FutureProvider.family<List<Patient>, String>((ref, query) async {
-      // Scope (appointments, care assignments, walk-ins) is applied in the
-      // query before the limit — the same rule the chart enforces.
       return _unwrap(
         await ref
             .watch(patientRepositoryProvider)
@@ -226,8 +202,6 @@ final unacknowledgedFlagsProvider = FutureProvider<List<RiskFlag>>((ref) async {
   return _unwrap(await ref.watch(riskRepositoryProvider).unacknowledged());
 });
 
-/// Open walk-in tickets for the signed-in doctor's department — patients sent
-/// here by a department referral, waiting to be seen.
 final departmentWalkInsProvider = FutureProvider<List<WalkInTicket>>((
   ref,
 ) async {
@@ -241,8 +215,6 @@ final departmentWalkInsProvider = FutureProvider<List<WalkInTicket>>((
   );
 });
 
-/// When the walk-in queue last finished loading — shown as "Updated …" so a
-/// clinician can tell how current it is. Refreshing keeps their place.
 final departmentWalkInsFetchedAtProvider = Provider<DateTime?>((ref) {
   final queue = ref.watch(departmentWalkInsProvider);
   return queue.hasValue && !queue.isLoading ? DateTime.now() : null;
@@ -258,8 +230,6 @@ final staffTasksProvider = FutureProvider<List<StaffTask>>((ref) async {
   return tasks;
 });
 
-/// Live own/covering work, including final outcomes. Repository authorization
-/// revalidates scope whenever access changes; presentation never queries team work.
 final staffAuthorizationProvider = StreamProvider.autoDispose(
   (ref) => ref.watch(accessPolicyProvider).watchAuthorization(),
 );
@@ -278,7 +248,6 @@ final taskPatientNameProvider = FutureProvider.autoDispose
       ).fullName;
     });
 
-/// The AI-vs-rule blend weight from app settings (0 = rules only) (P5-10).
 final aiTaskWeightProvider = FutureProvider<double>((ref) async {
   final r = await ref.watch(settingsRepositoryProvider).get();
   return r.valueOrNull?.aiTaskWeight ?? 0.5;
@@ -288,8 +257,6 @@ class StaffOps {
   StaffOps(this._ref);
   final Ref _ref;
 
-  /// P5-01/02/03: scan every panel patient for risks, then (re)generate this
-  /// staff member's task list from the still-open flags. Returns the flag count.
   Future<int> refreshPanel() async {
     final staffId = _ref.read(currentUserProvider)!.id;
     final patients = await _ref.read(staffPanelProvider.future);
@@ -320,9 +287,6 @@ class StaffOps {
     }
   }
 
-  /// P5-10: score open tasks with the (deterministic mock) AI ranker and store
-  /// the raw AI score + rationale. [StaffTask.effectivePriority] blends it with
-  /// the rule score at read time, so this is safe to re-run.
   Future<void> prioritiseWithAi() async {
     final staffId = _ref.read(currentUserProvider)!.id;
     final tasks = _unwrap(
@@ -330,7 +294,6 @@ class StaffOps {
     );
     final repo = _ref.read(taskRepositoryProvider);
     var completed = 0;
-    // Covering work belongs to its owner; the ranker may update only own work.
     final owned = tasks.where((t) => t.staffId == staffId).toList();
     try {
       for (final (task, score, rationale) in _rankTasks(owned)) {
@@ -391,17 +354,12 @@ class StaffOps {
     return result;
   }
 
-  // --- presence + queue (FirstSemMyHealth doctor-dashboard parity) -------
-
-  /// Set the signed-in staff member's live availability.
   Future<Result<void>> setPresence(PresenceStatus status) async {
     final id = _ref.read(currentUserProvider)!.id;
     final result = await _ref
         .read(userRepositoryProvider)
         .setPresence(id: id, status: status);
     if (result.isOk) {
-      // Each working status has its own cue, so a hands-busy clinician hears
-      // the change land without looking at the pill.
       unawaited(
         _ref.read(soundPlayerProvider).play(AppSound.forPresence(status)),
       );
@@ -419,7 +377,6 @@ class StaffOps {
       ..invalidate(staffMonthProvider);
   }
 
-  /// Mark the visit cancelled / no-show.
   Future<void> cancelAppointment(String id, {bool noShow = false}) async {
     final staffId = _ref.read(currentUserProvider)!.id;
     await _ref
@@ -434,7 +391,6 @@ class StaffOps {
     _refreshQueue();
   }
 
-  /// Reassign a visit to another clinician.
   Future<Result<Appointment>> transferAppointment({
     required String id,
     required String toStaffId,
@@ -457,15 +413,9 @@ class StaffOps {
     return result;
   }
 
-  /// Start a walk-in visit: materialise an in-progress [Appointment] for the
-  /// ticket, mark the ticket claimed, and return the new appointment id so the
-  /// caller can open the consultation page.
   Future<Result<String>> startWalkIn(WalkInTicket ticket) async {
     final me = _ref.read(currentUserProvider)!.id;
     return Result.guardAsync(() async {
-      // One transaction: if another clinician claimed the ticket first, the
-      // claim fails with a conflict and the visit opened for it is rolled
-      // back too — never two visits for one walk-in.
       final visit = await _ref.read(appDatabaseProvider).transaction(() async {
         final visit = _unwrap(
           await _ref
@@ -508,10 +458,6 @@ class StaffOps {
 
 final staffOpsProvider = Provider<StaffOps>(StaffOps.new);
 
-// --- schedule: year / month / day (P5-12, calendar rebuild) --------------
-
-/// Which level of the calendar is on screen. Drills down year → month → day,
-/// and back up via the button in the app bar's top-left.
 enum ScheduleView { year, month, day }
 
 final scheduleViewProvider = StateProvider<ScheduleView>(
@@ -523,29 +469,20 @@ DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 bool isSameCalendarDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
-/// Monday on or before the 1st of [focused]'s month — the first cell of the
-/// month grid, and the start of the window we query.
 DateTime monthGridStart(DateTime focused) {
   final first = DateTime(focused.year, focused.month);
   return first.subtract(Duration(days: first.weekday - 1));
 }
 
-/// The day the calendar is focused on. The month and year views take their
-/// period from it; the day view draws it.
 final scheduleFocusedDayProvider = StateProvider<DateTime>(
   (ref) => dayOf(DateTime.now()),
 );
 
-/// The focused month, as its first day. Kept separate so moving between days
-/// inside one month doesn't re-run the query.
 final scheduleMonthProvider = Provider<DateTime>((ref) {
   final f = ref.watch(scheduleFocusedDayProvider);
   return DateTime(f.year, f.month);
 });
 
-/// Every appointment inside the focused month's six-week grid window. One
-/// query feeds both the month grid's per-day marks and the day timeline, so
-/// drilling between them costs nothing.
 final staffMonthProvider = FutureProvider<List<Appointment>>((ref) async {
   final id = _staffId(ref);
   final start = monthGridStart(ref.watch(scheduleMonthProvider));
@@ -556,7 +493,6 @@ final staffMonthProvider = FutureProvider<List<Appointment>>((ref) async {
   );
 });
 
-/// The focused day's appointments, soonest first.
 final staffFocusedDayProvider = Provider<List<Appointment>>((ref) {
   final day = ref.watch(scheduleFocusedDayProvider);
   final all =
@@ -565,29 +501,15 @@ final staffFocusedDayProvider = Provider<List<Appointment>>((ref) {
     ..sort((a, b) => a.slotStart.compareTo(b.slotStart));
 });
 
-// --- day timeline: zoom, queue cursor, card highlight -------------------
-
-/// Pixels per hour on the day timeline. The doctor zooms this with the − / +
-/// control (iOS-Calendar style) to trade detail for a whole-day overview; it
-/// survives switching between the day / month / year views for the session.
 final scheduleHourHeightProvider = StateProvider<double>((ref) => 132);
 
-/// Zoom bounds for [scheduleHourHeightProvider].
 const double scheduleHourHeightMin = 72;
 const double scheduleHourHeightMax = 220;
 
-/// The queue patient the doctor is currently working through on the schedule.
-/// "Next" advances this; the day timeline listens and scrolls that patient's
-/// card into view. Null until the doctor starts stepping the queue.
 final scheduleQueueCurrentIdProvider = StateProvider<String?>((ref) => null);
 
-/// The appointment id to briefly glow on the timeline — set for a second or
-/// two after "Next" moves to it, then cleared.
 final scheduleHighlightIdProvider = StateProvider<String?>((ref) => null);
 
-/// Session record of "Call patient" presses per appointment, so the card can
-/// show "Called · 12:42" and, on a repeat page, "Called ×2 · 12:47". The
-/// database only keeps the last `calledInAt`; the count is session-only.
 typedef ScheduleCallEntry = ({int count, DateTime at});
 
 class ScheduleCallLog extends Notifier<Map<String, ScheduleCallEntry>> {
@@ -605,12 +527,8 @@ final scheduleCallLogProvider =
       ScheduleCallLog.new,
     );
 
-// --- my statistics (P5-13) ----------------------------------------------
-
-/// The look-back periods the statistics page offers, in days.
 const panelWindowOptions = [7, 30, 90];
 
-/// The look-back the statistics page is showing; kept for the session only.
 final panelWindowProvider = StateProvider<int>((ref) => 90);
 
 class PanelStats {
@@ -635,21 +553,15 @@ class PanelStats {
   final int upcoming;
   final int windowDays;
 
-  /// Different patients with a completed or running visit in the window.
   final int patientsSeen;
 
-  /// Null when the figure could not be read.
   final int? sickLeaves;
   final int? prescriptions;
 
-  /// Open result reviews right now, whatever the window.
   final int? resultsWaiting;
 
-  /// Minutes from the appointment time to the call, or null when no completed
-  /// visit recorded a call.
   final int? averageWaitMinutes;
 
-  /// No-shows as a share of appointments that were meant to happen.
   double get noShowRate {
     final attended = completed + noShow;
     return attended == 0 ? 0 : noShow / attended;
@@ -657,12 +569,9 @@ class PanelStats {
 
   double get cancellationRate => total == 0 ? 0 : cancelled / total;
 
-  /// Rough utilization: kept appointments per day over the window.
   double get keptPerDay => windowDays == 0 ? 0 : completed / windowDays;
 }
 
-/// Attendance across the whole clinic over the last 90 days, for the
-/// administrator's system analytics.
 final clinicStatsProvider = FutureProvider.autoDispose<PanelStats>((ref) async {
   ref.watch(workspaceChangesProvider);
   const windowDays = 90;
@@ -685,7 +594,6 @@ final clinicStatsProvider = FutureProvider.autoDispose<PanelStats>((ref) async {
       case AppointmentStatus.cancelled:
         if (!a.slotStart.isAfter(now)) cancelled++;
       case AppointmentStatus.inProgress:
-        // A live visit — counts as an appointment that happened.
         past++;
       case AppointmentStatus.booked ||
           AppointmentStatus.confirmed ||
@@ -703,8 +611,6 @@ final clinicStatsProvider = FutureProvider.autoDispose<PanelStats>((ref) async {
   );
 });
 
-/// Whether [role] has a statistics page. Reception has none; the shared
-/// server provides the clinicians' figures only.
 bool hasOwnStatistics(StaffRole? role, {required bool shared}) =>
     switch (role) {
       StaffRole.doctor || StaffRole.dentist => true,
@@ -712,7 +618,6 @@ bool hasOwnStatistics(StaffRole? role, {required bool shared}) =>
       StaffRole.receptionist || null => false,
     };
 
-/// A nurse's or pharmacist's own figures for the chosen period.
 final roleStatsProvider = FutureProvider.autoDispose<Map<String, int>>((
   ref,
 ) async {
@@ -725,14 +630,11 @@ final roleStatsProvider = FutureProvider.autoDispose<Map<String, int>>((
   return Map<String, int>.from(data['stats'] as Map);
 });
 
-/// The signed-in clinician's own figures — never the whole clinic's.
-/// Read again every time the page opens and whenever the records change.
 final panelStatsProvider = FutureProvider.autoDispose<PanelStats>((ref) async {
   ref.watch(workspaceChangesProvider);
   final windowDays = ref.watch(panelWindowProvider);
   final me = ref.watch(currentUserProvider)?.id;
   if (me == null) throw const AuthFailure('Staff access is required.');
-  // Every dependency is watched before the first await.
   final appointments = ref.watch(appointmentRepositoryProvider);
   final sickLeaves = ref.watch(sickLeaveRepositoryProvider);
   final medications = ref.watch(medicationRepositoryProvider);
@@ -765,7 +667,6 @@ final panelStatsProvider = FutureProvider.autoDispose<PanelStats>((ref) async {
       case AppointmentStatus.cancelled:
         if (due) cancelled++;
       case AppointmentStatus.inProgress:
-        // A live visit — counts as an appointment that happened.
         past++;
         seen.add(a.patientId);
       case AppointmentStatus.booked ||
@@ -799,9 +700,6 @@ final panelStatsProvider = FutureProvider.autoDispose<PanelStats>((ref) async {
   );
 });
 
-/// Deterministic stand-in for `AiService.prioritizeTasks` — orders by task kind
-/// urgency, overdue-ness and the rule score, and writes a one-line rationale.
-/// Swapped for the Gemini path once a key is configured (P5-10).
 Iterable<(StaffTask, double, String)> _rankTasks(List<StaffTask> tasks) sync* {
   double base(TaskKind k) => switch (k) {
     TaskKind.unreviewedAbnormalLab => 0.95,

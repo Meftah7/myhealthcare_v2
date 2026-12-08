@@ -14,9 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$UserFeedback {
 
- String get id; FeedbackCategory get category; String get message; FeedbackStatus get status; DateTime get createdAt;/// Null for an anonymous / signed-out report.
- String? get reporterId; String? get reporterName; String? get reporterEmail;/// The admin who marked it resolved.
- String? get handledByAdminId; DateTime? get handledAt;
+ String get id; FeedbackCategory get category; String get message; FeedbackStatus get status; DateTime get createdAt; String? get reporterId; String? get reporterName; String? get reporterEmail; String? get handledByAdminId; DateTime? get handledAt;
 /// Create a copy of UserFeedback
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -225,11 +223,9 @@ class _UserFeedback extends UserFeedback {
 @override final  String message;
 @override final  FeedbackStatus status;
 @override final  DateTime createdAt;
-/// Null for an anonymous / signed-out report.
 @override final  String? reporterId;
 @override final  String? reporterName;
 @override final  String? reporterEmail;
-/// The admin who marked it resolved.
 @override final  String? handledByAdminId;
 @override final  DateTime? handledAt;
 

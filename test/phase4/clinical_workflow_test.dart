@@ -1,12 +1,3 @@
-// Phase 4 gate: clinical work is durable, attributable, recoverable and owned.
-//
-// * a force-closed consultation resumes the saved draft;
-// * a partial completion plus retry finalizes once — no duplicate orders or
-//   notices;
-// * critical and unjudgeable results stay visible, owned and escalatable;
-// * a referral survives an owner/shift change without becoming unowned;
-// * tasks and patient messages are owned work with cover.
-
 import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -43,8 +34,6 @@ Matcher get _denied => isA<Err<dynamic>>().having(
 Matcher _fails<T extends Failure>() =>
     isA<Err<dynamic>>().having((e) => e.failure, 'failure', isA<T>());
 
-/// A second app instance over the same database — a restarted app, or a
-/// second device on the same store.
 Future<ProviderContainer> _reopen(AppDatabase db) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
@@ -58,7 +47,6 @@ Future<ProviderContainer> _reopen(AppDatabase db) async {
   return c;
 }
 
-/// An in-progress visit for [_doctorId] with [_patientId].
 Future<Appointment> _visit(ProviderContainer c, AppDatabase db) async {
   final dept = await (db.select(
     db.staffProfiles,
@@ -85,8 +73,6 @@ Future<int> _prescriptionNotices(AppDatabase db) async {
   }).length;
 }
 
-/// Walk-in repository whose first "close the ticket" call fails — a crash
-/// part-way through finalizing.
 class _FlakyWalkIns implements WalkInTicketRepository {
   _FlakyWalkIns(this._inner);
   final WalkInTicketRepository _inner;
@@ -127,7 +113,6 @@ void main() {
           );
       expect(saved.isOk, isTrue);
 
-      // The first instance is gone (tab closed, crash); a new one signs in.
       c.dispose();
       final reopened = await _reopen(db);
       await signInAs(reopened, _doctor);
@@ -254,7 +239,6 @@ void main() {
       );
       final key = IdempotencyKey.generate();
 
-      // The walk-in step fails: nothing may be left half-written.
       expect(
         await repo.finalize(request, idempotencyKey: key),
         _fails<DatabaseFailure>(),
@@ -275,14 +259,11 @@ void main() {
       expect(still.status, AppointmentStatus.inProgress);
       expect(await snapshots.get(), isEmpty);
 
-      // Retry: finalizes exactly once.
       final signed = await repo.finalize(request, idempotencyKey: key);
       expect(signed.isOk, isTrue);
       expect(await orders.get(), hasLength(2));
       expect(await _prescriptionNotices(db), noticesBefore + 2);
 
-      // A second tap, or a retry with a fresh key after a restart, is a
-      // no-op returning the same note.
       final again = await repo.finalize(
         request,
         idempotencyKey: IdempotencyKey.generate(),
@@ -320,9 +301,6 @@ void main() {
       expect(own.singleWhere((d) => d.id == report.id).appointmentId, appt.id);
       final pdf = await documents.download(report.id);
       expect(pdf.isOk, isTrue);
-      // The patient's copy is laid out like the sick-leave certificate:
-      // provenance, the visit's content, the clinician's signature block and
-      // the verification code.
       final reportPdf = sf.PdfDocument(inputBytes: pdf.valueOrNull!);
       try {
         final text = sf.PdfTextExtractor(
@@ -434,7 +412,6 @@ void main() {
                   refLow: 3.5,
                   refHigh: 5.0,
                 ),
-                // No range supplied: must not read as normal.
                 NewLabValue(analyte: 'Novel marker', value: 12, unit: 'U'),
               ],
             ),
@@ -447,7 +424,7 @@ void main() {
       () async {
         final (c, db) = await seededContainer();
         await signInAs(c, _doctor);
-        await _visit(c, db); // care relationship
+        await _visit(c, db);
         final record = await fileLab(c);
         final flags = {
           for (final v in record.labValues) v.analyte: v.abnormalFlag,
@@ -550,7 +527,6 @@ void main() {
         await reviews.assign(id: review.id, ownerStaffId: ''),
         _fails<ValidationFailure>(),
       );
-      // The owner hands over at shift change — a note is required.
       expect(
         await reviews.assign(id: review.id, ownerStaffId: _colleagueId),
         _fails<ValidationFailure>(),
@@ -666,7 +642,6 @@ void main() {
           actorId: 'admin_01',
           ownerStaffId: 'admin_01',
         );
-        // Shift change: needs a note, and the owner can't be cleared.
         expect(
           await repo.handover(
             id: referral.id,
@@ -693,7 +668,6 @@ void main() {
         )).valueOrNull!;
         expect(handed.ownerStaffId, _colleagueId);
 
-        // Moving on with a different owner also needs a note.
         expect(
           await repo.transition(
             id: referral.id,
@@ -799,7 +773,6 @@ void main() {
     test('a message to an off-duty doctor gets cover and a reply-by time; '
         'the cover can answer it', () async {
       final (c, db) = await seededContainer();
-      // Find a patient thread whose doctor we can send off shift.
       final thread = await (db.select(db.careMessages)..limit(1)).getSingle();
       final owner = thread.staffId;
       final ownerProfile = await (db.select(

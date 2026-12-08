@@ -1,4 +1,3 @@
-// One displayed-money format: BHD with three decimals (fils).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/utils/format.dart';
 

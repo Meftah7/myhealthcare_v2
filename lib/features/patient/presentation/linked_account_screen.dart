@@ -1,6 +1,3 @@
-/// A linked family account, viewed through the access the owner granted:
-/// their appointments (cancel/reschedule if "manage") and a read-only health
-/// summary (records, vitals, medications).
 library;
 
 import 'package:flutter/material.dart';
@@ -464,7 +461,6 @@ class _HealthView extends ConsumerWidget {
                       '${r.recordType.label(context)}  ·  ${fmtDate(r.occurredAt)}',
                     ),
                   ),
-                // Older records beyond this page: offered, never cut off.
                 if (ref
                         .watch(linkedTimelinePageProvider(ownerPatientId))
                         .valueOrNull

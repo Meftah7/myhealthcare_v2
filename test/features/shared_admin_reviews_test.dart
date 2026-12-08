@@ -1,9 +1,3 @@
-// The shared-server admin review journeys through the app's own router and
-// screens: Home counts → Requests → Sick leave (preview failure and retry,
-// confirm, return with a reason, History) and Home → Payments → To check
-// (provider not configured, simulated confirmation, History). The server is
-// faked here; the real server is exercised by
-// test/shared/shared_admin_reviews_e2e_test.dart.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -173,10 +167,7 @@ Future<(ProviderContainer, _FakeReviews)> _app(
     prefs: {'ui.hasSeenOnboarding': true, 'ui.locale': locale},
     overrides: [
       sharedAdminReviewsProvider.overrideWithValue(fake),
-      // The admin screens see the shared server; the seeded local session
-      // stands in for the signed-in shared administrator.
       sharedModeProvider.overrideWithValue(true),
-      // No 30-second shared refresh timer in a fake-time widget test.
       workspaceChangesProvider.overrideWith((ref) => Stream.value(0)),
     ],
   );
@@ -199,14 +190,12 @@ Future<(ProviderContainer, _FakeReviews)> _app(
   return (root, fake);
 }
 
-/// Scrolls [finder] clear of the bottom navigation bar, then taps it.
 Future<void> _tap(WidgetTester t, Finder finder) async {
   await Scrollable.ensureVisible(t.element(finder), alignment: 0.3);
   await t.pump(const Duration(milliseconds: 100));
   await t.tap(finder);
 }
 
-/// The Home list builds lazily and the number cards come first.
 Future<void> _reveal(WidgetTester t, String label) async {
   await t.scrollUntilVisible(
     find.text(label),
@@ -227,7 +216,6 @@ Finder _countFor(String label) => find.descendant(
 );
 
 void main() {
-  // Real fonts, so enlarged English and Arabic text is measured faithfully.
   setUpAll(() async {
     for (final (family, path) in [
       ('Inter', 'assets/fonts/static/Inter-Regular.ttf'),
@@ -278,8 +266,6 @@ void main() {
       expect(find.text('Synthetic Patient Alpha'), findsOneWidget);
       expect(find.textContaining('Synthetic Issuing Doctor'), findsNWidgets(2));
 
-      // Preview fails: the reason is shown with a retry, and the request and
-      // its decision controls stay.
       fake.pdfError = const NetworkFailure(
         'The PDF could not be rendered. Try again.',
       );
@@ -294,7 +280,6 @@ void main() {
       await t.tap(find.byType(SnackBarAction));
       await _settle(t);
       expect(fake.pdfCalls, 2);
-      // The preview opened over the queue; going back returns to it.
       expect(find.byType(DocumentPreviewScreen), findsOneWidget);
       Navigator.of(t.element(find.byType(DocumentPreviewScreen))).pop();
       await _settle(t);
@@ -305,7 +290,6 @@ void main() {
       expect(fake.decisions.single, ('a', true, null));
       expect(find.text('Synthetic Patient Alpha'), findsNothing);
 
-      // Return needs a reason before it can be sent.
       await _tap(t, find.byKey(const ValueKey('reject-sick-b')));
       await _settle(t);
       final send = find.widgetWithText(FilledButton, tr('Return', 'إعادة'));
@@ -388,8 +372,6 @@ void main() {
       );
       await _tap(t, find.byKey(const ValueKey('online-payment-online-1')));
       await _settle(t);
-      // The provider does not answer: the server's explanation is shown
-      // (not "check your connection") and Try again reuses the same key.
       fake.verifyError = const NetworkFailure(
         'The payment provider did not answer. Nothing was recorded and the submission stays in To check. Try again.',
       );

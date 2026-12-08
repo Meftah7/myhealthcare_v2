@@ -1,7 +1,3 @@
-/// A scriptable [ReportAiClient] for tests: records every call, returns
-/// configured replies, fails on demand, reports upload progress the way Dio
-/// does, and can hold a request open (to test cancellation and stale
-/// replies). A mocked contract — not a live-provider test.
 library;
 
 import 'dart:async';
@@ -25,8 +21,6 @@ class FakeReportAiClient
   final explained = <String>[];
   final topics = <({CareGuideTopic topic, bool arabic})>[];
 
-  /// Verified documents sent to MyHealth AI: the facts, the requested
-  /// language (null: the document's own) and, for a follow-up, the question.
   final records = <({RecordFacts facts, bool? arabic, String? question})>[];
 
   @override
@@ -95,10 +89,8 @@ class FakeReportAiClient
     return guide;
   }
 
-  /// Thrown (once) by the next call.
   ReportAiException? failNext;
 
-  /// When set, requests wait for it before answering.
   Completer<void>? hold;
 
   ChatReply chatReply = const ChatReply(
@@ -138,7 +130,6 @@ class FakeReportAiClient
     ),
   );
 
-  /// Upload progress events to report, as (sent, total) pairs.
   List<(int, int)> progress = const [(0, 1000), (400, 1000), (1000, 1000)];
 
   @override

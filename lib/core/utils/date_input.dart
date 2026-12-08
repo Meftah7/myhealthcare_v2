@@ -1,11 +1,7 @@
-/// Shared "typed DD/MM/YYYY" date input helpers (redesign v2 patient
-/// dashboard: Personal Info + Family Network) — live slash formatting plus
-/// validation that the value is a real, non-future date.
 library;
 
 import 'package:flutter/services.dart';
 
-/// Auto-inserts '/' after the day and month groups as digits are typed.
 class DateSlashFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -29,8 +25,6 @@ class DateSlashFormatter extends TextInputFormatter {
 
 final _dobPattern = RegExp(r'^(\d{2})/(\d{2})/(\d{4})$');
 
-/// Null when [text] is empty or a real, non-future DD/MM/YYYY date;
-/// otherwise a short error message.
 String? validateTypedDob(String text) {
   if (text.isEmpty) return null;
   final match = _dobPattern.firstMatch(text);
@@ -47,7 +41,6 @@ String? validateTypedDob(String text) {
   return null;
 }
 
-/// Parses a valid DD/MM/YYYY string, or null if it doesn't match.
 DateTime? parseTypedDob(String text) {
   final match = _dobPattern.firstMatch(text);
   if (match == null) return null;

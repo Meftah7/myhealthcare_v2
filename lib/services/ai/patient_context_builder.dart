@@ -1,5 +1,3 @@
-/// Builds the compact, token-budgeted [PatientContext] handed to the model
-/// (P3-02).
 library;
 
 import 'dart:convert';
@@ -13,7 +11,6 @@ import 'ai_models.dart';
 class PatientContextBuilder {
   const PatientContextBuilder({this.tokenBudget = 6000});
 
-  /// Rough character budget = tokenBudget * 4.
   final int tokenBudget;
 
   PatientContext build({

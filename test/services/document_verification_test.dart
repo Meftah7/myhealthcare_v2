@@ -1,6 +1,3 @@
-// Issued documents carry a verification code staff can look up, and referral
-// letters carry their urgency.
-
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +46,6 @@ void main() {
 
     final code = await issue(['Reason: Influenza']);
     expect(code, matches(RegExp(r'^[A-Z2-9]{5}-[A-Z2-9]{5}$')));
-    // Exporting again keeps the code; a changed document updates the record.
     expect(await issue(['Reason: Influenza (amended)']), code);
 
     final found = (await repo.verify(code.toLowerCase())).valueOrNull!;

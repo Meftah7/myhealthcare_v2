@@ -1,4 +1,3 @@
-/// Drift [TypeConverter]s (Phase 1).
 library;
 
 import 'dart:convert';
@@ -7,8 +6,6 @@ import 'package:drift/drift.dart';
 
 import '../../domain/entities/family_member.dart';
 
-/// Stores a `List<String>` as a JSON array in a text column. Used for
-/// allergies, chronic conditions, etc.
 class StringListConverter extends TypeConverter<List<String>, String> {
   const StringListConverter();
 
@@ -23,9 +20,6 @@ class StringListConverter extends TypeConverter<List<String>, String> {
   String toSql(List<String> value) => jsonEncode(value);
 }
 
-/// Stores a `List<FamilyMember>` as a JSON array in a text column
-/// (`PatientProfiles.familyMembers` — redesign v2 patient dashboard: Family
-/// Network). No table of its own; the whole list round-trips together.
 class FamilyMemberListConverter
     extends TypeConverter<List<FamilyMember>, String> {
   const FamilyMemberListConverter();

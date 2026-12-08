@@ -1,5 +1,3 @@
-/// Providers for the Batch B care services: sick-leave certificates, patient
-/// <-> doctor messaging, home-visit requests (P10-05, P10-07, P10-08).
 library;
 
 import 'package:drift/drift.dart' show TableUpdateQuery;
@@ -19,8 +17,6 @@ import '../../../domain/repositories/notification_repository.dart';
 import '../../auth/application/session.dart';
 import '../../patient/application/visited_doctors_provider.dart';
 
-// --- session helpers -------------------------------------------------------
-
 String _requirePatient(Ref ref) {
   final user = ref.watch(currentUserProvider);
   if (user == null || !user.isPatient) {
@@ -34,8 +30,6 @@ T _unwrap<T>(Result<T> r) => switch (r) {
   Err(:final failure) => throw failure,
 };
 
-/// Threads exist only between a patient and a clinician who has an
-/// appointment with them (SEC-PAT-04, SEC-STAFF-06). Checked on read and send.
 Future<void> _requireCareRelationship(
   Ref ref, {
   required String patientId,
@@ -59,9 +53,6 @@ Future<void> _requireCareRelationship(
   if (!allowed) throw const AuthFailure('You cannot message this account.');
 }
 
-// --- sick leave -----------------------------------------------------------
-
-/// The signed-in patient's sick-leave certificates, newest first.
 final patientSickLeaveProvider = FutureProvider<List<SickLeaveCertificate>>((
   ref,
 ) async {
@@ -69,14 +60,6 @@ final patientSickLeaveProvider = FutureProvider<List<SickLeaveCertificate>>((
   return _unwrap(await ref.watch(sickLeaveRepositoryProvider).forPatient(id));
 });
 
-// --- messaging ----------------------------------------------------------
-
-/// Keeps a messaging read live: it re-runs as soon as any message is sent or
-/// read — by this app, or by another tab or window on the same database (on
-/// the web every tab shares one database through drift's shared worker). So
-/// a patient's message appears in the clinician's open inbox and
-/// conversation straight away, and the reply comes back the same way.
-/// The previous value stays on screen while it reloads.
 void _liveOnMessages(Ref ref) {
   final db = ref.watch(appDatabaseProvider);
   final updates = db
@@ -85,7 +68,6 @@ void _liveOnMessages(Ref ref) {
   ref.onDispose(updates.cancel);
 }
 
-/// One thread per doctor the patient has messaged.
 final patientThreadsProvider = FutureProvider<List<CareThread>>((ref) async {
   final id = _requirePatient(ref);
   _liveOnMessages(ref);
@@ -94,7 +76,6 @@ final patientThreadsProvider = FutureProvider<List<CareThread>>((ref) async {
   );
 });
 
-/// Messages in one patient thread (keyed by the doctor's id).
 final patientThreadProvider = FutureProvider.family<List<CareMessage>, String>((
   ref,
   staffId,
@@ -109,15 +90,12 @@ final patientThreadProvider = FutureProvider.family<List<CareMessage>, String>((
   );
 });
 
-/// Doctors the patient can start a thread with (everyone they have seen).
 final messageableDoctorsProvider =
     FutureProvider<List<({String id, String name})>>((ref) async {
       final visited = await ref.watch(visitedDoctorsProvider.future);
       return [for (final d in visited) (id: d.staffId, name: d.name)];
     });
 
-/// Unread doctor replies across all of the patient's threads — null until
-/// the threads have loaded (or when they failed), never a reassuring 0.
 final patientUnreadCountProvider = Provider<int?>((ref) {
   final threads = ref.watch(patientThreadsProvider);
   if (threads.hasError || !threads.hasValue) return null;
@@ -127,7 +105,6 @@ final patientUnreadCountProvider = Provider<int?>((ref) {
   );
 });
 
-/// Staff inbox — one thread per patient who has messaged this clinician.
 final staffThreadsProvider = FutureProvider<List<CareThread>>((ref) async {
   final user = ref.watch(currentUserProvider);
   if (user == null || !user.isStaff) return const [];
@@ -154,8 +131,6 @@ final staffThreadProvider = FutureProvider.family<List<CareMessage>, String>((
   );
 });
 
-/// Another clinician's thread with this patient, opened by the colleague
-/// covering it (Phase 4 cover). Keyed by (patient, owning clinician).
 final coveredThreadProvider =
     FutureProvider.family<
       List<CareMessage>,
@@ -169,9 +144,6 @@ final coveredThreadProvider =
       );
     });
 
-/// Patient messages the signed-in clinician owns or covers that still await
-/// a reply — overdue first (Phase 6). An error, never an empty "all
-/// answered", when the read fails.
 final staffAwaitingReplyProvider = FutureProvider<List<CareMessage>>((
   ref,
 ) async {
@@ -185,7 +157,6 @@ final staffAwaitingReplyProvider = FutureProvider<List<CareMessage>>((
   );
 });
 
-/// Null until known (loading or failed) — see [patientUnreadCountProvider].
 final staffUnreadCountProvider = Provider<int?>((ref) {
   final threads = ref.watch(staffThreadsProvider);
   if (threads.hasError || !threads.hasValue) return null;
@@ -196,9 +167,6 @@ class MessageActions {
   MessageActions(this._ref);
   final Ref _ref;
 
-  /// Sends as the signed-in user; the sender side and identity come from the
-  /// session, never the caller (SEC-PAT-05). [counterpartId] is the staff id
-  /// for a patient sender and the patient id for a staff sender.
   Future<Result<CareMessage>> sendAsCurrentUser({
     required String counterpartId,
     required String body,
@@ -219,8 +187,6 @@ class MessageActions {
     } on Failure catch (f) {
       return Err(f);
     }
-    // Same message to the same person = the same attempt until it succeeds,
-    // so pressing Send again after a failure can't post it twice.
     final attempt = '$patientId|$staffId|${body.trim()}';
     final key = _attempts.putIfAbsent(attempt, IdempotencyKey.generate);
     final result = await _ref
@@ -231,7 +197,6 @@ class MessageActions {
           fromStaff: fromStaff,
           body: body,
           idempotencyKey: key,
-          // Recorded with the message; delivered even if this app dies now.
           notify: [
             await _recipientNotice(
               patientId: patientId,
@@ -250,8 +215,6 @@ class MessageActions {
 
   final Map<String, IdempotencyKey> _attempts = {};
 
-  /// Replies in [ownerId]'s thread as the colleague covering it. The
-  /// repository checks the cover and audits the reply.
   Future<Result<CareMessage>> sendAsCover({
     required String patientId,
     required String ownerId,
@@ -284,8 +247,6 @@ class MessageActions {
     return result;
   }
 
-  /// An in-app notification for the other side — this drives the bell badge
-  /// and the arrival sound cue, which a bare `care_messages` row does not.
   Future<NewNotification> _recipientNotice({
     required String patientId,
     required String staffId,
@@ -309,9 +270,6 @@ class MessageActions {
     );
   }
 
-  /// The reader side is checked against the signed-in account by the
-  /// repository; a failure is returned so the screen can say so rather than
-  /// leaving the unread badge silently wrong.
   Future<Result<void>> markRead({
     required String patientId,
     required String staffId,
@@ -340,8 +298,6 @@ class MessageActions {
 
 final messageActionsProvider = Provider<MessageActions>(MessageActions.new);
 
-// --- home visits ------------------------------------------------------
-
 final patientHomeVisitsProvider = FutureProvider<List<HomeVisitRequest>>((
   ref,
 ) async {
@@ -349,7 +305,6 @@ final patientHomeVisitsProvider = FutureProvider<List<HomeVisitRequest>>((
   return _unwrap(await ref.watch(homeVisitRepositoryProvider).forPatient(id));
 });
 
-/// The whole home-visit queue for admin triage; optionally filtered.
 final homeVisitQueueProvider =
     FutureProvider.family<List<HomeVisitRequest>, HomeVisitStatus?>((
       ref,
@@ -360,7 +315,6 @@ final homeVisitQueueProvider =
       );
     });
 
-/// patientId -> full name, for the admin queue.
 final patientDirectoryProvider = FutureProvider<Map<String, String>>((
   ref,
 ) async {
@@ -370,7 +324,6 @@ final patientDirectoryProvider = FutureProvider<Map<String, String>>((
   return {for (final u in users) u.id: u.fullName};
 });
 
-/// Open home-visit requests, or null while unknown (loading / failed).
 final openHomeVisitCountProvider = Provider<int?>(
   (ref) =>
       ref.watch(homeVisitQueueProvider(HomeVisitStatus.requested)).countOrNull,
@@ -388,7 +341,6 @@ class HomeVisitActions {
     String? departmentId,
   }) async {
     final id = _requirePatient(_ref);
-    // Resubmitting the same request after a failure is the same attempt.
     final attempt = '$id|$address|$reason|${preferredDate.toIso8601String()}';
     final key = _attempts.putIfAbsent(attempt, IdempotencyKey.generate);
     final result = await _ref
@@ -439,8 +391,6 @@ class HomeVisitActions {
         .decide(
           id: id,
           status: status,
-          // The admin decided on what they saw; if another admin acted in
-          // between, this is a conflict, not an overwrite.
           expectedVersion: expectedVersion ?? current.version,
           notify: [?notice],
           assignedStaffId: assignedStaffId,
@@ -453,9 +403,6 @@ class HomeVisitActions {
     return result;
   }
 
-  /// An in-app notification for the patient when their home-visit request
-  /// is scheduled, declined or completed — a bare row update otherwise gives
-  /// them no signal that a decision was made. Recorded with the decision.
   NewNotification? _patientNotice({
     required String patientId,
     required HomeVisitStatus status,

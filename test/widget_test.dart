@@ -1,6 +1,3 @@
-// Smoke test: the app builds, the session restores empty, and the router lands
-// on the login screen (P0-05, P0-06, P0-07, P2-05).
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/app/app.dart';
@@ -18,14 +15,12 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          // This is a router smoke test — skip the real dataset seed.
           appBootstrapProvider.overrideWith((ref) async {}),
         ],
         child: const MyHealthCareApp(),
       ),
     );
 
-    // Splash → bootstrap (no-op) → session restore (empty) → redirect to /login.
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

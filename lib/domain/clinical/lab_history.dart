@@ -6,8 +6,6 @@ typedef LabObservation = ({double value, String? unit, DateTime at});
 String labHistoryKey(LabValue value) =>
     '${value.analyte.trim().toLowerCase()}\u0000${value.unit?.trim() ?? ''}';
 
-/// No conversions or assumptions about an absent unit. Only earlier results
-/// from this patient and the exact same test/unit may be compared.
 Map<String, LabObservation> comparableLabHistory(
   MedicalRecord current,
   List<MedicalRecord> history,

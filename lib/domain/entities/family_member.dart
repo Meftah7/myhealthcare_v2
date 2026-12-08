@@ -1,10 +1,3 @@
-/// A linked family member on a patient's account (redesign v2 patient
-/// dashboard: Family Network).
-///
-/// Hand-written rather than `@freezed` — a small immutable value type that's
-/// JSON-serialized into [PatientProfiles.familyMembers] via
-/// `FamilyMemberListConverter` (converters.dart), so it needs no table of
-/// its own.
 library;
 
 import '../enums.dart';
@@ -49,20 +42,14 @@ class FamilyMember {
   final String firstName;
   final String lastName;
 
-  /// The 9-digit national ID, if provided.
   final String? cpr;
   final DateTime? dob;
   final Gender? gender;
   final String? bloodType;
 
-  /// Pre-filled from the patient's own contact details when added, but
-  /// editable and stored per family member.
   final String? phone;
   final String? email;
 
-  /// The member's own patient record, once one exists. Visits, records and
-  /// invoices for the member attach to this — never to the account holder's
-  /// record. The account holder reaches it through a proxy grant.
   final String? patientId;
 
   String get fullName => '$firstName $lastName'.trim();

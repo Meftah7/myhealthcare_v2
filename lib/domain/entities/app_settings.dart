@@ -1,4 +1,3 @@
-/// Runtime app settings (single row in the DB) (P1-10/P1-11).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -18,6 +17,5 @@ abstract class AppSettings with _$AppSettings {
 
   const AppSettings._();
 
-  /// True when the real API should be called (AI on, not forced to mock).
   bool get usesRealAi => aiEnabled && !mockMode;
 }

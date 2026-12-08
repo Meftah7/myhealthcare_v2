@@ -1,8 +1,3 @@
-/// Staff Home. Dispatches each role to its own Home; doctors and dentists get
-/// the clinical Home here, in the patient Home's style: one compact greeting,
-/// the ongoing visit (or the next one) as the primary card, today's schedule
-/// grouped Ongoing / Upcoming / Completed, then walk-ins, results awaiting
-/// review, unread conversations, risk flags and the clinical tools.
 library;
 
 import 'dart:async';
@@ -51,8 +46,6 @@ class StaffDashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Every role gets its own Home: nurse, pharmacy, reception (and an
-    // unassigned role) have their own work; doctors and dentists get this.
     if (StaffRole.parse(
           ref.watch(staffProfileProvider).valueOrNull?.jobTitle,
         ) ==
@@ -82,9 +75,7 @@ class StaffDashboardScreen extends ConsumerWidget {
           ..invalidate(workforceDataProvider('conversations'));
       },
       children: [
-        // 1. The one primary card: the visit happening now, else the next.
         const _ClinicalWorkCard(),
-        // 2. Today in four figures.
         const SizedBox(height: Space.md),
         StaffFigureGrid([
           StaffFigure(
@@ -115,9 +106,7 @@ class StaffDashboardScreen extends ConsumerWidget {
             accent: PatientAccent.amber,
           ),
         ]),
-        // 3. Today's schedule, grouped Ongoing / Upcoming / Completed.
         const _TodayScheduleSummary(),
-        // 4. What else needs this clinician: walk-ins, results, messages.
         const _DepartmentWalkIns(),
         if (ref.watch(canProvider(Permission.reviewResults))) ...[
           SectionHeading(t.resultsToReviewHeader),
@@ -133,7 +122,6 @@ class StaffDashboardScreen extends ConsumerWidget {
           onAction: () => context.go(AppRoutes.staffPatients),
         ),
         _RiskFlags(),
-        // 5. Clinical actions and role tools.
         SectionHeading(t.quickActionsHeader),
         const StaffQuickActions(),
         StaffToolsCard(staffTools(context)),
@@ -142,9 +130,6 @@ class StaffDashboardScreen extends ConsumerWidget {
   }
 }
 
-/// Ongoing visit (highlighted) or, failing that, the next one — with the
-/// action that fits its state: Open chart while it runs, View appointment
-/// before it starts.
 class _ClinicalWorkCard extends ConsumerWidget {
   const _ClinicalWorkCard();
 
@@ -230,9 +215,6 @@ const _upcoming = [
   AppointmentStatus.checkedIn,
 ];
 
-/// Patients referred into this doctor's department with a walk-in ticket —
-/// no scheduled slot, waiting at the desk. "Start" turns the ticket into an
-/// in-progress visit and opens the consultation. Hidden when there are none.
 class _DepartmentWalkIns extends ConsumerWidget {
   const _DepartmentWalkIns();
 
@@ -241,7 +223,6 @@ class _DepartmentWalkIns extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final walkIns = ref.watch(departmentWalkInsProvider);
     final names = ref.watch(patientNameLookupProvider).valueOrNull ?? const {};
-    // A failed read is not "nobody waiting": say so, and offer a retry.
     if (walkIns.hasError) {
       return Padding(
         padding: const EdgeInsets.only(bottom: Space.md),
@@ -385,8 +366,6 @@ class _WalkInRowState extends ConsumerState<_WalkInRow> {
   }
 }
 
-/// One visit in today's schedule: time, patient, visit type and status, the
-/// consultation on tap, and the visit actions in a menu.
 class _QueueRow extends ConsumerWidget {
   const _QueueRow({required this.appointment, required this.patientName});
 
@@ -529,9 +508,6 @@ class _RiskFlags extends ConsumerWidget {
   }
 }
 
-/// Abnormal, critical and unjudgeable results this clinician owns or
-/// covers — most urgent first, overdue in red. A failed read says so; it is
-/// never an empty "all clear".
 class _ResultReviewQueue extends ConsumerWidget {
   const _ResultReviewQueue();
 
@@ -595,9 +571,6 @@ class _ResultReviewQueue extends ConsumerWidget {
   }
 }
 
-/// Patient messages this clinician owns or covers that still need a reply,
-/// earliest due first; overdue in red. Covered threads open as the owner's
-/// thread, so the reply lands where the patient is looking.
 class _AwaitingReply extends ConsumerWidget {
   const _AwaitingReply();
 
@@ -674,8 +647,6 @@ class _AwaitingReply extends ConsumerWidget {
   }
 }
 
-/// Today's visits grouped under Ongoing, Upcoming and Completed: ongoing
-/// visits carry a filled time box, completed ones quieter text.
 class _TodayScheduleSummary extends ConsumerWidget {
   const _TodayScheduleSummary();
 

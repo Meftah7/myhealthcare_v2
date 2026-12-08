@@ -1,5 +1,3 @@
-// Shift handover shows people's names, not their codes.
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +12,6 @@ import 'package:myhealthcare/features/auth/application/session.dart';
 
 import '../support/sessions.dart';
 
-/// Frames plus real time: the database answers on the real event loop.
 Future<void> _settle(WidgetTester tester, [int frames = 40]) async {
   for (var i = 0; i < frames; i++) {
     await tester.runAsync(
@@ -56,7 +53,6 @@ void main() {
                 createdAt: Value(DateTime.now()),
               ),
             );
-        // A colleague offers this doctor one of their own tasks.
         await signInAs(c, 'staff2@myhealth.demo');
         senderName = c.read(currentUserProvider)!.fullName;
         await db
@@ -94,7 +90,6 @@ void main() {
       c.read(routerProvider).go('${AppRoutes.staffTasks}/handover');
       await _settle(tester);
 
-      // The offer says how many tasks, and from whom.
       expect(find.textContaining('1 task from '), findsOneWidget);
       expect(find.textContaining(senderName), findsWidgets);
 

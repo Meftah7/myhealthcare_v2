@@ -1,7 +1,3 @@
-/// Privacy-safe operational signals for the synthetic-data prototype.
-///
-/// Events carry an allowlisted signal, a timestamp and optional short
-/// tokens — never notes, messages, document contents, credentials or names.
 library;
 
 import 'dart:convert';
@@ -68,8 +64,6 @@ abstract interface class OperationalMetrics {
   List<OperationalEvent> snapshot();
 }
 
-/// Keeps the most recent [maxEvents] so a crash loop cannot grow memory
-/// without bound.
 class InMemoryOperationalMetrics implements OperationalMetrics {
   InMemoryOperationalMetrics({this.maxEvents = 1000});
 
@@ -88,8 +82,6 @@ class InMemoryOperationalMetrics implements OperationalMetrics {
   List<OperationalEvent> snapshot() => List.unmodifiable(_events);
 }
 
-/// Records without ever failing the caller: instrumentation must not turn a
-/// handled failure into a crash.
 void recordSafely(
   OperationalMetrics metrics,
   OperationalSignal signal, {
@@ -108,16 +100,11 @@ void recordSafely(
         count: count,
       ),
     );
-  } on Object {
-    // Dropped: an invalid token is a programming error, not a user failure.
-  }
+  } on Object {}
 }
 
 final _lastRecorded = <String, DateTime>{};
 
-/// [recordSafely] at most once per [every] for the same signal and workflow —
-/// for conditions noticed on rebuild (stale views, overdue queues), so one
-/// condition is not counted once per frame.
 void recordThrottled(
   OperationalMetrics metrics,
   OperationalSignal signal, {
@@ -134,15 +121,11 @@ void recordThrottled(
   recordSafely(metrics, signal, workflow: workflow, count: count, at: at);
 }
 
-/// Evidence export for rehearsals and pilot review. Contains only the
-/// allowlisted fields of [OperationalEvent].
 String exportOperationalEvents(List<OperationalEvent> events) =>
     const JsonEncoder.withIndent(
       '  ',
     ).convert([for (final e in events) e.toJson()]);
 
-/// Share of sessions in [events] with no crash, or null when no session was
-/// recorded (no denominator — do not report 100%).
 double? crashFreeSessionRate(List<OperationalEvent> events) {
   var sessions = 0;
   var crashes = 0;
@@ -184,8 +167,6 @@ class ThresholdBreach {
   final int observed;
 }
 
-/// Every threshold whose signal total inside its window (ending at [now])
-/// is outside the allowed value.
 List<ThresholdBreach> evaluateThresholds(
   List<OperationalEvent> events, {
   required DateTime now,
@@ -211,9 +192,6 @@ List<ThresholdBreach> evaluateThresholds(
   return breaches;
 }
 
-/// Thresholds only for signals the app actually records. Stale-data and
-/// overdue follow-up thresholds are deferred until a usability baseline
-/// exists (see docs/phase9_release_readiness.md).
 const prototypeServiceThresholds = <ServiceThreshold>[
   ServiceThreshold(
     id: 'app_crashes',

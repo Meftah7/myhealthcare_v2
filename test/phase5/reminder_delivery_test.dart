@@ -1,7 +1,3 @@
-// Phase 5 gate: booking, rescheduling and cancelling produce the right
-// reminder outcome even when the app was closed when a reminder fell due —
-// and no reminder is ever claimed as delivered that was not.
-
 import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -18,7 +14,6 @@ import 'package:myhealthcare/services/notifications/reminder_scheduler.dart';
 
 import '../support/test_database.dart';
 
-/// A device whose permission and failures a test controls.
 class _FakeDevice implements DeviceNotifier {
   _FakeDevice(this.permissionState, {this.failures = 0});
 
@@ -66,7 +61,6 @@ void main() {
             ),
           );
     }
-    // Working 08:00–18:00 every day.
     for (var weekday = 1; weekday <= 7; weekday++) {
       await db
           .into(db.scheduleTemplates)
@@ -97,7 +91,7 @@ void main() {
         start: start,
         end: start.add(const Duration(minutes: 20)),
         visitType: VisitType.followUp,
-        riskBand: RiskBand.low, // one step, 24 h before
+        riskBand: RiskBand.low,
       ),
     );
     return r.valueOrNull!;
@@ -119,7 +113,6 @@ void main() {
     ];
   }
 
-  /// A fresh dispatcher at [now] — the app reopening at that moment.
   ReminderDispatcher reopenAt(DateTime now, {DeviceNotifier? device}) =>
       ReminderDispatcher(
         db,
@@ -148,8 +141,6 @@ void main() {
       ReminderChannel.push,
     });
 
-    // The app was closed at the due time (24 h before) and reopens 20 h
-    // before the visit.
     final device = _FakeDevice(AlertPermission.granted);
     final run = await reopenAt(
       slot.subtract(const Duration(hours: 20)),
@@ -162,14 +153,12 @@ void main() {
     expect(notices.single['recipientId'], 'pat');
     expect(notices.single['body'], contains('Sent when you reopened'));
 
-    // Another run (or another tab) never delivers it again.
     final again = await reopenAt(
       slot.subtract(const Duration(hours: 19)),
     ).deliverDue();
     expect(again.delivered, 0);
     expect(await reminderNotices(), hasLength(1));
 
-    // The outbox turns the notice into an inbox notification, once.
     await OutboxDispatcher(
       db,
       now: () => slot.subtract(const Duration(hours: 19)),
@@ -254,13 +243,11 @@ void main() {
       );
       expect(moved.isOk, isTrue);
 
-      // The old due time passes: nothing goes out.
       final atOld = await reopenAt(
         slot.subtract(const Duration(hours: 20)),
       ).deliverDue();
       expect(atOld.delivered, 0);
 
-      // The new one fires, naming the new time.
       final atNew = await reopenAt(
         newSlot.subtract(const Duration(hours: 20)),
       ).deliverDue();
@@ -308,11 +295,9 @@ void main() {
       expect(push.deliveryAttempts, 1);
       expect(push.nextAttemptAt, due.add(ReminderDispatcher.backoff(1)));
 
-      // Too soon: not retried yet.
       await reopenAt(due, device: device).deliverDue();
       expect(device.shown, isEmpty);
 
-      // After the backoff it goes through.
       await reopenAt(
         due.add(const Duration(minutes: 2)),
         device: device,
@@ -323,7 +308,6 @@ void main() {
       expect(push.deliveryStatus, ReminderDeliveryStatus.delivered);
       expect(device.shown, hasLength(1));
 
-      // A device that keeps failing is given up on after maxAttempts.
       final other = await book(slotInDays(4));
       final stubborn = _FakeDevice(AlertPermission.granted, failures: 99);
       var at = slotInDays(4).subtract(const Duration(hours: 23));

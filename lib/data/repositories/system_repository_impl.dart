@@ -1,5 +1,3 @@
-/// Drift-backed [AuditRepository] + [SettingsRepository] + [FeedbackRepository]
-/// + [AiUsageRepository] (P1-17).
 library;
 
 import 'package:drift/drift.dart';
@@ -32,8 +30,6 @@ class AuditRepositoryImpl implements AuditRepository {
     String? detail,
   }) {
     return Result.guardAsync(() async {
-      // When enforced, the actor is whoever is signed in — a caller-supplied
-      // actor is kept only as a note if it disagrees.
       var actor = actorUserId;
       var note = detail;
       if (_access.isEnforced) {
@@ -70,8 +66,6 @@ class AuditRepositoryImpl implements AuditRepository {
     PageRequest page = const PageRequest(),
   }) {
     return Result.guardAsync(() async {
-      // Anyone may read their own trail; the whole log is for auditors —
-      // and reading it is itself recorded (protected access log).
       final own = query.actorUserId;
       if (own != null) {
         await _access.selfOrAdmin(
@@ -365,10 +359,6 @@ class AiUsageRepositoryImpl implements AiUsageRepository {
     });
   }
 
-  /// The usage log is operational analytics, not a clinical record: it
-  /// never stores what was typed or dictated, or whose chart it was — only
-  /// the feature and the input size. Enforced here so no caller can leak
-  /// health text into it.
   static String analyticsSummary(AiFeature feature, String? input) {
     final label = switch (feature) {
       AiFeature.careNavigator => 'Care Navigator question',

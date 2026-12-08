@@ -1,6 +1,3 @@
-// Payments UI: reach it from Home's quick actions, see the wallet balance
-// and an invoice, and keep the bottom nav visible throughout.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,21 +58,17 @@ void main() {
     await passMfa(tester);
     await _settle(tester);
 
-    // Billing & Payments opens from the patient drawer.
     await openDrawerItem(tester, 'billing');
 
     expect(find.widgetWithText(AppBar, 'Payments'), findsOneWidget);
     expect(find.byType(PaymentsScreen), findsOneWidget);
 
-    // The balance card and at least one invoice rendered.
     expect(
       find.textContaining('BHD '),
       findsWidgets,
       reason: 'invoice amounts should be formatted as currency',
     );
 
-    // The bottom nav stays visible on Payments (it nests under the Home branch).
-    // (A rail at this width; the bar on phones.)
     expect(find.text('Records'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

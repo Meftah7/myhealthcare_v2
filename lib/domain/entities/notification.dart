@@ -1,6 +1,3 @@
-/// A message shown to one patient in the Notifications centre.
-///
-/// Named [AppNotification] to avoid colliding with Flutter's `Notification`.
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';

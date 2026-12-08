@@ -1,9 +1,3 @@
-/// Linked family accounts: request/accept/decline, the accepted list with a
-/// permission badge, and who currently has access to me.
-///
-/// Sits above the record-only "Family members" list in Family Network —
-/// those are text records for people without their own login; these are
-/// real accounts, gated by the other side's consent.
 library;
 
 import 'package:flutter/material.dart';
@@ -38,8 +32,6 @@ class LinkedFamilyAccountsSection extends ConsumerWidget {
     final outgoing = outgoingAsync.valueOrNull ?? const [];
     final linked = ref.watch(linkedAccountsProvider);
     final viewers = viewersAsync.valueOrNull ?? const [];
-    // If any part failed, nothing here may read as "no links" — especially
-    // not who can see this patient's data.
     final partFailed =
         incomingAsync.hasError ||
         outgoingAsync.hasError ||

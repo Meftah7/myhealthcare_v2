@@ -1,5 +1,3 @@
-// Admin Home opens Work and Reports; Settings lists each page only once.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +6,6 @@ import 'package:myhealthcare/app/router.dart';
 
 import '../support/sessions.dart';
 
-/// Frames plus real time: the database answers on the real event loop.
 Future<void> _settle(WidgetTester tester, [int frames = 30]) async {
   for (var i = 0; i < frames; i++) {
     await tester.runAsync(
@@ -59,7 +56,6 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'Home');
       expect(find.textContaining('overdue'), findsOneWidget);
 
-      // Each number card opens its list.
       for (final (card, route) in [
         ('Total patients', AppRoutes.adminUsers),
         ('Total rooms', '/admin/rooms'),
@@ -70,7 +66,6 @@ void main() {
         await back();
         expect(path(), AppRoutes.adminDashboard, reason: card);
       }
-      // Quick actions are grouped, without what Home already shows.
       for (final group in ['People', 'Messages', 'Services', 'Records']) {
         expect(find.text(group), findsOneWidget, reason: group);
       }
@@ -80,7 +75,6 @@ void main() {
 
       await tap('Work');
       expect(path(), '/admin/work');
-      // Cards name the person, not the record's code.
       expect(find.textContaining(RegExp(r'fbk_|hv_patient')), findsNothing);
       expect(find.textContaining(' · '), findsWidgets);
       await back();

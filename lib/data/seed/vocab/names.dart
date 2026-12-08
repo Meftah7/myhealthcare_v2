@@ -1,4 +1,3 @@
-/// Name vocab for the synthetic seeder (P1-19). Bahraini / Arabic and English.
 library;
 
 const arabicMaleFirst = [

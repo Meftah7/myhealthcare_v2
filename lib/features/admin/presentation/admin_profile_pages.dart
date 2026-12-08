@@ -1,6 +1,3 @@
-/// Admin-profile section pages. The Profile screen lists the sections as rows;
-/// tapping a row pushes the matching page with a back button in the top-left.
-/// Mirrors the patient and staff `*_profile_pages.dart`.
 library;
 
 import 'package:flutter/material.dart';
@@ -16,8 +13,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../auth/application/session.dart';
 import '../../settings/presentation/preferences_section.dart';
 
-/// Shared shell: an app bar with an automatic back button, content capped at
-/// the app's max width, scrollable.
 class AdminSectionScaffold extends StatelessWidget {
   const AdminSectionScaffold({
     required this.title,
@@ -47,7 +42,6 @@ class AdminSectionScaffold extends StatelessWidget {
   }
 }
 
-/// Read-only account details for the signed-in administrator.
 class AdminAccountPage extends ConsumerWidget {
   const AdminAccountPage({super.key});
 
@@ -85,7 +79,6 @@ class AdminAccountPage extends ConsumerWidget {
       ListTile(dense: true, title: Text(label), subtitle: ReadableLabel(value));
 }
 
-/// Device preferences — theme, text size, language, alerts, sounds.
 class AdminPreferencesPage extends StatelessWidget {
   const AdminPreferencesPage({super.key});
 

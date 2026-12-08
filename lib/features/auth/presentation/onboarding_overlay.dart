@@ -1,17 +1,3 @@
-/// The intro carousel — shown once per device (stored independently of the
-/// session) to a signed-out visitor, as soon as the app is ready (storage open,
-/// session restored). Three swipeable pages: booking, records, and report
-/// summaries. Skip / Get started save completion and reveal the sign-in screen
-/// already routed underneath, so a protected deep link's `?from=` destination
-/// survives.
-///
-/// Designed phone-first (320 × 568): header, a clay hero card with the
-/// artwork, centred text, page dots and buttons, capped at [_maxContentWidth]
-/// on larger screens. All pages share one card height — the space left after
-/// the longest page's text at the reader's text size — so the heading and the
-/// buttons stay put when paging. A short screen shrinks the card first, and
-/// only when it would get too small (large accessibility text) does the page
-/// scroll, with the buttons always on screen below it.
 library;
 
 import 'dart:async';
@@ -34,37 +20,42 @@ class _OnboardingPage {
     required this.body,
   });
 
-  /// The page's illustration asset, drawn whole with [BoxFit.contain] and
-  /// never mirrored.
   final String art;
   final String title;
   final String body;
 }
 
-/// The column's width cap on tablets and desktops.
 const double _maxContentWidth = 480;
 
-/// Side padding of the card and text.
 const double _gutter = Space.xl;
 
-/// Below this height the card stops shrinking and the page scrolls instead.
 const double _minCard = 120;
 
-/// The artwork's corners, concentric with the card's.
 const BorderRadius _artRadius = BorderRadius.all(Radius.circular(20));
 
-/// How the artwork fills the card. The placeholder drawings are landscape and
-/// transparent, so they are shown whole; use [BoxFit.cover] once portrait
-/// (1080 × 1520) illustrations replace them.
 const BoxFit _artFit = BoxFit.contain;
 
-/// Scales the colour channels to 85% in dark mode, leaving saturation and
-/// transparency alone.
 const ColorFilter _dimArt = ColorFilter.matrix(<double>[
-  0.85, 0, 0, 0, 0, //
-  0, 0.85, 0, 0, 0, //
-  0, 0, 0.85, 0, 0, //
-  0, 0, 0, 1, 0, //
+  0.85,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0.85,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0.85,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
 ]);
 
 TextStyle _headingStyle(BuildContext context) =>
@@ -100,8 +91,6 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
   }
 
   void _finish() {
-    // Completion is a device preference, independent of authentication: it
-    // survives sign-out. Sign-in (already underneath) remains.
     unawaited(ref.read(hasSeenOnboardingProvider.notifier).markSeen());
   }
 
@@ -121,7 +110,6 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
     if (!ready || hasSeen || signedIn) return const SizedBox.shrink();
 
     final t = AppLocalizations.of(context)!;
-    // One entry per page; swap an illustration by changing its path.
     final pages = [
       _OnboardingPage(
         art: 'assets/images/book-appointment-illustration.png',
@@ -159,9 +147,6 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
                   ),
                   child: Row(
                     children: [
-                      // Expanded (not a bare child + Spacer) so the
-                      // lockup's own ellipsis gets a bounded width to shrink
-                      // against on a narrow phone.
                       Expanded(child: AppBrandLockup()),
                       _OnboardingThemeToggle(),
                       _OnboardingLanguageToggle(),
@@ -198,8 +183,6 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
     );
   }
 
-  /// One card height for every page: the space left once the longest page's
-  /// text is laid out at the reader's text size, and never below [_minCard].
   static double _cardHeight(
     BuildContext context,
     BoxConstraints box,
@@ -228,16 +211,11 @@ class _OnboardingOverlayState extends ConsumerState<OnboardingOverlay> {
         measure(p.title, heading) + Space.sm + measure(p.body, body),
       );
     }
-    // A few pixels of slack: laid-out text can round a little taller than
-    // its measurement.
     final room = box.maxHeight - Space.xs - _gutter - text - Space.md - 8;
     return math.max(room, _minCard);
   }
 }
 
-/// Same look as [ThemeModeIconToggle], minus the tooltip: this overlay sits
-/// outside the router's Navigator (a sibling in `_AppFrame`'s Stack), so a
-/// `Tooltip`-wrapping `IconButton` has no `Overlay` ancestor to pop into.
 class _OnboardingThemeToggle extends ConsumerWidget {
   const _OnboardingThemeToggle();
 
@@ -260,8 +238,6 @@ class _OnboardingThemeToggle extends ConsumerWidget {
   }
 }
 
-/// Same look as [LanguageIconToggle], minus the tooltip — see
-/// [_OnboardingThemeToggle].
 class _OnboardingLanguageToggle extends ConsumerWidget {
   const _OnboardingLanguageToggle();
 
@@ -335,9 +311,6 @@ class _IconCircle extends StatelessWidget {
   }
 }
 
-/// One page: the hero card, then the centred heading and body. Scrolls only
-/// when the text alone needs more room than the screen has (large
-/// accessibility text).
 class _OnboardingPageView extends StatelessWidget {
   const _OnboardingPageView({required this.page, required this.cardHeight});
 
@@ -348,8 +321,6 @@ class _OnboardingPageView extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
-    // The whole picture, in its original orientation in both languages
-    // (images are never mirrored unless asked).
     Widget art = Image.asset(
       page.art,
       key: ValueKey('onboarding-art-${page.art}'),
@@ -400,8 +371,6 @@ class _OnboardingPageView extends StatelessWidget {
   }
 }
 
-/// The page dots and the buttons, always on screen below the page: "Skip" at
-/// the reading start, "Next" — "Get started" on the last page — at the end.
 class _OnboardingNav extends StatelessWidget {
   const _OnboardingNav({
     required this.page,
@@ -452,15 +421,12 @@ class _OnboardingNav extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Space.lg),
-          // Side by side when they fit; stacked (still in reading order) when
-          // large text makes them too wide for the row.
           OverflowBar(
             alignment: MainAxisAlignment.spaceBetween,
             spacing: Space.sm,
             overflowSpacing: Space.xs,
             overflowAlignment: OverflowBarAlignment.end,
             children: [
-              // Outlined, so it reads as a button while Next stays primary.
               OutlinedButton(
                 key: const ValueKey('onboarding-skip'),
                 onPressed: onSkip,

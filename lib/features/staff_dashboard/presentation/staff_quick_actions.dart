@@ -1,8 +1,3 @@
-/// The staff dashboard "Quick actions" grid (staff-dashboard rebuild).
-///
-/// Every clinical shortcut lives here — chart writes (note / prescribe / lab),
-/// transferring a visit, the panel scan, and jumps to the directory, activity
-/// log and analytics. New staff features are added as tiles here.
 library;
 
 import 'dart:async';
@@ -102,7 +97,6 @@ class StaffQuickActions extends ConsumerWidget {
       _QuickAction(
         icon: Icons.inbox_outlined,
         label: switch (ref.watch(staffUnreadCountProvider)) {
-          // Unknown or zero: the plain label, never a count claim.
           null || 0 => inboxLabel,
           final int n => '$inboxLabel ($n)',
         },
@@ -115,8 +109,6 @@ class StaffQuickActions extends ConsumerWidget {
       ),
     ];
 
-    // Two tiles per row on a phone, three once there's room — the same shape
-    // the patient dashboard uses for its Quick actions.
     return QuickActionGrid(
       children: [for (final a in actions) _QuickActionTile(action: a)],
     );
@@ -193,8 +185,6 @@ class _QuickActionTile extends StatelessWidget {
     onTap: action.onTap,
   );
 }
-
-// --- patient picker ------------------------------------------------------
 
 Future<String?> showPatientPicker(
   BuildContext context,
@@ -297,8 +287,6 @@ class _PatientPickerSheetState extends ConsumerState<_PatientPickerSheet> {
 
 String _initials(String name) =>
     name.split(' ').where((s) => s.isNotEmpty).take(2).map((s) => s[0]).join();
-
-// --- transfer sheet -----------------------------------------------------
 
 Future<void> showTransferSheet(BuildContext context, WidgetRef ref) {
   return showModalBottomSheet<void>(

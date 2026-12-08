@@ -1,7 +1,3 @@
-// Calendar correctness for the clinician schedule: six-week month grids
-// across month/year boundaries and leap years, mini-month and month views
-// at 200% text without overflow, labelled day cells with visit counts, and
-// the now-line only on today.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +22,6 @@ void main() {
           expect(start.weekday, DateTime.monday, reason: '$year-$month');
           expect(start.isAfter(first), isFalse, reason: '$year-$month');
           expect(first.difference(start).inDays, lessThan(7));
-          // Six weeks always reach the month's last day.
           final end = DateTime(start.year, start.month, start.day + 41);
           expect(end.isBefore(last), isFalse, reason: '$year-$month');
         }
@@ -34,12 +29,9 @@ void main() {
     });
 
     test('leap years and boundaries', () {
-      // 1 Feb 2028 is a Tuesday; 29 Feb 2028 exists.
       expect(monthGridStart(DateTime(2028, 2)), DateTime(2028, 1, 31));
       expect(DateTime(2028, 3, 0).day, 29);
-      // 1 March 2026 is a Sunday: grid opens on Monday 23 February.
       expect(monthGridStart(DateTime(2026, 3)), DateTime(2026, 2, 23));
-      // January's grid reaches back into the previous year.
       expect(monthGridStart(DateTime(2027)), DateTime(2026, 12, 28));
       expect(dayOf(DateTime(2026, 12, 31, 23, 59)), DateTime(2026, 12, 31));
     });
@@ -124,7 +116,6 @@ void main() {
       ),
     );
     expect(todayLabel, findsOneWidget);
-    // Every cell of the six-week grid is a labelled button.
     final start = monthGridStart(c.read(scheduleFocusedDayProvider));
     for (final offset in [0, 20, 41]) {
       final day = start.add(Duration(days: offset));
@@ -151,7 +142,6 @@ void main() {
       scale: 1,
     );
     expect(tester.takeException(), isNull);
-    // On a whole hour the hour rule carries the same text; skip then.
     if (now.minute != 0) {
       expect(find.text(DateFormat('HH:mm').format(now)), findsNothing);
     }

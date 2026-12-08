@@ -1,6 +1,3 @@
-// The synthetic seeder: volume, correlation, determinism, idempotency
-// (P1-19…P1-21).
-
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
@@ -33,7 +30,6 @@ void main() {
     expect(result.records, greaterThan(200));
 
     final templates = await db.select(db.scheduleTemplates).get();
-    // Twelve doctors and four dentists, five weekdays each.
     expect(templates.length, 16 * 5);
 
     final orphans = await db

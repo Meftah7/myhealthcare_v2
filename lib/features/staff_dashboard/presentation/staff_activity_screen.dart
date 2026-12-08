@@ -1,6 +1,3 @@
-/// Staff activity log (ported from the FirstSemMyHealth doctor "Medical
-/// Records" + "Prescriptions" views): everything the signed-in clinician has
-/// authored, in two toggled lists.
 library;
 
 import 'package:flutter/material.dart';

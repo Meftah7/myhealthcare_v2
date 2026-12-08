@@ -1,4 +1,3 @@
-/// Drift-backed [ResultReviewRepository] (Phase 4).
 library;
 
 import 'package:drift/drift.dart';
@@ -15,9 +14,6 @@ import '../../services/auth/access_policy.dart';
 import '../db/app_database.dart';
 import 'task_cover.dart';
 
-/// Opens a review for a just-filed result when any of its [flags] needs one.
-/// Call inside the transaction that files the result, so a result never
-/// exists without its owned review. Returns the review id, or null.
 Future<String?> openResultReviewIfNeeded(
   AppDatabase db, {
   required String recordId,
@@ -61,8 +57,6 @@ class ResultReviewRepositoryImpl implements ResultReviewRepository {
   final AccessPolicy _access;
   final DateTime Function() _now;
 
-  /// Which status changes are allowed. A handover keeps `assigned` and
-  /// changes only the owner.
   static const _allowed = <ResultReviewStatus, Set<ResultReviewStatus>>{
     ResultReviewStatus.unassigned: {
       ResultReviewStatus.assigned,
@@ -116,7 +110,6 @@ class ResultReviewRepositoryImpl implements ResultReviewRepository {
     );
   }
 
-  /// Urgent first, then earliest due.
   static int _byUrgency(ResultReview a, ResultReview b) {
     final p = b.priority.index.compareTo(a.priority.index);
     return p != 0 ? p : a.dueAt.compareTo(b.dueAt);
@@ -274,7 +267,6 @@ class ResultReviewRepositoryImpl implements ResultReviewRepository {
         current,
         ResultReviewStatus.inReview,
         expectedVersion,
-        // Whoever picks up an escalated review now owns it.
         ResultReviewsCompanion(ownerStaffId: Value(staffId)),
       );
       await _access.audit(
@@ -296,7 +288,6 @@ class ResultReviewRepositoryImpl implements ResultReviewRepository {
     int? expectedVersion,
   }) {
     return Result.guardAsync(() async {
-      // A nurse holding a result may escalate it; only a doctor resolves.
       await _access.actAsStaff(
         staffId,
         Permission.readPatientChart,
@@ -318,8 +309,6 @@ class ResultReviewRepositoryImpl implements ResultReviewRepository {
         expectedVersion,
         ResultReviewsCompanion(
           coverageStaffId: Value(coverageStaffId),
-          // An unowned result becomes owned by whoever escalated it, so it
-          // is never left without an owner.
           ownerStaffId: current.ownerStaffId == null
               ? Value(staffId)
               : const Value.absent(),
@@ -397,8 +386,6 @@ class ResultReviewRepositoryImpl implements ResultReviewRepository {
     });
   }
 
-  // --- helpers -------------------------------------------------------------
-
   Future<void> _requireHolder(ResultReview review, String staffId) async {
     if (!_access.isEnforced) return;
     if (!review.isHeldBy(staffId)) {
@@ -422,8 +409,6 @@ class ResultReviewRepositoryImpl implements ResultReviewRepository {
     }
   }
 
-  /// The target must be an active doctor — a review cannot go to a patient,
-  /// an admin, an inactive account, or a clinician who cannot resolve it.
   Future<void> _requireReviewer(String staffId) async {
     final user = await (_db.select(
       _db.users,

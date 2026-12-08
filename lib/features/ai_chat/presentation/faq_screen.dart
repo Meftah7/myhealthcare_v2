@@ -1,7 +1,3 @@
-/// Frequently Asked Questions — opened from the assistant's FAQ button.
-/// Expandable answers that describe only what the app does, with buttons
-/// to the related screens (existing, access-checked routes; nothing happens
-/// until the patient taps, and nothing is sent or booked automatically).
 library;
 
 import 'package:flutter/material.dart';
@@ -16,7 +12,6 @@ import '../../patient/presentation/patient_top_actions.dart';
 import '../application/assistant_actions.dart';
 import '../application/care_navigator.dart';
 
-/// A button under an answer.
 enum _FaqLink { messageDoctor, book, records, assistant }
 
 class FaqScreen extends ConsumerWidget {

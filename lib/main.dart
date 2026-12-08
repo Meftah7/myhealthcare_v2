@@ -16,8 +16,6 @@ Future<void> main() async {
 
   final prefs = await SharedPreferences.getInstance();
 
-  // Shared-server mode runs the same app on server repositories (see
-  // lib/app/shared_mode.dart); nothing falls back to local data.
   final shared = kSharedApiOrigin.isEmpty
       ? null
       : SharedClient(kSharedApiOrigin, endSessionOnForbidden: false);
@@ -48,7 +46,6 @@ Future<void> main() async {
     previousFlutterError?.call(details);
   };
 
-  // Async errors outside the framework (futures, timers).
   final previousPlatformError = PlatformDispatcher.instance.onError;
   PlatformDispatcher.instance.onError = (error, stack) {
     recordSafely(
@@ -60,12 +57,7 @@ Future<void> main() async {
     return previousPlatformError?.call(error, stack) ?? false;
   };
 
-  // Render immediately. Bootstrap opens/migrates storage and, in demo mode
-  // only, creates synthetic data. The router holds on the splash until it
-  // finishes, so nothing reads partially initialized data.
   container.read(appBootstrapProvider);
-  // Missed visits keep being marked while the app is open (local data only;
-  // the shared server owns its own appointment states).
   if (shared == null) container.read(noShowSweepProvider);
 
   runApp(

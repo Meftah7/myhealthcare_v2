@@ -1,8 +1,3 @@
-/// A shared "pick a valid, open slot" bottom sheet — used wherever a caller
-/// used to accept a free-form date/time (patient reschedule, admin's
-/// book-for-patient), which could produce an off-grid time the repository
-/// now rejects. Only ever returns a slot the repository has already
-/// confirmed sits on the clinician's real schedule grid.
 library;
 
 import 'package:flutter/material.dart';
@@ -19,8 +14,6 @@ import '../../../core/utils/format.dart';
 import '../../../domain/repositories/appointment_repository.dart';
 import '../../../l10n/app_localizations.dart';
 
-/// Shows the sheet and returns the chosen slot, or null if the person backed
-/// out without picking one.
 Future<OpenSlot?> pickOpenSlot(
   BuildContext context, {
   required String staffId,
@@ -68,7 +61,6 @@ class _SlotPickerSheetState extends ConsumerState<_SlotPickerSheet> {
     _future = ref
         .read(appointmentRepositoryProvider)
         .openSlots(widget.staffId, _date)
-        // A failed read is an error, never "no open slots that day".
         .then(
           (r) => switch (r) {
             Ok(:final value) => value,

@@ -14,11 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$WalletTransaction {
 
- String get id; String get patientId; WalletTransactionType get type;/// Always positive — [type] gives the sign.
- double get amount; DateTime get createdAt;/// Masked card descriptor for a top-up (e.g. "Card ····4242"), null for a
-/// redemption.
- String? get method;/// The invoice a redemption paid toward, null for a top-up.
- String? get invoiceId;
+ String get id; String get patientId; WalletTransactionType get type; double get amount; DateTime get createdAt; String? get method; String? get invoiceId;
 /// Create a copy of WalletTransaction
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -222,13 +218,9 @@ class _WalletTransaction extends WalletTransaction {
 @override final  String id;
 @override final  String patientId;
 @override final  WalletTransactionType type;
-/// Always positive — [type] gives the sign.
 @override final  double amount;
 @override final  DateTime createdAt;
-/// Masked card descriptor for a top-up (e.g. "Card ····4242"), null for a
-/// redemption.
 @override final  String? method;
-/// The invoice a redemption paid toward, null for a top-up.
 @override final  String? invoiceId;
 
 /// Create a copy of WalletTransaction

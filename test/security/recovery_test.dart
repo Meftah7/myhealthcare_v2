@@ -1,8 +1,3 @@
-// Gate 1 — verified recovery: a single-use, expiring code sent to the
-// account's own email is the only self-service way back in. Expired,
-// reused, guessed, superseded and unverified attempts all fail with one
-// generic message, and every outcome is audited.
-
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/failures.dart';
@@ -80,7 +75,6 @@ void main() {
     final challenge = await h.start();
     expect(challenge.selfService, isTrue);
     expect(h.outbox.messages, hasLength(1));
-    // The code goes to the address on file, masked when shown.
     expect(h.outbox.messages.first.sentTo, 'p***@myhealth.demo');
 
     final done = await h.complete(challenge, h.lastCode);
@@ -95,7 +89,6 @@ void main() {
       isA<Ok<dynamic>>(),
     );
     expect(await h.auditActions(), contains('recovery.completed'));
-    // The simulated inbox forgets a used code.
     expect(h.outbox.messages, isEmpty);
   });
 
@@ -162,10 +155,9 @@ void main() {
         fake.expiresAt.difference(real.expiresAt).inSeconds.abs(),
         lessThan(2),
       );
-      expect(h.outbox.messages, hasLength(1)); // only the real one
+      expect(h.outbox.messages, hasLength(1));
       final r = await h.complete(fake, '123456');
       final realWrong = await h.complete(real, _wrong(h.lastCode));
-      // One message for "no such challenge" and "wrong code".
       expect(r.failureOrNull!.message, realWrong.failureOrNull!.message);
     },
   );
@@ -187,8 +179,6 @@ void main() {
       h.outbox.messages,
       hasLength(AuthRepositoryImpl.maxRecoveryCodesPerHour),
     );
-    // Past the per-account limit the answer looks the same, but no code goes
-    // out.
     final limited = await h.start();
     expect(limited.selfService, isTrue);
     expect(
@@ -197,7 +187,6 @@ void main() {
     );
     expect(await h.auditActions(), contains('recovery.rate_limited'));
 
-    // Past the per-device limit the request itself is refused.
     await h.start('patient2@myhealth.demo');
     final refused = await h.auth.startRecovery('patient3@myhealth.demo');
     expect(refused.failureOrNull, isA<ValidationFailure>());

@@ -1,4 +1,3 @@
-/// Drift-backed [NotificationRepository].
 library;
 
 import 'package:drift/drift.dart';
@@ -24,7 +23,6 @@ class NotificationRepositoryImpl implements NotificationRepository {
   final AccessPolicy _access;
   final Outbox _outbox;
 
-  /// An inbox belongs to one account; nobody else reads or clears it.
   Future<void> _ownInbox(String recipientId, {String? entityId}) => _access
       .assertActor(recipientId, entityType: 'notification', entityId: entityId);
 
@@ -60,8 +58,6 @@ class NotificationRepositoryImpl implements NotificationRepository {
   }) {
     return Result.guardAsync(() async {
       await _ownInbox(recipientId, entityId: id);
-      // recipientId is part of the predicate, so another patient's row simply
-      // matches nothing rather than being updated.
       await (_db.update(_db.notifications)..where(
             (n) =>
                 n.id.equals(id) &
@@ -86,8 +82,6 @@ class NotificationRepositoryImpl implements NotificationRepository {
   @override
   Future<Result<String>> send(NewNotification n) {
     return Result.guardAsync(() async {
-      // Event notifications are raised by the app on behalf of whoever is
-      // signed in (a booking confirmation, a new message).
       await _access.principal();
       return _outbox.enqueueNotification(n);
     });
@@ -147,8 +141,6 @@ class NotificationRepositoryImpl implements NotificationRepository {
       final failedEvents = await (_db.select(
         _db.outboxEvents,
       )..where((e) => e.status.equalsValue(OutboxStatus.failed))).get();
-      // A refused or unsupported browser alert is the patient's setting,
-      // not a delivery fault — the in-app copy still went out.
       final failedReminders =
           await (_db.select(_db.reminders)..where(
                 (r) =>

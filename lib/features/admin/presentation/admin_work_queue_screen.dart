@@ -1,7 +1,3 @@
-/// Admin → Work needing attention (Phase 6): the exceptions an administrator
-/// corrects rather than admires — results nobody owns or that are overdue
-/// (assign them), patient messages past their reply time (who owns and who
-/// covers), and notifications that did not go out (queue them again).
 library;
 
 import 'package:flutter/material.dart';

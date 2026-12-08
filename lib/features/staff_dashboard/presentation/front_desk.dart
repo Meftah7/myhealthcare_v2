@@ -1,16 +1,3 @@
-/// The receptionist's three working tabs:
-///
-/// * Home ([FrontDeskWorkspace]) — the next arrival with Check in, Book for a
-///   patient and Find an appointment, today's figures, arrivals and the
-///   documents awaiting an administrative copy check.
-/// * Schedule ([DeskSchedule]) — any day's clinic appointments: find one,
-///   view it, check in, edit, cancel, assign nursing intake, and book.
-/// * Patients ([ReceptionPatientLookup]) — patient lookup for booking,
-///   check-in and permitted document work.
-///
-/// Every action is re-authorized by its repository; these screens only
-/// decide what to offer. Patient keys (patient_058) are never shown as names:
-/// the CPR / ID appears only where identity is being checked.
 library;
 
 import 'dart:async';
@@ -56,18 +43,14 @@ import 'staff_top_actions.dart';
 
 String _t(BuildContext c, String en, String ar) => workText(c, en, ar);
 
-/// Clinic wall-clock time (Bahrain), as on every desk screen.
 String deskTime(DateTime d) => wallTime(d.millisecondsSinceEpoch ~/ 1000);
 
-/// One of today's visits at the desk, with the names staff read.
 typedef DeskArrival = ({
   Appointment visit,
   String patientName,
   String clinicianName,
 });
 
-/// Today's clinic visits that can still be checked in (or just were), with
-/// patient and clinician names, earliest first.
 final deskArrivalsProvider = FutureProvider.autoDispose<List<DeskArrival>>((
   ref,
 ) async {
@@ -109,17 +92,13 @@ final deskArrivalsProvider = FutureProvider.autoDispose<List<DeskArrival>>((
   return out;
 });
 
-/// Set by Home's "Find an appointment" so the Schedule opens on its search.
 final deskFindRequestProvider = StateProvider<int>((ref) => 0);
 
-/// Whether reception may record this visit's arrival now.
 bool canCheckIn(Appointment a) =>
     a.checkedInAt == null &&
     (a.status == AppointmentStatus.booked ||
         a.status == AppointmentStatus.confirmed);
 
-/// Records an arrival after the identity check at the desk, then refreshes
-/// every desk view of today.
 Future<void> deskCheckIn(
   BuildContext context,
   WidgetRef ref,
@@ -144,8 +123,6 @@ Future<void> deskCheckIn(
   );
 }
 
-/// Opens the book-for-a-patient flow: find → confirm patient → service or
-/// clinician → an open time → review and confirm. [patient] skips the find.
 Future<void> showDeskBookingFlow(BuildContext context, {Patient? patient}) =>
     showModalBottomSheet<void>(
       context: context,
@@ -154,10 +131,6 @@ Future<void> showDeskBookingFlow(BuildContext context, {Patient? patient}) =>
       showDragHandle: true,
       builder: (_) => DeskBookForPatientSheet(patient: patient),
     );
-
-// ---------------------------------------------------------------------------
-// Home
-// ---------------------------------------------------------------------------
 
 class FrontDeskWorkspace extends ConsumerWidget {
   const FrontDeskWorkspace({super.key});
@@ -177,9 +150,7 @@ class FrontDeskWorkspace extends ConsumerWidget {
           ..invalidate(workforceDataProvider('conversations'));
       },
       children: [
-        // 1. The one primary card: who arrives next.
         const _NextArrivalCard(),
-        // 2. The two desk actions that are not tabs.
         StaffActionPair(
           actions: [
             (
@@ -200,7 +171,6 @@ class FrontDeskWorkspace extends ConsumerWidget {
             ),
           ],
         ),
-        // 3. Today in four figures.
         const SizedBox(height: Space.md),
         StaffFigureGrid([
           StaffFigure(
@@ -228,7 +198,6 @@ class FrontDeskWorkspace extends ConsumerWidget {
             onTap: () => unawaited(_openConfirmCopy(context)),
           ),
         ]),
-        // 4. Arrivals still to check in.
         SectionHeading(
           t('Arrivals', 'الوصول'),
           subtitle: t(
@@ -258,9 +227,7 @@ class FrontDeskWorkspace extends ConsumerWidget {
             children: [for (final a in list.take(6)) _ArrivalRow(arrival: a)],
           ),
         ),
-        // Patients a nurse has sent on, waiting for a doctor's booking.
         const _NurseReferrals(),
-        // 5. Documents awaiting the desk's administrative copy check.
         SectionHeading(
           t('Documents awaiting confirmation', 'مستندات بانتظار التأكيد'),
         ),
@@ -300,7 +267,6 @@ class FrontDeskWorkspace extends ConsumerWidget {
             ],
           ),
         ),
-        // 6. Conversations, then the tools that used to live under My work.
         const StaffUnreadConversations(),
         StaffToolsCard(staffTools(context)),
       ],
@@ -308,13 +274,11 @@ class FrontDeskWorkspace extends ConsumerWidget {
   }
 }
 
-/// "From the nurse": nurse visits waiting for the desk to book a doctor.
 class _NurseReferrals extends ConsumerWidget {
   const _NurseReferrals();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The shared server has no nurse referrals yet.
     if (ref.watch(sharedModeProvider)) return const SizedBox.shrink();
     final waiting = rows(
       ref.watch(workforceDataProvider('nurseReferrals')).valueOrNull?['rows'],
@@ -513,12 +477,6 @@ class _ArrivalRowState extends ConsumerState<_ArrivalRow> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Schedule
-// ---------------------------------------------------------------------------
-
-/// Any day's clinic appointments for the desk. Opens on today; the day,
-/// search and scroll survive tab switches.
 class DeskSchedule extends ConsumerStatefulWidget {
   const DeskSchedule({super.key});
 
@@ -535,7 +493,6 @@ class _DeskScheduleState extends ConsumerState<DeskSchedule> {
   void initState() {
     super.initState();
     _handledFind = ref.read(deskFindRequestProvider);
-    // A first visit straight from "Find an appointment" focuses the search.
     if (_handledFind > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focus.requestFocus();
@@ -664,7 +621,6 @@ class _DeskScheduleState extends ConsumerState<DeskSchedule> {
   }
 }
 
-/// ‹ date › with a Today shortcut once you have moved off today.
 class _DayBar extends StatelessWidget {
   const _DayBar({
     required this.day,
@@ -790,7 +746,6 @@ class _DeskVisitRowState extends ConsumerState<_DeskVisitRow> {
   }
 }
 
-/// One appointment's details and the desk actions its state allows.
 class DeskAppointmentSheet extends ConsumerWidget {
   const DeskAppointmentSheet({
     required this.visit,
@@ -864,7 +819,6 @@ class DeskAppointmentSheet extends ConsumerWidget {
               child: appointmentStatus(context, v.status).badge(),
             ),
             const SizedBox(height: Space.md),
-            // The CPR / ID is shown here because identity is checked here.
             FutureBuilder<Result<Patient>>(
               future: ref.read(patientRepositoryProvider).byId(v.patientId),
               builder: (context, snap) {
@@ -981,12 +935,6 @@ class DeskAppointmentSheet extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Book for a patient
-// ---------------------------------------------------------------------------
-
-/// Find the patient by name or CPR → confirm it is the right person → the
-/// booking sheet (service / clinician → open time → review → confirm).
 class DeskBookForPatientSheet extends ConsumerStatefulWidget {
   const DeskBookForPatientSheet({this.patient, super.key});
 
@@ -1002,7 +950,6 @@ class _DeskBookForPatientState extends ConsumerState<DeskBookForPatientSheet> {
   bool _confirmed = false;
   bool _creating = false;
 
-  /// The password of the account just created here, shown once.
   String? _issuedPassword;
 
   @override
@@ -1147,8 +1094,6 @@ class _PatientIdentityCard extends StatelessWidget {
   }
 }
 
-/// Search by CPR / ID, name or phone (three characters or more), then act on
-/// a result. Shared by the booking flow and the Patients lookup.
 class DeskPatientSearch extends ConsumerStatefulWidget {
   const DeskPatientSearch({
     required this.onPatient,
@@ -1160,7 +1105,6 @@ class DeskPatientSearch extends ConsumerStatefulWidget {
   final ValueChanged<Patient> onPatient;
   final String actionLabel;
 
-  /// Further actions beside the main one on each result.
   final List<Widget> Function(Patient)? extraActions;
 
   @override
@@ -1193,7 +1137,6 @@ class _DeskPatientSearchState extends ConsumerState<DeskPatientSearch> {
       );
       return;
     }
-    // Start the search outside setState: its closure must not return a Future.
     final search = ref.read(patientRepositoryProvider).search(q);
     setState(() {
       _search = search;
@@ -1281,12 +1224,6 @@ class _DeskPatientSearchState extends ConsumerState<DeskPatientSearch> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Patients
-// ---------------------------------------------------------------------------
-
-/// Reception's Patients tab: find a patient for booking, check-in and the
-/// permitted document work. No clinical chart access.
 class ReceptionPatientLookup extends ConsumerWidget {
   const ReceptionPatientLookup({super.key});
 

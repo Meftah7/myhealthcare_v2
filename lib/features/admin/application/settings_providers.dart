@@ -1,4 +1,3 @@
-/// App settings + AI configuration providers (P3-07, P5-16).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +6,6 @@ import '../../../core/di.dart';
 import '../../../core/result.dart';
 import '../../../domain/entities/entities.dart';
 
-/// Current app settings row (auto-created on first read).
 final appSettingsProvider = FutureProvider<AppSettings>((ref) async {
   final result = await ref.watch(settingsRepositoryProvider).get();
   return switch (result) {
@@ -16,7 +14,6 @@ final appSettingsProvider = FutureProvider<AppSettings>((ref) async {
   };
 });
 
-/// Whether an API key is available from secure storage.
 final aiKeyPresentProvider = FutureProvider<bool>(
   (ref) => ref.watch(aiKeyStoreProvider).hasKey(),
 );

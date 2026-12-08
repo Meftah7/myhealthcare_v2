@@ -1,5 +1,3 @@
-// Staff add, edit and remove their own to-dos; system work stays.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
@@ -49,7 +47,6 @@ void main() {
         expectedVersion: task.version,
       );
       expect(edited.failureOrNull, isNull);
-      // An out-of-date copy cannot overwrite the newer one.
       final stale = await repo.saveOwn(
         id: task.id,
         staffId: me,
@@ -74,7 +71,6 @@ void main() {
       );
       expect(removed.failureOrNull, isNull);
       expect(await own(), isEmpty);
-      // The record is kept.
       final row = await (db.select(
         db.staffTasks,
       )..where((t) => t.id.equals(task.id))).getSingle();

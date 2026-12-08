@@ -1,9 +1,3 @@
-// Python ↔ Dart parity for the no-show model (P4-11).
-//
-// tools/ml/export_parity.py froze a set of (feature vector -> probability)
-// cases from the trained model. The Dart predictor must reproduce each
-// probability within 1e-6, or the exported weights are wrong.
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;

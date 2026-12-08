@@ -1,7 +1,3 @@
-/// Staff-facing patient chart data + write actions (P5-07, P5-08, P5-09).
-///
-/// All keyed by an explicit patient id (a staff member is viewing someone
-/// else's record), unlike the session-scoped `/patient/*` providers.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,12 +41,10 @@ final chartPatientProvider = FutureProvider.family<Patient, String>((
   return _unwrap(await ref.watch(patientRepositoryProvider).byId(id));
 });
 
-/// Pages of a chart's timeline shown; "Load more" adds one.
 final chartTimelinePagesProvider = StateProvider.family<int, String>(
   (ref, id) => 1,
 );
 
-/// A chart's timeline, paged — the source; invalidate this to reload.
 final chartTimelinePageProvider =
     FutureProvider.family<Page<MedicalRecord>, String>((ref, id) async {
       await ref.watch(staffPatientAccessProvider(id).future);
@@ -116,7 +110,6 @@ class ChartActions {
       ..invalidate(unacknowledgedFlagsProvider);
   }
 
-  /// P5-08 — add a free-text clinical note as a visit-note record.
   Future<Result<MedicalRecord>> addNote({
     required String title,
     required String body,
@@ -143,7 +136,6 @@ class ChartActions {
     return result;
   }
 
-  /// P5-09 — prescribe a medication.
   Future<Result<Medication>> prescribe({
     required String name,
     String? dose,
@@ -172,7 +164,6 @@ class ChartActions {
     return result;
   }
 
-  /// P5-09 — record a lab result (a lab-result record with one value).
   Future<Result<MedicalRecord>> addLabResult({
     required String panelTitle,
     required String analyte,
@@ -211,7 +202,6 @@ class ChartActions {
     return result;
   }
 
-  /// P10-05 — issue a sick-leave certificate the patient can download.
   Future<Result<SickLeaveCertificate>> issueSickLeave({
     required String diagnosis,
     required DateTime fromDate,
@@ -220,9 +210,6 @@ class ChartActions {
   }) async {
     final denied = await _denyWithoutAccess<SickLeaveCertificate>();
     if (denied != null) return denied;
-    // Issued during a visit → attach it to that visit, so the patient finds
-    // it there. Only the visit in progress right now counts; a link is never
-    // guessed from dates.
     final today = await _ref
         .read(appointmentRepositoryProvider)
         .forStaffOnDay(_authorId, DateTime.now());
@@ -235,8 +222,6 @@ class ChartActions {
         .firstOrNull;
     final result = await _ref
         .read(sickLeaveRepositoryProvider)
-        // A request: an administrator approves it before it becomes the
-        // patient's certificate.
         .request(
           NewSickLeave(
             patientId: _patientId,
@@ -262,7 +247,6 @@ class ChartActions {
     return result;
   }
 
-  /// P5-05/P5-07 — acknowledge a risk flag; keeps the dashboard list in sync.
   Future<Result<void>> acknowledgeFlag(String flagId) async {
     final denied = await _denyWithoutAccess<void>();
     if (denied != null) return denied;

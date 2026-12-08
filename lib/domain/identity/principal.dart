@@ -1,9 +1,3 @@
-/// The authenticated acting identity.
-///
-/// Created only by a successful sign-in (password check) and held by
-/// `AuthContext`. Repositories take "who is acting" from here — never from an
-/// ID a caller passes in — and treat caller-supplied patient/staff IDs as the
-/// *object* being acted on, which they then authorize against this.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -25,11 +19,8 @@ class Principal {
   final UserRole role;
   final Set<Permission> permissions;
 
-  /// Fresh per sign-in, so state from one session can be told apart from the
-  /// next even when the same account signs in again.
   final String sessionId;
 
-  /// When the password was last proven (sign-in or re-authentication).
   final DateTime authenticatedAt;
 
   bool get isPatient => role == UserRole.patient;

@@ -2,8 +2,6 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import '../db/app_database.dart';
 
-/// Legacy cover has no timed grant. Accepted handovers do, and that explicit
-/// expiry governs responsibility even when another care relationship exists.
 Future<bool> activeTaskCover(AppDatabase db, String task, String actor) async {
   final assignments =
       (await (db.select(

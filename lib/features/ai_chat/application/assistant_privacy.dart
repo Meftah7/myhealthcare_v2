@@ -1,7 +1,3 @@
-/// Strips personal identifiers from text before it leaves the device for
-/// MyHealth AI. The gateway redacts again (services/report_ai/
-/// assistant_guard.mjs); doing it here too means identifiers are not sent
-/// at all.
 library;
 
 final _rules = <(RegExp, String Function(Match))>[
@@ -34,17 +30,72 @@ final _rules = <(RegExp, String Function(Match))>[
 ];
 
 const _idLabels = [
-  'patient', 'patient name', 'name', 'full name', 'surname', 'first name', //
-  'last name', 'cpr', 'cpr no', 'cpr number', 'id', 'id no', 'id number',
-  'national id', 'passport', 'passport no', 'mrn', 'file no', 'file number',
-  'record no', 'record number', 'patient id', 'dob', 'd.o.b', 'date of birth',
-  'birth date', 'age', 'sex', 'gender', 'address', 'phone', 'mobile', 'tel',
-  'telephone', 'email', 'e-mail', 'nationality', 'doctor', 'physician',
-  'consultant', 'clinician', 'referring doctor', 'signed by', 'issued by',
-  'employer', 'company', 'الاسم', 'اسم المريض', 'المريض', 'الرقم الشخصي',
-  'رقم الهوية', 'الهوية', 'رقم الملف', 'تاريخ الميلاد', 'العمر', 'الجنس',
-  'العنوان', 'الهاتف', 'الجوال', 'رقم الهاتف', 'البريد', 'البريد الإلكتروني',
-  'الجنسية', 'الطبيب', 'الطبيب المعالج', 'جهة العمل',
+  'patient',
+  'patient name',
+  'name',
+  'full name',
+  'surname',
+  'first name',
+  'last name',
+  'cpr',
+  'cpr no',
+  'cpr number',
+  'id',
+  'id no',
+  'id number',
+  'national id',
+  'passport',
+  'passport no',
+  'mrn',
+  'file no',
+  'file number',
+  'record no',
+  'record number',
+  'patient id',
+  'dob',
+  'd.o.b',
+  'date of birth',
+  'birth date',
+  'age',
+  'sex',
+  'gender',
+  'address',
+  'phone',
+  'mobile',
+  'tel',
+  'telephone',
+  'email',
+  'e-mail',
+  'nationality',
+  'doctor',
+  'physician',
+  'consultant',
+  'clinician',
+  'referring doctor',
+  'signed by',
+  'issued by',
+  'employer',
+  'company',
+  'الاسم',
+  'اسم المريض',
+  'المريض',
+  'الرقم الشخصي',
+  'رقم الهوية',
+  'الهوية',
+  'رقم الملف',
+  'تاريخ الميلاد',
+  'العمر',
+  'الجنس',
+  'العنوان',
+  'الهاتف',
+  'الجوال',
+  'رقم الهاتف',
+  'البريد',
+  'البريد الإلكتروني',
+  'الجنسية',
+  'الطبيب',
+  'الطبيب المعالج',
+  'جهة العمل',
 ];
 
 final _idLine = RegExp(
@@ -55,17 +106,43 @@ final _idLine = RegExp(
 );
 
 const _inlineLabels = [
-  'patient id', 'id', 'cpr', 'dob', 'date of birth', 'born', 'age', 'mrn', //
-  'verification code', 'licence no', 'license no', 'licence', 'license',
-  'issued by', 'signed by', 'clinician', 'doctor', 'physician', 'consultant',
-  'document reference', 'reference', 'document id',
-  'blood type', 'الرقم', 'الرقم الشخصي', 'تاريخ الميلاد', 'العمر', 'رمز التحقق',
-  'رقم الترخيص', 'صادرة عن', 'الطبيب', 'فصيلة الدم',
-  'المرجع', 'مرجع المستند', 'معرّف المستند',
+  'patient id',
+  'id',
+  'cpr',
+  'dob',
+  'date of birth',
+  'born',
+  'age',
+  'mrn',
+  'verification code',
+  'licence no',
+  'license no',
+  'licence',
+  'license',
+  'issued by',
+  'signed by',
+  'clinician',
+  'doctor',
+  'physician',
+  'consultant',
+  'document reference',
+  'reference',
+  'document id',
+  'blood type',
+  'الرقم',
+  'الرقم الشخصي',
+  'تاريخ الميلاد',
+  'العمر',
+  'رمز التحقق',
+  'رقم الترخيص',
+  'صادرة عن',
+  'الطبيب',
+  'فصيلة الدم',
+  'المرجع',
+  'مرجع المستند',
+  'معرّف المستند',
 ];
 
-/// The same identifiers without a colon, at a line start or after a "·"
-/// separator in the clinic PDF's patient strip.
 final _inline = RegExp(
   '(^[ \\t]*|[·•|;][ \\t]*)(${_inlineLabels.map(RegExp.escape).join('|')})'
   r'(?![ \t]+(?:(?:notes|summary)[ \t]*$|ranges?\b|intervals?\b))'
@@ -75,7 +152,6 @@ final _inline = RegExp(
   unicode: true,
 );
 
-/// The PDF extractor can put these values on the line after their labels.
 final _splitField = RegExp(
   r'^([ \t]*(?:PATIENT|المريض|(?:Licen[cs]e no\.?|Verification code|رقم الترخيص|رمز التحقق)[ \t:：]*)[ \t]*\r?\n)[^\r\n]+',
   multiLine: true,
@@ -89,11 +165,12 @@ final _noAllergies = RegExp(
 );
 
 const _profileLabels = [
-  'conditions', 'current medications', 'allergies', 'known allergies', //
+  'conditions',
+  'current medications',
+  'allergies',
+  'known allergies',
 ];
 
-/// A patient's profile printed on a clinic document (conditions, current
-/// medicines, allergies), up to a blank line or the next ALL-CAPS heading.
 final _profileVariants = [
   for (final label in _profileLabels) ...[
     label,
@@ -117,8 +194,6 @@ final _profileBlock = RegExp(
   unicode: true,
 );
 
-/// Identifier-shaped tokens: UUIDs, snake_case IDs, verification codes and
-/// licence numbers.
 final _idTokens = [
   RegExp(
     r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b',
@@ -135,10 +210,6 @@ final _doctor = RegExp(
   unicode: true,
 );
 
-/// Removes identifying fields and profile details before a document is sent
-/// to MyHealth AI. The gateway applies the same rules.
-///
-/// The app also removes known [names] wherever they occur.
 String redactDocumentText(String text, {Iterable<String> names = const []}) {
   var out = text
       .replaceAllMapped(_idLine, (m) => '${m[1]}[removed]')
@@ -167,8 +238,6 @@ String redactDocumentText(String text, {Iterable<String> names = const []}) {
   return redactPersonalText(out);
 }
 
-/// [text] with emails, links, dates, phone and ID numbers, and self-stated
-/// names replaced by placeholders.
 String redactPersonalText(String text) {
   var out = text;
   for (final (pattern, replace) in _rules) {

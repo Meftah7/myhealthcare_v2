@@ -1,9 +1,3 @@
-// Visual capture of the rebuilt patient screens with the real fonts, for
-// comparing against the approved blue design. Writes PNGs only when the
-// CAPTURE_DIR environment variable is set; otherwise skipped.
-//
-//   CAPTURE_DIR=/tmp/shots flutter test test/visual/patient_screens_capture_test.dart
-
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -119,7 +113,6 @@ Future<ProviderContainer> _app(
 
 void _go(ProviderContainer c, String route) => c.read(routerProvider).go(route);
 
-/// Every patient page in the redesign audit (signed in as a seeded patient).
 const auditRoutes = <(String, String)>[
   ('/patient/timeline', 'records'),
   ('/patient/timeline?view=medications', 'medications'),
@@ -158,7 +151,6 @@ void main() {
       await _settle(tester);
       await _shot(tester, '${name}_${theme}_$locale');
     }
-    // A record detail and a message thread.
     final records = await c
         .read(recordRepositoryProvider)
         .timeline(c.read(currentUserProvider)!.id, limit: 1);
@@ -167,7 +159,6 @@ void main() {
       await _settle(tester);
       await _shot(tester, 'record_detail_${theme}_$locale');
     }
-    // A conversation thread (synthetic test message).
     final me = c.read(currentUserProvider)!.id;
     final doctors = await c.read(messageableDoctorsProvider.future);
     if (doctors.isNotEmpty) {

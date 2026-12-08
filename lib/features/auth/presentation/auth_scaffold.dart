@@ -1,6 +1,3 @@
-/// Shared layout for the signed-out forms (Figma redesign, "auth" frames): a
-/// pale-blue header panel carrying the brand mark, title and subtitle, with
-/// the form on a raised clay card below it (clinical clay redesign v4).
 library;
 
 import 'package:flutter/material.dart';
@@ -24,7 +21,6 @@ class AuthScaffold extends StatelessWidget {
   final String? subtitle;
   final Widget child;
 
-  /// Shows a back arrow in the header when non-null.
   final VoidCallback? onBack;
 
   static const double _maxWidth = 480;
@@ -82,7 +78,6 @@ class AuthScaffold extends StatelessWidget {
                           const SizedBox(height: Space.md),
                           Row(
                             children: [
-                              // The wordmark beside it announces the brand.
                               const AppLogo(height: 40, decorative: true),
                               const SizedBox(width: Space.sm),
                               Expanded(
@@ -130,7 +125,6 @@ class AuthScaffold extends StatelessWidget {
                     Space.lg,
                     Space.xxl,
                   ),
-                  // The form is the first full clay object a visitor meets.
                   child: AppCard(
                     elevated: true,
                     padding: const EdgeInsets.all(Space.lg),

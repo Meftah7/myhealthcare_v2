@@ -1,4 +1,3 @@
-/// Audit trail + app settings contracts (P1-11).
 library;
 
 import '../../core/data/contracts.dart';
@@ -25,8 +24,6 @@ class AuditQuery {
 }
 
 abstract interface class AuditRepository {
-  /// Append an entry. Any write path can call this; failures here must never
-  /// break the originating operation.
   Future<Result<void>> record({
     required String action,
     required String entityType,
@@ -37,7 +34,6 @@ abstract interface class AuditRepository {
 
   Future<Result<List<AuditEntry>>> query(AuditQuery query);
 
-  /// [query]'s filters, one page at a time, newest first.
   Future<Result<Page<AuditEntry>>> queryPage(
     AuditQuery query, {
     PageRequest page = const PageRequest(),
@@ -51,8 +47,6 @@ abstract interface class SettingsRepository {
 
   Future<Result<void>> update(AppSettings settings);
 
-  /// The clinic-wide opening schedule, or null if it has never been saved.
-  /// [openDays] are ISO weekdays (1 = Monday).
   Future<Result<({Set<int> openDays, int openHour, int closeHour})?>>
   clinicSchedule();
 
@@ -63,7 +57,6 @@ abstract interface class SettingsRepository {
   });
 }
 
-/// User feedback / issue reports (patient + staff submit; admin triages).
 abstract interface class FeedbackRepository {
   Future<Result<void>> submit({
     required FeedbackCategory category,
@@ -71,8 +64,6 @@ abstract interface class FeedbackRepository {
     String? reporterId,
   });
 
-  /// Newest first, optionally filtered to one [status]. Reporter name/email are
-  /// joined in for the admin list.
   Future<Result<List<UserFeedback>>> all({FeedbackStatus? status});
 
   Future<Result<void>> setStatus({
@@ -82,9 +73,7 @@ abstract interface class FeedbackRepository {
   });
 }
 
-/// Append-only AI usage log (admin "AI Logs").
 abstract interface class AiUsageRepository {
-  /// Fire-and-forget: a failure here must never break the AI surface.
   Future<Result<void>> log({
     required AiFeature feature,
     required bool usedLiveModel,

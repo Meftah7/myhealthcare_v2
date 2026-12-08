@@ -1,6 +1,3 @@
-// Admin schedule-template editor: a doctor's weekly working blocks, saved as
-// one replace-all operation per staff member.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:myhealthcare/data/db/app_database.dart';
@@ -54,7 +51,6 @@ void main() {
     expect(read.first.endMinutes, 1020);
     expect(read.first.slotMinutes, 20, reason: 'default slot length');
 
-    // Saving again replaces the old week entirely, it doesn't add to it.
     final resaved = await repo.setTemplates(
       staffId: staff.userId,
       templates: const [
@@ -86,8 +82,6 @@ void main() {
     expect(result.isErr, isTrue);
     expect(result.failureOrNull!.message, contains('before'));
 
-    // Validation runs before anything is written — the seeded week (or
-    // whatever was there before) is untouched, not partially overwritten.
     final after = (await repo.templatesFor(staff.userId)).valueOrNull!;
     expect(after.map((t) => t.id), before.map((t) => t.id));
   });
