@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+
 import '../support/fonts.dart';
+
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +19,7 @@ import 'package:myhealthcare/features/workspace/workspace_admin_screens.dart';
 import 'package:myhealthcare/features/admin/presentation/user_management_screen.dart';
 import 'package:myhealthcare/features/staff_dashboard/presentation/staff_patients_screen.dart';
 import 'package:myhealthcare/l10n/app_localizations.dart';
+
 import '../support/sessions.dart';
 
 Future<void> settle(WidgetTester tester) async {
@@ -36,7 +40,9 @@ Future<void> capture(WidgetTester tester, String name) async {
   final bytes = await tester.runAsync(
     () => image!.toByteData(format: ui.ImageByteFormat.png),
   );
-  File('preview/app-$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+  (File(
+    'preview/app-$name.png',
+  )..createSync(recursive: true)).writeAsBytesSync(bytes!.buffer.asUint8List());
   image!.dispose();
 }
 

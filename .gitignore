@@ -79,3 +79,5 @@ services/shared_api/private-data/
 services/shared_api/private-backups/
 *.mhcb
 restored-file-key.txt
+
+preview/
