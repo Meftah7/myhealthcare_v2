@@ -244,7 +244,9 @@ MedicalRecord recordFrom(MedicalRecordRow row, List<LabValueRow> labs) =>
       authorStaffId: row.authorStaffId,
       appointmentId: row.appointmentId,
       body: row.body,
-      sourceFacility: row.sourceFacility,
+      sourceFacility: row.sourceFacility == 'Not stated'
+          ? null
+          : row.sourceFacility,
       referralUrgency: row.referralUrgency,
       attachmentPath: row.attachmentPath,
       uploadedByPatient: row.uploadedByPatient,
