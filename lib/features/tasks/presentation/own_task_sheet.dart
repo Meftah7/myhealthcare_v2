@@ -12,6 +12,9 @@ import '../../../core/presentation/readable_label.dart';
 import '../../../core/result.dart';
 import '../../../core/ui/patient/patient_components.dart';
 import '../../../core/utils/format.dart';
+import '../../../data/db/app_database.dart' show UserRow;
+import '../../../data/repositories/task_workflow.dart';
+import '../../../domain/entities/patient.dart';
 import '../../../domain/entities/staff_task.dart';
 import '../../../domain/enums.dart';
 import '../../../l10n/app_localizations.dart';
@@ -30,6 +33,12 @@ final ownTaskNoteProvider = FutureProvider.autoDispose.family<String, String>((
       .ownNote(id: id, staffId: actor);
   return note.valueOrNull ?? '';
 });
+
+final ownTaskColleaguesProvider = FutureProvider.autoDispose(
+  (ref) => ref
+      .watch(taskWorkflowProvider)
+      .recipients(ref.watch(currentUserProvider)!.id),
+);
 
 Future<void> showOwnTaskSheet(BuildContext context, {StaffTask? task}) =>
     showModalBottomSheet<void>(
@@ -93,6 +102,8 @@ class _OwnTaskState extends ConsumerState<OwnTaskSheet> {
   late bool _loading = widget.task != null;
   bool _busy = false;
   String? _error;
+  String? _patient;
+  String? _colleague;
 
   @override
   void initState() {
@@ -155,11 +166,21 @@ class _OwnTaskState extends ConsumerState<OwnTaskSheet> {
       _busy = true;
       _error = null;
     });
+    final actor = ref.read(currentUserProvider)!.id;
+    final colleague = _colleague;
+    final workflow = ref.read(taskWorkflowProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final offerFailed = workText(
+      context,
+      'Task saved, but it could not be sent to your colleague.',
+      'تم حفظ المهمة، لكن تعذر إرسالها إلى الزميل.',
+    );
     final result = await ref
         .read(taskRepositoryProvider)
         .saveOwn(
           id: widget.task?.id,
-          staffId: ref.read(currentUserProvider)!.id,
+          staffId: actor,
+          patientId: _patient,
           title: _title.text,
           priority: _priority,
           dueAt: _due,
@@ -168,7 +189,24 @@ class _OwnTaskState extends ConsumerState<OwnTaskSheet> {
         );
     if (!mounted) return;
     switch (result) {
-      case Ok():
+      case Ok(:final value):
+        if (colleague != null) {
+          final sent = await Result.guardAsync(
+            () async => workflow.offer(
+              actor: actor,
+              tasks: {
+                value: (await workflow.context(value, actor)).task.version,
+              },
+              recipient: colleague,
+              reason: _note.text.trim().isEmpty ? _title.text : _note.text,
+              expires: DateTime.now().add(const Duration(hours: 24)),
+            ),
+          );
+          if (sent.isErr) {
+            messenger.showSnackBar(SnackBar(content: Text(offerFailed)));
+          }
+        }
+        if (!mounted) return;
         ref.invalidate(staffTasksProvider);
         Navigator.pop(context);
       case Err(:final failure):
@@ -211,6 +249,45 @@ class _OwnTaskState extends ConsumerState<OwnTaskSheet> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(labelText: s('Title', 'العنوان')),
             ),
+            if (widget.task == null) ...[
+              DropdownButtonFormField<String>(
+                key: const ValueKey('own-task-patient'),
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: s('Patient (optional)', 'المريض (اختياري)'),
+                ),
+                items: [
+                  for (final p
+                      in ref.watch(staffPanelProvider).valueOrNull ??
+                          const <Patient>[])
+                    DropdownMenuItem(value: p.id, child: Text(p.fullName)),
+                ],
+                onChanged: (v) => _patient = v,
+              ),
+              const SizedBox(height: Space.sm),
+              DropdownButtonFormField<String>(
+                key: const ValueKey('own-task-colleague'),
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: s(
+                    'Send to colleague (optional)',
+                    'إرسال إلى زميل (اختياري)',
+                  ),
+                  helperText: s(
+                    'They must accept it. Cover lasts 24 hours.',
+                    'يجب أن يقبلها. تستمر التغطية 24 ساعة.',
+                  ),
+                ),
+                items: [
+                  for (final p
+                      in ref.watch(ownTaskColleaguesProvider).valueOrNull ??
+                          const <UserRow>[])
+                    DropdownMenuItem(value: p.id, child: Text(p.fullName)),
+                ],
+                onChanged: (v) => _colleague = v,
+              ),
+              const SizedBox(height: Space.sm),
+            ],
             const SizedBox(height: Space.xs),
             OutlinedButton.icon(
               key: const ValueKey('own-task-deadline'),

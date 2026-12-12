@@ -374,6 +374,9 @@ Future<void> offerWork(
   final people = await Result.guardAsync(
     () => ref.read(taskWorkflowProvider).recipients(actor),
   );
+  final canReassign = await ref.read(taskWorkflowProvider).canReassign([
+    for (final t in tasks) t.patientId,
+  ]);
   if (!context.mounted) return;
   if (people.isErr) {
     showMutationFeedback(context, people);
@@ -420,7 +423,11 @@ Future<void> offerWork(
                 DropdownButtonFormField<String>(
                   initialValue: mode,
                   items: [
-                    for (final m in ['cover', 'escalate', 'reassign'])
+                    for (final m in [
+                      'cover',
+                      'escalate',
+                      if (canReassign) 'reassign',
+                    ])
                       DropdownMenuItem(value: m, child: Text(m)),
                   ],
                   onChanged: (v) => set(() => mode = v!),

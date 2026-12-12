@@ -96,10 +96,10 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    expect(container.read(themeModeProvider), ThemeMode.system);
+    expect(container.read(themeModeProvider), ThemeMode.light);
     await container.read(themeModeProvider.notifier).set(ThemeMode.dark);
 
-    expect(container.read(themeModeProvider), ThemeMode.system);
+    expect(container.read(themeModeProvider), ThemeMode.light);
     expect(container.read(settingsSaveFailureProvider), 1);
   });
 
@@ -124,7 +124,7 @@ void main() {
     await container.read(highContrastProvider.notifier).reset();
     await container.read(notificationPrefsProvider.notifier).reset();
 
-    expect(container.read(themeModeProvider), ThemeMode.system);
+    expect(container.read(themeModeProvider), ThemeMode.light);
     expect(container.read(motionPreferenceProvider), MotionPreference.system);
     expect(container.read(highContrastProvider), isFalse);
     final n = container.read(notificationPrefsProvider);

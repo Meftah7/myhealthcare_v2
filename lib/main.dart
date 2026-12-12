@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
+import 'app/settings/ui_prefs.dart';
 import 'app/shared_mode.dart';
 import 'core/di.dart';
 import 'core/observability/operational_metrics.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final prefs = await SharedPreferences.getInstance();
+  await showOnboardingAgain(prefs);
 
   final shared = kSharedApiOrigin.isEmpty
       ? null

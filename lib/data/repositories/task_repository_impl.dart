@@ -388,7 +388,7 @@ class TaskRepositoryImpl implements TaskRepository {
   });
 
   @override
-  Future<Result<void>> saveOwn({
+  Future<Result<String>> saveOwn({
     required String staffId,
     required String title,
     required WorkPriority priority,
@@ -396,6 +396,7 @@ class TaskRepositoryImpl implements TaskRepository {
     DateTime? dueAt,
     String note = '',
     int? expectedVersion,
+    String? patientId,
   }) => Result.guardAsync(() async {
     await _access.actAsStaff(
       staffId,
@@ -403,13 +404,16 @@ class TaskRepositoryImpl implements TaskRepository {
       entityType: 'task',
       entityId: id,
     );
+    if (id == null && patientId != null) {
+      await _access.readPatient(patientId);
+    }
     final name = title.trim();
     if (name.isEmpty || name.length > 200 || note.length > 2000) {
       throw const ValidationFailure(
         'Write a title (up to 200 characters). A note can be up to 2000.',
       );
     }
-    await _db.transaction(() async {
+    return _db.transaction(() async {
       final taskId = id ?? '$ownTaskPrefix${const Uuid().v4()}';
       if (id == null) {
         await _db
@@ -420,6 +424,7 @@ class TaskRepositoryImpl implements TaskRepository {
                 staffId: staffId,
                 title: name,
                 kind: TaskKind.other,
+                patientId: Value(patientId),
                 priority: Value(priority),
                 dueAt: Value(dueAt),
               ),
@@ -444,6 +449,7 @@ class TaskRepositoryImpl implements TaskRepository {
         id == null ? 'task.own.created' : 'task.own.updated',
         {'note': note.trim()},
       );
+      return taskId;
     });
   });
 

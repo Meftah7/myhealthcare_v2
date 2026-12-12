@@ -156,6 +156,20 @@ class TaskWorkflow {
     return result;
   }
 
+  Future<bool> canReassign(Iterable<String?> patients) async {
+    try {
+      for (final patient in patients) {
+        await access.requireScoped(
+          Permission.assignOperationalWork,
+          patientId: patient,
+        );
+      }
+      return true;
+    } on AccessDeniedFailure {
+      return false;
+    }
+  }
+
   Future<List<UserRow>> recipients(String actor) async {
     await access.actAsStaff(actor, Permission.manageTasks);
     return (db.select(db.users)..where(

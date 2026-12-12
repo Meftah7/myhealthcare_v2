@@ -21,7 +21,7 @@ class SharedWorkspaceApp extends StatefulWidget {
   const SharedWorkspaceApp({
     required this.origin,
     this.client,
-    this.themeMode = ThemeMode.system,
+    this.themeMode = ThemeMode.light,
     super.key,
   });
   final String origin;

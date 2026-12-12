@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' as intl;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/di.dart';
 import '../../domain/enums.dart';
@@ -76,9 +77,9 @@ class ThemeModeController extends Notifier<ThemeMode> {
   ThemeMode build() {
     final raw = ref.read(sharedPreferencesProvider).getString(_themeModeKey);
     return switch (raw) {
-      'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,
-      _ => ThemeMode.system,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.light,
     };
   }
 
@@ -95,7 +96,7 @@ class ThemeModeController extends Notifier<ThemeMode> {
     );
   }
 
-  Future<void> reset() => set(ThemeMode.system);
+  Future<void> reset() => set(ThemeMode.light);
 }
 
 final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(
@@ -369,6 +370,10 @@ final notificationPrefsProvider =
     );
 
 const _hasSeenOnboardingKey = 'ui.hasSeenOnboarding';
+
+/// Forgets an earlier launch's "seen" flag, so the intro shows on every start.
+Future<void> showOnboardingAgain(SharedPreferences prefs) =>
+    prefs.remove(_hasSeenOnboardingKey);
 
 class HasSeenOnboardingController extends Notifier<bool> {
   @override

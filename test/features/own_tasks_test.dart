@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhealthcare/core/di.dart';
 import 'package:myhealthcare/data/db/app_database.dart';
+import 'package:myhealthcare/data/repositories/task_workflow.dart';
 import 'package:myhealthcare/domain/entities/staff_task.dart';
 import 'package:myhealthcare/domain/enums.dart';
 import 'package:myhealthcare/features/auth/application/session.dart';
+import 'package:myhealthcare/features/staff_dashboard/application/staff_providers.dart';
 
 import '../support/sessions.dart';
 
@@ -77,6 +79,45 @@ void main() {
       expect(row.status, TaskStatus.dismissed);
     });
   }
+
+  test('a new task can name a patient and be sent to a nurse', () async {
+    final (c, db) = await seededContainer();
+    await c.read(appBootstrapProvider.future);
+    await signInAs(c, 'staff1@myhealth.demo');
+    final me = c.read(currentUserProvider)!.id;
+    final patient = (await c.read(staffPanelProvider.future)).first.id;
+    final saved = await c
+        .read(taskRepositoryProvider)
+        .saveOwn(
+          staffId: me,
+          patientId: patient,
+          title: 'Check blood pressure',
+          priority: WorkPriority.routine,
+        );
+    expect(saved.failureOrNull, isNull);
+    final workflow = c.read(taskWorkflowProvider);
+    expect(await workflow.canReassign([patient]), isFalse);
+    await workflow.offer(
+      actor: me,
+      tasks: {
+        saved.valueOrNull!: (await workflow.context(
+          saved.valueOrNull!,
+          me,
+        )).task.version,
+      },
+      recipient: 'staff_nurse',
+      reason: 'Please check',
+      expires: DateTime.now().add(const Duration(hours: 24)),
+    );
+    await signInAs(c, 'nurse@myhealth.demo');
+    final offer = (await workflow.pending('staff_nurse')).single;
+    await workflow.decide('staff_nurse', offer.bundle, accept: true);
+    final row = await (db.select(
+      db.staffTasks,
+    )..where((t) => t.id.equals(saved.valueOrNull!))).getSingle();
+    expect(row.patientId, patient);
+    expect(row.coverageStaffId, 'staff_nurse');
+  });
 
   test('system work and other people\'s tasks cannot be changed', () async {
     final (c, db) = await seededContainer();

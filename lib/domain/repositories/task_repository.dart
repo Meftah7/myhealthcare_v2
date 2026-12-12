@@ -26,7 +26,8 @@ abstract interface class TaskRepository {
     DateTime? reviewAt,
   });
 
-  Future<Result<void>> saveOwn({
+  /// Returns the id of the saved task. [patientId] applies to new tasks only.
+  Future<Result<String>> saveOwn({
     required String staffId,
     required String title,
     required WorkPriority priority,
@@ -34,6 +35,7 @@ abstract interface class TaskRepository {
     DateTime? dueAt,
     String note = '',
     int? expectedVersion,
+    String? patientId,
   });
 
   Future<Result<void>> removeOwn({
